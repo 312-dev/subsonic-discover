@@ -62,6 +62,18 @@ export interface CoverOptions {
   hosts: HostAllowlist;
 }
 
+/**
+ * A cached cover, or null. Eviction can delete a file at any moment, so a failed read is a
+ * cache miss and the cover is rendered again.
+ */
+function readCached(file: string): Buffer | null {
+  try {
+    return readFileSync(file);
+  } catch {
+    return null;
+  }
+}
+
 export class CoverService {
   private readonly options: CoverOptions;
   private readonly badgeSvg: string;
@@ -94,8 +106,9 @@ export class CoverService {
       .digest('hex')
       .slice(0, 16);
     const file = path.join(this.options.cacheDir, `${signature}-${size}.jpg`);
-    if (existsSync(file)) {
-      return readFileSync(file);
+    const cached = readCached(file);
+    if (cached) {
+      return cached;
     }
     const key = file;
     const existing = this.pending.get(key);
@@ -243,10 +256,11 @@ export class CoverService {
 
   private evict(target: number): void {
     const files = readdirSync(this.options.cacheDir)
-      .map((name) => {
+      .flatMap((name) => {
         const full = path.join(this.options.cacheDir, name);
-        const stat = statSync(full);
-        return { full, size: stat.size, time: stat.mtimeMs };
+        // A file removed since the listing (another eviction) is skipped.
+        const stat = statSync(full, { throwIfNoEntry: false });
+        return stat ? [{ full, size: stat.size, time: stat.mtimeMs }] : [];
       })
       .sort((a, b) => a.time - b.time);
     let total = files.reduce((sum, file) => sum + file.size, 0);
