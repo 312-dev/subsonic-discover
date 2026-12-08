@@ -1,0 +1,64 @@
+/** A playable preview track as stored in the catalog. */
+export interface Track {
+  /** `tr-<Apple track id>` or `dz-<Deezer track id>`; stable across cycles. */
+  id: string;
+  provider: 'itunes' | 'deezer';
+  providerTrackId: string;
+  title: string;
+  artist: string;
+  album: string;
+  /** `al-<Apple collection id>` (or `dzal-` for Deezer). */
+  albumId: string;
+  /** `ar-<Apple artist id>` (or `dzar-` for Deezer). */
+  artistId: string;
+  year: number | null;
+  genre: string | null;
+  /** The genre bucket used for genre playlists, when one could be determined. */
+  bucket?: string | null;
+  trackNumber: number | null;
+  discNumber: number | null;
+  isrc: string | null;
+  recordingMbid: string | null;
+  /** The store page for the track (Apple Music or Deezer). */
+  appleUrl: string | null;
+  previewUrl: string;
+  /** Artwork URL as the store returned it; resized on demand. */
+  artworkUrl: string | null;
+  storefront: string | null;
+  /** Normalized `artist|title`, the identity used for dedupe, blocking and never-repeat. */
+  matchKey: string;
+  source: string | null;
+  createdAt: number;
+}
+
+export interface Playlist {
+  id: string;
+  name: string;
+  comment: string;
+  trackIds: string[];
+}
+
+/** One committed refresh: its playlists, in display order. */
+export interface Cycle {
+  id: number;
+  finishedAt: number;
+  playlists: Playlist[];
+  stats: RefreshStats | null;
+}
+
+export interface RefreshStats {
+  startedAt: number;
+  finishedAt: number;
+  durationMs: number;
+  candidatesBySource: Record<string, number>;
+  candidatesTotal: number;
+  filtered: { blocked: number; owned: number; heard: number; offered: number; excluded: number };
+  previews: { resolved: number; missed: number; cached: number };
+  playlists: Record<string, number>;
+  songCount: number;
+  previousSongCount: number;
+  libraryTracks: number | null;
+  heardKeys: number;
+  requests: Record<string, number>;
+  warnings: string[];
+}

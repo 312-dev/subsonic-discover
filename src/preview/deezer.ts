@@ -1,0 +1,60 @@
+/**
+ * Deezer preview fallback. Off by default (`SD_PREVIEW_DEEZER=false`).
+ *
+ * Deezer's API terms are stricter than Apple's about how previews may be used, which is why
+ * this is opt-in. Deezer preview URLs are signed and expire, so a stream that fails is
+ * re-resolved by track id.
+ */
+import { request } from '../http.ts';
+
+export interface DeezerTrack {
+  id: number;
+  title: string;
+  preview?: string;
+  link?: string;
+  isrc?: string;
+  track_position?: number;
+  disk_number?: number;
+  release_date?: string;
+  artist?: { id: number; name: string };
+  album?: { id: number; title: string; cover_xl?: string; cover_big?: string; release_date?: string };
+}
+
+export class DeezerClient {
+  private readonly api: string;
+  requestCount = 0;
+
+  constructor(options: { api: string }) {
+    this.api = options.api.replace(/\/+$/, '');
+  }
+
+  private async getJson<T>(path: string): Promise<T | null> {
+    this.requestCount += 1;
+    try {
+      const response = await request(`${this.api}${path}`, { timeoutMs: 15_000 });
+      if (!response.ok) {
+        await response.body?.cancel();
+        return null;
+      }
+      const body = (await response.json()) as T & { error?: unknown };
+      return body.error ? null : body;
+    } catch {
+      return null;
+    }
+  }
+
+  track(id: string): Promise<DeezerTrack | null> {
+    return this.getJson<DeezerTrack>(`/track/${encodeURIComponent(id)}`);
+  }
+
+  async search(artist: string, title: string): Promise<DeezerTrack[]> {
+    const q = `artist:"${artist.replace(/"/g, '')}" track:"${title.replace(/"/g, '')}"`;
+    const body = await this.getJson<{ data?: DeezerTrack[] }>(`/search/track?q=${encodeURIComponent(q)}`);
+    return body?.data ?? [];
+  }
+}
+
+/** The numeric track id in a `https://www.deezer.com/track/69018826` link. */
+export function parseDeezerTrackId(url: string): string | null {
+  return /deezer\.com\/(?:[a-z]{2}\/)?track\/(\d+)/i.exec(url)?.[1] ?? null;
+}

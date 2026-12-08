@@ -1,0 +1,230 @@
+/**
+ * Discovery candidates: the shape every source is reduced to, the adapters that produce it,
+ * and the merge that interleaves sources into one ranked list.
+ */
+import type { TagScopes } from './genre.ts';
+import { matchKey, normalizeName } from './normalize.ts';
+import type {
+  LbPlaylistTrack,
+  LbPopularRecording,
+  LbRecordingMetadata,
+  LbRecordingStat,
+  LbSimilarRecording,
+  LbUrlRel,
+} from '../sources/listenbrainz-types.ts';
+
+/** A track suggestion before a preview has been found for it. */
+export interface Candidate {
+  artist: string;
+  title: string;
+  album: string | null;
+  recordingMbid: string | null;
+  isrcs: string[];
+  /** Apple Music and Deezer links from MusicBrainz, which allow an exact preview lookup. */
+  urlRels: LbUrlRel[];
+  /** Curated genre tags, when metadata has been fetched. */
+  tags?: TagScopes;
+  year: number | null;
+  /** Which source lane produced this, e.g. "recommendations" or "weekly-jams". */
+  source: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isMbid(value: string | null | undefined): value is string {
+  return typeof value === 'string' && UUID.test(value);
+}
+
+/** The MBID is the last path segment of a `https://musicbrainz.org/recording/{mbid}` URL. */
+export function recordingMbidFromIdentifier(identifier: string | string[] | undefined): string | null {
+  const first = Array.isArray(identifier) ? identifier[0] : identifier;
+  const segment = first?.split('/').pop();
+  return segment && UUID.test(segment) ? segment : null;
+}
+
+export function candidateKey(candidate: Pick<Candidate, 'artist' | 'title'>): string {
+  return matchKey(candidate.artist, candidate.title);
+}
+
+/**
+ * A JSPF track from a generated playlist, or null when it names neither artist nor title.
+ * About one in four thousand generated tracks is a bare identifier.
+ */
+export function fromPlaylistTrack(track: LbPlaylistTrack, source: string): Candidate | null {
+  if (!track.creator || !track.title) {
+    return null;
+  }
+  return {
+    artist: track.creator,
+    title: track.title,
+    album: track.album ?? null,
+    recordingMbid: recordingMbidFromIdentifier(track.identifier),
+    isrcs: [],
+    urlRels: [],
+    year: null,
+    source,
+  };
+}
+
+/** Recommendations arrive as bare MBIDs; everything else comes from the metadata call. */
+export function fromMetadata(mbid: string, metadata: LbRecordingMetadata, source: string): Candidate | null {
+  const entry = metadata[mbid];
+  if (!entry?.recording?.name || !entry.artist?.name) {
+    return null;
+  }
+  const year = entry.release?.year ?? Number(entry.recording.first_release_date?.slice(0, 4));
+  return {
+    artist: entry.artist.name,
+    title: entry.recording.name,
+    album: entry.release?.name ?? null,
+    recordingMbid: mbid,
+    isrcs: entry.recording.isrcs ?? [],
+    urlRels: entry.recording.url_rels ?? [],
+    tags: entry.tag,
+    year: Number.isFinite(year) && year ? year : null,
+    source,
+  };
+}
+
+export function fromRecordingStat(stat: LbRecordingStat, source: string): Candidate {
+  return {
+    artist: stat.artist_name,
+    title: stat.track_name,
+    album: stat.release_name,
+    recordingMbid: stat.recording_mbid,
+    isrcs: [],
+    urlRels: [],
+    year: null,
+    source,
+  };
+}
+
+export function fromSimilarRecording(recording: LbSimilarRecording, source: string): Candidate {
+  return {
+    artist: recording.artist_credit_name,
+    title: recording.recording_name,
+    album: recording.release_name,
+    recordingMbid: recording.recording_mbid,
+    isrcs: [],
+    urlRels: [],
+    year: null,
+    source,
+  };
+}
+
+export function fromPopularRecording(recording: LbPopularRecording, source: string): Candidate {
+  return {
+    artist: recording.artist_name,
+    title: recording.recording_name,
+    album: recording.release_name ?? null,
+    recordingMbid: recording.recording_mbid,
+    isrcs: [],
+    urlRels: [],
+    // Popularity entries carry recording-level tags with genre ids already.
+    tags: recording.tags ? { recording: recording.tags } : undefined,
+    year: null,
+    source,
+  };
+}
+
+/**
+ * `count` evenly spaced picks from `items`, always including the first.
+ *
+ * Statistics are ranked by play count and the head of that ranking is whatever the listener
+ * has been on lately; spreading over the list reaches the rest of it.
+ */
+export function spread<T>(items: T[], count: number): T[] {
+  if (items.length <= count) {
+    return items;
+  }
+  const step = items.length / count;
+  return Array.from({ length: count }, (_, index) => items[Math.floor(index * step)] as T);
+}
+
+/**
+ * Similarity results split back into one list per seed, in seed order.
+ *
+ * Scores are raw co-occurrence counts that scale with how widely played the seed is, so a
+ * pooled sort lets the most popular seed take every slot. Ranked per seed and interleaved,
+ * every seed contributes.
+ */
+export function bySeed<T extends { reference_mbid: string | null }>(entries: T[], seedMbids: string[]): T[][] {
+  const groups = new Map<string, T[]>(seedMbids.map((mbid) => [mbid, []]));
+  const unattributed: T[] = [];
+  for (const entry of entries) {
+    const group = entry.reference_mbid ? groups.get(entry.reference_mbid) : undefined;
+    (group ?? unattributed).push(entry);
+  }
+  const lists = [...groups.values()].filter((group) => group.length > 0);
+  return unattributed.length > 0 ? [...lists, unattributed] : lists;
+}
+
+/** Highest score first, one entry per id. */
+export function rankSimilar<T extends { score: number }>(entries: T[], idOf: (entry: T) => string, limit = 200): T[] {
+  const best = new Map<string, T>();
+  for (const entry of entries) {
+    const existing = best.get(idOf(entry));
+    if (!existing || entry.score > existing.score) {
+      best.set(idOf(entry), entry);
+    }
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+/**
+ * Several sources reduced to one list without repeats, interleaved round-robin.
+ *
+ * Interleaved rather than concatenated because sources differ in length by an order of
+ * magnitude; a fifty-track playlist in front would bury twenty recommendations. Deduplicated
+ * on normalized artist and title rather than recording MBID, because MusicBrainz gives a
+ * single, an album cut and a remaster of one performance three different recording ids.
+ * The first lane to offer a song keeps it.
+ */
+export function mergeSources(sources: Candidate[][]): Candidate[] {
+  const seen = new Set<string>();
+  const merged: Candidate[] = [];
+  const longest = Math.max(0, ...sources.map((source) => source.length));
+  for (let index = 0; index < longest; index += 1) {
+    for (const source of sources) {
+      const item = source[index];
+      if (!item) {
+        continue;
+      }
+      const key = candidateKey(item);
+      if (!normalizeName(item.title) || seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+/**
+ * Takes items in order, allowing at most `maxPerArtist` per lead artist, until `limit`.
+ *
+ * Returns the picked items; the caller keeps the rest for other playlists.
+ */
+export function pickDiverse<T>(
+  items: Iterable<T>,
+  artistOf: (item: T) => string,
+  limit: number,
+  maxPerArtist: number,
+): T[] {
+  const perArtist = new Map<string, number>();
+  const picked: T[] = [];
+  for (const item of items) {
+    if (picked.length >= limit) {
+      break;
+    }
+    const artist = matchKey(artistOf(item), '').split('|')[0] ?? '';
+    const count = perArtist.get(artist) ?? 0;
+    if (count >= maxPerArtist) {
+      continue;
+    }
+    perArtist.set(artist, count + 1);
+    picked.push(item);
+  }
+  return picked;
+}

@@ -1,0 +1,388 @@
+/**
+ * Gathers track candidates from every discovery source.
+ *
+ * A plain async port of the Discover page orchestration in the feishin-plus fork: the same
+ * sources, seeds and ordering, run once per refresh instead of as UI queries. Each source
+ * fails on its own; a ListenBrainz outage in one lane costs that lane, not the refresh.
+ *
+ * Lanes, in interleave order (least derivative of the user's own listening first):
+ *   recommendations     collaborative-filtering picks, hydrated with metadata
+ *   weekly-jams, weekly-exploration, daily-jams, top-missed (two years)
+ *   similar-recordings  labs similarity, seeded from five spread top recordings
+ *   top-recordings      the user's own month (mostly removed later as heard)
+ *   peer:<n>            what each of eight similar listeners played this month
+ *   fresh-releases      a track from each new release, through MusicBrainz track lists
+ *   similar-artists     top tracks of artists similar to spread top artists
+ *   library-corners     top tracks of artists similar to neglected library artists
+ *   related-bands       top tracks of other bands the members of top artists play in
+ */
+import { logger } from '../log.ts';
+import type { ListenBrainzClient } from '../sources/listenbrainz.ts';
+import type {
+  LbArtistStat,
+  LbFreshRelease,
+  LbPlaylistSummary,
+  LbRecordingMetadata,
+  LbSimilarArtist,
+} from '../sources/listenbrainz-types.ts';
+import type { MusicBrainzClient } from '../sources/musicbrainz.ts';
+import type { LibraryIndex } from '../sources/library.ts';
+import {
+  bySeed,
+  fromMetadata,
+  fromPlaylistTrack,
+  fromPopularRecording,
+  fromRecordingStat,
+  fromSimilarRecording,
+  isMbid,
+  mergeSources,
+  rankSimilar,
+  spread,
+  type Candidate,
+} from './candidates.ts';
+import { hasExcludedGenre } from './genre.ts';
+import { artistVariants, normalizeName } from './normalize.ts';
+
+const log = logger('sources');
+
+const SIMILARITY_SEED_COUNT = 5;
+const PEER_COUNT = 8;
+const PEER_TRACK_COUNT = 50;
+const MISSED_YEARS = 2;
+const TOP_ARTIST_COUNT = 40;
+const RECOMMENDATION_COUNT = 200;
+const ARTIST_MBID_LOOKUP_COUNT = 1000;
+const FRESH_RELEASE_COUNT = 10;
+/** Artists expanded into tracks per artist lane, and tracks taken per artist. */
+const ARTISTS_PER_LANE = 12;
+const TRACKS_PER_ARTIST = 3;
+
+export interface GatherContext {
+  lb: ListenBrainzClient;
+  mb: MusicBrainzClient;
+  user: string;
+  library: LibraryIndex | null;
+  warnings: string[];
+}
+
+export interface Gathered {
+  /** Every lane after hydration and the children's-music exclusion, merged round-robin. */
+  merged: Candidate[];
+  lanes: Record<string, number>;
+  /** The user's Weekly Exploration, for the optional pass-through playlist. */
+  exploration: Candidate[];
+  /** All-time top artists, used to rank the user's genres. */
+  topArtistsAllTime: LbArtistStat[];
+  /** Artist name to MBID from the user's statistics, first (most played) wins. */
+  artistMbidByName: Map<string, string>;
+}
+
+async function safe<T>(ctx: GatherContext, name: string, work: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    const message = `${name} failed: ${(error as Error).message}`;
+    ctx.warnings.push(message);
+    log.warn(`${name} failed; continuing without it`, { error });
+    return fallback;
+  }
+}
+
+/** ListenBrainz returns generated playlists newest first, so the first match is the latest. */
+function findLatest(playlists: LbPlaylistSummary[], prefix: string): string | null {
+  const entry = playlists.find((summary) => summary.playlist.title.startsWith(prefix));
+  return entry?.playlist.identifier.split('/').pop() ?? null;
+}
+
+/**
+ * Released records newest first, then upcoming ones soonest first. `release_date` is a
+ * scheduled date and can be in the future.
+ */
+export function sortByReleaseDate(releases: LbFreshRelease[], today = new Date().toISOString().slice(0, 10)): LbFreshRelease[] {
+  const out: LbFreshRelease[] = [];
+  const upcoming: LbFreshRelease[] = [];
+  for (const release of releases) {
+    (release.release_date > today ? upcoming : out).push(release);
+  }
+  out.sort((a, b) => b.release_date.localeCompare(a.release_date));
+  upcoming.sort((a, b) => a.release_date.localeCompare(b.release_date));
+  return [...out, ...upcoming];
+}
+
+function ownsArtist(library: LibraryIndex | null, name: string): boolean {
+  return library ? artistVariants(name).some((variant) => library.artistNames.has(variant)) : false;
+}
+
+/**
+ * Artists from a batched similarity answer, ranked per seed and interleaved, without the
+ * seeds themselves and without artists the user already owns.
+ */
+export function pickSimilarArtists(
+  entries: LbSimilarArtist[],
+  seeds: string[],
+  library: LibraryIndex | null,
+  limit: number,
+): LbSimilarArtist[] {
+  const lanes = bySeed(entries.filter((entry) => !seeds.includes(entry.artist_mbid)), seeds).map((group) =>
+    rankSimilar(group, (entry) => entry.artist_mbid),
+  );
+  const picked: LbSimilarArtist[] = [];
+  const seen = new Set<string>();
+  const longest = Math.max(0, ...lanes.map((lane) => lane.length));
+  for (let index = 0; index < longest && picked.length < limit; index += 1) {
+    for (const lane of lanes) {
+      const entry = lane[index];
+      if (!entry || seen.has(entry.artist_mbid) || ownsArtist(library, entry.name)) {
+        continue;
+      }
+      seen.add(entry.artist_mbid);
+      picked.push(entry);
+      if (picked.length >= limit) {
+        break;
+      }
+    }
+  }
+  return picked;
+}
+
+/** Top tracks for each artist, interleaved so one artist's catalogue does not lead the lane. */
+export async function tracksForArtists(
+  ctx: GatherContext,
+  artists: Array<{ mbid: string; name: string }>,
+  source: string,
+  perArtist = TRACKS_PER_ARTIST,
+): Promise<Candidate[]> {
+  const lists: Candidate[][] = [];
+  for (const artist of artists) {
+    const recordings = await safe(ctx, `${source} top tracks for ${artist.name}`, () => ctx.lb.topRecordingsForArtist(artist.mbid), []);
+    // Only the artist's own recordings: the endpoint includes features on other people's songs.
+    const own = recordings.filter((recording) => recording.artist_mbids?.includes(artist.mbid) ?? true);
+    lists.push(own.slice(0, perArtist).map((recording) => fromPopularRecording(recording, source)));
+  }
+  return mergeSources(lists);
+}
+
+/** Adds url_rels, ISRCs, tags, album and year to every candidate that has a recording MBID. */
+export async function hydrate(ctx: GatherContext, candidates: Candidate[]): Promise<Candidate[]> {
+  const wanted = [...new Set(candidates.map((candidate) => candidate.recordingMbid).filter(isMbid))];
+  const metadata: LbRecordingMetadata = wanted.length > 0 ? await ctx.lb.recordingMetadata(wanted) : {};
+  return candidates.map((candidate) => {
+    const entry = candidate.recordingMbid ? metadata[candidate.recordingMbid] : undefined;
+    if (!entry) {
+      return candidate;
+    }
+    const full = fromMetadata(candidate.recordingMbid as string, metadata, candidate.source);
+    return {
+      ...candidate,
+      album: candidate.album ?? full?.album ?? null,
+      isrcs: full?.isrcs ?? candidate.isrcs,
+      urlRels: full?.urlRels ?? candidate.urlRels,
+      tags: mergeTags(candidate.tags, entry.tag),
+      year: candidate.year ?? full?.year ?? null,
+    };
+  });
+}
+
+function mergeTags(a: Candidate['tags'], b: Candidate['tags']): Candidate['tags'] {
+  if (!a) {
+    return b;
+  }
+  if (!b) {
+    return a;
+  }
+  return {
+    artist: [...(a.artist ?? []), ...(b.artist ?? [])],
+    recording: [...(a.recording ?? []), ...(b.recording ?? [])],
+    release_group: [...(a.release_group ?? []), ...(b.release_group ?? [])],
+  };
+}
+
+export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
+  const { lb, user } = ctx;
+  log.info('gathering candidates', { user });
+
+  const [createdFor, topArtists, topArtistsAllTime, topRecordings, recommendations, freshReleases, similarUsers, artistStats] =
+    await Promise.all([
+      safe(ctx, 'created-for playlists', () => lb.playlistsCreatedFor(user), []),
+      safe(ctx, 'top artists (month)', () => lb.topArtists(user, 'month', 20), []),
+      safe(ctx, 'top artists (all time)', () => lb.topArtists(user, 'all_time', TOP_ARTIST_COUNT), []),
+      safe(ctx, 'top recordings', () => lb.topRecordings(user, 'month', 20), []),
+      safe(ctx, 'recommendations', () => lb.recommendations(user, RECOMMENDATION_COUNT), []),
+      safe(ctx, 'fresh releases', () => lb.freshReleases(user), []),
+      safe(ctx, 'similar users', () => lb.similarUsers(user), []),
+      safe(ctx, 'artist statistics', () => lb.topArtists(user, 'all_time', ARTIST_MBID_LOOKUP_COUNT), []),
+    ]);
+
+  // Reversed so the first (most played) entry wins when two artists normalize alike.
+  const artistMbidByName = new Map(
+    [...artistStats]
+      .filter((artist) => artist.artist_mbid)
+      .map((artist) => [normalizeName(artist.artist_name), artist.artist_mbid as string] as [string, string])
+      .reverse(),
+  );
+
+  // Generated playlists.
+  const playlistLane = async (prefix: string, source: string, mbid: string | null) =>
+    mbid
+      ? (await safe(ctx, prefix, () => lb.playlist(mbid), []))
+          .map((track) => fromPlaylistTrack(track, source))
+          .filter((item): item is Candidate => item !== null)
+      : [];
+  const missedMbids = createdFor
+    .filter((entry) => entry.playlist.title.startsWith('Top Missed Recordings'))
+    .slice(0, MISSED_YEARS)
+    .map((entry) => entry.playlist.identifier.split('/').pop() ?? null);
+  const jams = await playlistLane('Weekly Jams', 'weekly-jams', findLatest(createdFor, 'Weekly Jams'));
+  const exploration = await playlistLane('Weekly Exploration', 'weekly-exploration', findLatest(createdFor, 'Weekly Exploration'));
+  const daily = await playlistLane('Daily Jams', 'daily-jams', findLatest(createdFor, 'Daily Jams'));
+  const missed: Candidate[][] = [];
+  for (const mbid of missedMbids) {
+    missed.push(await playlistLane('Top Missed Recordings', 'top-missed', mbid));
+  }
+
+  // Collaborative filtering: bare MBIDs, given names by the metadata call in `hydrate`.
+  const recommendationMbids = recommendations.map((entry) => entry.recording_mbid);
+  const recommendationMetadata = await safe(ctx, 'recommendation metadata', () => lb.recordingMetadata(recommendationMbids), {});
+  const recommended = recommendationMbids
+    .map((mbid) => fromMetadata(mbid, recommendationMetadata, 'recommendations'))
+    .filter((item): item is Candidate => item !== null);
+
+  // Similar recordings, seeded from five spread top recordings.
+  const recordingSeeds = spread(
+    topRecordings.map((recording) => recording.recording_mbid).filter(isMbid),
+    SIMILARITY_SEED_COUNT,
+  );
+  const similarRecordings = rankSimilar(
+    (await safe(ctx, 'similar recordings', () => lb.similarRecordings(recordingSeeds), [])).filter(
+      (entry) => !recordingSeeds.includes(entry.recording_mbid),
+    ),
+    (entry) => entry.recording_mbid,
+  ).map((entry) => fromSimilarRecording(entry, 'similar-recordings'));
+
+  // Similar listeners: one lane per peer so the interleave alternates between them. Tracks
+  // ListenBrainz could not map are dropped, because the children's-music check needs an MBID.
+  const peers = similarUsers.slice(0, PEER_COUNT);
+  const peerLanes: Candidate[][] = [];
+  for (const [index, peer] of peers.entries()) {
+    const stats = await safe(ctx, `peer ${index + 1}`, () => lb.topRecordings(peer.user_name, 'month', PEER_TRACK_COUNT), []);
+    peerLanes.push(
+      stats.filter((stat) => isMbid(stat.recording_mbid)).map((stat) => fromRecordingStat(stat, `peer-${index + 1}`)),
+    );
+  }
+
+  // Fresh releases, as tracks: the title track when there is one, else the first track.
+  const freshLane: Candidate[] = [];
+  const released = sortByReleaseDate(freshReleases).filter(
+    (release) => release.release_date <= new Date().toISOString().slice(0, 10) && !ownsArtist(ctx.library, release.artist_credit_name),
+  );
+  for (const release of released.slice(0, FRESH_RELEASE_COUNT)) {
+    const tracks = await safe(ctx, `fresh release ${release.release_name}`, () => ctx.mb.releaseTracks(release.release_mbid), []);
+    const titleTrack =
+      tracks.find((track) => normalizeName(track.title) === normalizeName(release.release_name)) ?? tracks[0];
+    if (titleTrack) {
+      freshLane.push({
+        artist: release.artist_credit_name,
+        title: titleTrack.title,
+        album: release.release_name,
+        recordingMbid: titleTrack.recordingMbid,
+        isrcs: [],
+        urlRels: [],
+        year: Number(release.release_date.slice(0, 4)) || null,
+        source: 'fresh-releases',
+      });
+    }
+  }
+
+  // Similar artists, seeded from both the month and the whole history.
+  const month = spread(topArtists.filter((artist) => artist.artist_mbid), Math.ceil(SIMILARITY_SEED_COUNT / 2));
+  const monthMbids = new Set(month.map((artist) => artist.artist_mbid));
+  const allTime = spread(
+    topArtistsAllTime.filter((artist) => artist.artist_mbid && !monthMbids.has(artist.artist_mbid)),
+    SIMILARITY_SEED_COUNT - month.length,
+  );
+  const artistSeeds = [...month, ...allTime].map((artist) => artist.artist_mbid as string);
+  const similarArtists = pickSimilarArtists(
+    await safe(ctx, 'similar artists', () => lb.similarArtists(artistSeeds), []),
+    artistSeeds,
+    ctx.library,
+    ARTISTS_PER_LANE,
+  );
+  const similarArtistLane = await tracksForArtists(
+    ctx,
+    similarArtists.map((artist) => ({ mbid: artist.artist_mbid, name: artist.name })),
+    'similar-artists',
+  );
+
+  // Neglected corners of the library: one seed per genre, ids looked up in the user's stats.
+  const cornerSeeds: string[] = [];
+  const cornerGenres = new Set<string>();
+  for (const artist of ctx.library?.neglectedArtists ?? []) {
+    const mbid = artistMbidByName.get(normalizeName(artist.name));
+    if (!mbid) {
+      continue;
+    }
+    const genre = artist.genre ?? mbid;
+    if (cornerGenres.has(genre)) {
+      continue;
+    }
+    cornerGenres.add(genre);
+    cornerSeeds.push(mbid);
+    if (cornerSeeds.length >= SIMILARITY_SEED_COUNT) {
+      break;
+    }
+  }
+  const cornerArtists = pickSimilarArtists(
+    cornerSeeds.length > 0 ? await safe(ctx, 'library corners', () => lb.similarArtists(cornerSeeds), []) : [],
+    cornerSeeds,
+    ctx.library,
+    ARTISTS_PER_LANE,
+  );
+  const cornerLane = await tracksForArtists(
+    ctx,
+    cornerArtists.map((artist) => ({ mbid: artist.artist_mbid, name: artist.name })),
+    'library-corners',
+  );
+
+  // Related bands through shared members (MusicBrainz, one request per second).
+  const relatedSeeds = spread(topArtistsAllTime.filter((artist) => artist.artist_mbid), SIMILARITY_SEED_COUNT).map(
+    (artist) => ({ mbid: artist.artist_mbid as string, name: artist.artist_name }),
+  );
+  const relatedBands = (await safe(ctx, 'related bands', () => ctx.mb.relatedBands(relatedSeeds), []))
+    .filter((band) => !ownsArtist(ctx.library, band.name))
+    .slice(0, ARTISTS_PER_LANE);
+  const relatedLane = await tracksForArtists(ctx, relatedBands, 'related-bands', 2);
+
+  const lanes: Array<[string, Candidate[]]> = [
+    ['recommendations', recommended],
+    ['weekly-jams', jams],
+    ['weekly-exploration', exploration],
+    ['daily-jams', daily],
+    ...missed.map((lane, index): [string, Candidate[]] => [`top-missed-${index + 1}`, lane]),
+    ['similar-recordings', similarRecordings],
+    ['top-recordings', topRecordings.map((stat) => fromRecordingStat(stat, 'top-recordings'))],
+    ...peerLanes.map((lane, index): [string, Candidate[]] => [`peer-${index + 1}`, lane]),
+    ['fresh-releases', freshLane],
+    ['similar-artists', similarArtistLane],
+    ['library-corners', cornerLane],
+    ['related-bands', relatedLane],
+  ];
+
+  // One metadata pass over every lane: url_rels for exact previews, ISRCs for ownership,
+  // tags for genres and the children's-music exclusion.
+  const all = lanes.flatMap(([, lane]) => lane);
+  const hydrated = await safe(ctx, 'metadata', () => hydrate(ctx, all), all);
+  let cursor = 0;
+  const hydratedLanes = lanes.map(([name, lane]): [string, Candidate[]] => {
+    const slice = hydrated.slice(cursor, cursor + lane.length);
+    cursor += lane.length;
+    return [name, slice.filter((candidate) => !hasExcludedGenre(candidate.tags))];
+  });
+  const counts: Record<string, number> = {};
+  for (const [name, lane] of hydratedLanes) {
+    counts[name] = lane.length;
+  }
+  const merged = mergeSources(hydratedLanes.map(([, lane]) => lane));
+  const explorationLane = hydratedLanes.find(([name]) => name === 'weekly-exploration')?.[1] ?? [];
+  log.info('candidates gathered', { merged: merged.length, ...counts });
+  return { merged, lanes: counts, exploration: explorationLane, topArtistsAllTime, artistMbidByName };
+}

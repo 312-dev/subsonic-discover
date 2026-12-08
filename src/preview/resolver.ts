@@ -1,0 +1,280 @@
+/**
+ * Finds a playable preview for a candidate, with a SQLite cache of hits and misses.
+ *
+ * Order: an exact iTunes lookup by the Apple Music id MusicBrainz knows (batched across many
+ * candidates by `prefetch`), then iTunes search requiring an artist match, a close title match
+ * and no version mismatch, then (only when enabled) Deezer by id and by search. A candidate
+ * with no preview is dropped by the caller.
+ *
+ * Hits are cached for `SD_PREVIEW_CACHE_DAYS`, misses for `SD_PREVIEW_MISS_DAYS`, so a weekly
+ * refresh mostly reads the cache and Apple's small allowance goes to new candidates.
+ */
+import type { Db } from '../db.ts';
+import type { Candidate } from '../discovery/candidates.ts';
+import { isExcludedAppleGenre, topGenre } from '../discovery/genre.ts';
+import { matchKey } from '../discovery/normalize.ts';
+import { logger } from '../log.ts';
+import type { Track } from '../catalog/types.ts';
+import { DeezerClient, parseDeezerTrackId, type DeezerTrack } from './deezer.ts';
+import { ItunesClient, parseAppleMusicUrl, type ItunesTrack } from './itunes.ts';
+import { pickHit, versionMismatch } from './match.ts';
+
+const log = logger('preview');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface ResolverOptions {
+  country: string;
+  deezer: boolean;
+  hitTtlDays: number;
+  missTtlDays: number;
+}
+
+export interface ResolverStats {
+  resolved: number;
+  missed: number;
+  cached: number;
+}
+
+type CachedTrack = Omit<Track, 'recordingMbid' | 'source' | 'createdAt' | 'bucket'>;
+
+export function trackFromItunes(item: ItunesTrack, storefront: string): CachedTrack | null {
+  if (!item.previewUrl || !item.trackId) {
+    return null;
+  }
+  const year = Number(item.releaseDate?.slice(0, 4));
+  return {
+    id: `tr-${item.trackId}`,
+    provider: 'itunes',
+    providerTrackId: String(item.trackId),
+    title: item.trackName,
+    artist: item.artistName,
+    album: item.collectionName ?? item.trackName,
+    albumId: `al-${item.collectionId ?? item.trackId}`,
+    artistId: `ar-${item.artistId ?? item.trackId}`,
+    year: Number.isFinite(year) && year > 0 ? year : null,
+    genre: item.primaryGenreName ?? null,
+    trackNumber: item.trackNumber ?? null,
+    discNumber: item.discNumber ?? null,
+    isrc: null,
+    appleUrl: item.trackViewUrl ? item.trackViewUrl.replace(/[?&]uo=\d+/, '') : null,
+    previewUrl: item.previewUrl,
+    artworkUrl: item.artworkUrl100 ?? null,
+    storefront,
+    matchKey: matchKey(item.artistName, item.trackName),
+  };
+}
+
+export function trackFromDeezer(item: DeezerTrack): CachedTrack | null {
+  if (!item.preview || !item.id || !item.artist) {
+    return null;
+  }
+  const year = Number((item.release_date ?? item.album?.release_date)?.slice(0, 4));
+  return {
+    id: `dz-${item.id}`,
+    provider: 'deezer',
+    providerTrackId: String(item.id),
+    title: item.title,
+    artist: item.artist.name,
+    album: item.album?.title ?? item.title,
+    albumId: `dzal-${item.album?.id ?? item.id}`,
+    artistId: `dzar-${item.artist.id}`,
+    year: Number.isFinite(year) && year > 0 ? year : null,
+    genre: null,
+    trackNumber: item.track_position ?? null,
+    discNumber: item.disk_number ?? null,
+    isrc: item.isrc ?? null,
+    appleUrl: item.link ?? null,
+    previewUrl: item.preview,
+    artworkUrl: item.album?.cover_xl ?? item.album?.cover_big ?? null,
+    storefront: null,
+    matchKey: matchKey(item.artist.name, item.title),
+  };
+}
+
+export class PreviewResolver {
+  private readonly db: Db;
+  private readonly itunes: ItunesClient;
+  private readonly deezer: DeezerClient | null;
+  private readonly deezerClient: DeezerClient | null;
+  private readonly options: ResolverOptions;
+  readonly stats: ResolverStats = { resolved: 0, missed: 0, cached: 0 };
+
+  constructor(db: Db, itunes: ItunesClient, deezer: DeezerClient | null, options: ResolverOptions) {
+    this.db = db;
+    this.itunes = itunes;
+    this.deezer = options.deezer ? deezer : null;
+    this.deezerClient = deezer;
+    this.options = options;
+  }
+
+  private cacheKey(candidate: Candidate): string {
+    return `v1:${matchKey(candidate.artist, candidate.title)}`;
+  }
+
+  /** The cached answer: a track, null for a cached miss, or undefined when not cached. */
+  private readCache(key: string): CachedTrack | null | undefined {
+    const row = this.db
+      .prepare('SELECT result, expires_at FROM preview_cache WHERE key = ?')
+      .get(key) as { result: string | null; expires_at: number } | undefined;
+    if (!row || row.expires_at < Date.now()) {
+      return undefined;
+    }
+    return row.result ? (JSON.parse(row.result) as CachedTrack) : null;
+  }
+
+  private writeCache(key: string, track: CachedTrack | null): void {
+    const ttl = (track ? this.options.hitTtlDays : this.options.missTtlDays) * DAY_MS;
+    this.db
+      .prepare(
+        'INSERT INTO preview_cache (key, result, expires_at) VALUES (?, ?, ?) ' +
+          'ON CONFLICT(key) DO UPDATE SET result = excluded.result, expires_at = excluded.expires_at',
+      )
+      .run(key, track ? JSON.stringify(track) : null, Date.now() + ttl);
+  }
+
+  /**
+   * Exact lookups for every uncached candidate that carries an Apple Music link, batched by
+   * storefront. Cheap: a hundred candidates cost one or two Apple calls.
+   */
+  async prefetch(candidates: Candidate[]): Promise<void> {
+    const byStorefront = new Map<string, Map<string, Candidate[]>>();
+    for (const candidate of candidates) {
+      if (this.readCache(this.cacheKey(candidate)) !== undefined) {
+        continue;
+      }
+      for (const rel of candidate.urlRels) {
+        const parsed = parseAppleMusicUrl(rel.url);
+        if (!parsed) {
+          continue;
+        }
+        const ids = byStorefront.get(parsed.storefront) ?? new Map<string, Candidate[]>();
+        ids.set(parsed.id, [...(ids.get(parsed.id) ?? []), candidate]);
+        byStorefront.set(parsed.storefront, ids);
+        break;
+      }
+    }
+    for (const [storefront, ids] of byStorefront) {
+      let found: ItunesTrack[] = [];
+      try {
+        found = await this.itunes.lookup([...ids.keys()], storefront);
+      } catch (error) {
+        log.warn('batched lookup failed', { storefront, error });
+        continue;
+      }
+      for (const item of found) {
+        const track = trackFromItunes(item, storefront);
+        for (const candidate of ids.get(String(item.trackId)) ?? []) {
+          if (track && !isExcludedAppleGenre(track.genre)) {
+            this.writeCache(this.cacheKey(candidate), track);
+          }
+        }
+      }
+    }
+  }
+
+  /** A playable track for the candidate, or null. Uses and fills the cache. */
+  async resolve(candidate: Candidate): Promise<Track | null> {
+    const key = this.cacheKey(candidate);
+    let cached = this.readCache(key);
+    if (cached !== undefined) {
+      this.stats.cached += 1;
+    } else {
+      try {
+        cached = await this.lookupUncached(candidate);
+      } catch {
+        // A failed lookup is not a miss, so it is not cached; the next refresh tries again.
+        this.stats.missed += 1;
+        return null;
+      }
+      this.writeCache(key, cached);
+    }
+    if (!cached || isExcludedAppleGenre(cached.genre)) {
+      this.stats.missed += 1;
+      return null;
+    }
+    this.stats.resolved += 1;
+    return {
+      ...cached,
+      genre: topGenre(candidate.tags) ?? cached.genre,
+      isrc: cached.isrc ?? candidate.isrcs[0] ?? null,
+      recordingMbid: candidate.recordingMbid,
+      source: candidate.source,
+      createdAt: Date.now(),
+    };
+  }
+
+  private async lookupUncached(candidate: Candidate): Promise<CachedTrack | null> {
+    const wanted = { artist: candidate.artist, title: candidate.title, album: candidate.album };
+    try {
+      for (const rel of candidate.urlRels) {
+        const parsed = parseAppleMusicUrl(rel.url);
+        if (!parsed) {
+          continue;
+        }
+        const [item] = await this.itunes.lookup([parsed.id], parsed.storefront);
+        const track = item ? trackFromItunes(item, parsed.storefront) : null;
+        if (track) {
+          return track;
+        }
+      }
+      const term = `${candidate.artist} ${candidate.title.replace(/\(.*?\)|\[.*?\]/g, '')}`.trim();
+      const hits = await this.itunes.search(term, this.options.country);
+      const hit = pickHit(
+        hits.filter((item) => item.previewUrl).map((item) => ({ item, artist: item.artistName, title: item.trackName, album: item.collectionName ?? '' })),
+        wanted,
+      );
+      if (hit) {
+        const track = trackFromItunes(hit.item, this.options.country);
+        if (track) {
+          return track;
+        }
+      }
+    } catch (error) {
+      log.warn('iTunes lookup failed', { artist: candidate.artist, title: candidate.title, error });
+      throw error;
+    }
+    if (this.deezer) {
+      return this.lookupDeezer(candidate);
+    }
+    return null;
+  }
+
+  private async lookupDeezer(candidate: Candidate): Promise<CachedTrack | null> {
+    const deezer = this.deezer as DeezerClient;
+    for (const rel of candidate.urlRels) {
+      const id = parseDeezerTrackId(rel.url);
+      if (id) {
+        const item = await deezer.track(id);
+        const track = item ? trackFromDeezer(item) : null;
+        if (track) {
+          return track;
+        }
+      }
+    }
+    const hits = await deezer.search(candidate.artist, candidate.title);
+    const hit = pickHit(
+      hits
+        .filter((item) => item.preview && item.artist)
+        .map((item) => ({ item, artist: item.artist?.name ?? '', title: item.title, album: item.album?.title ?? '' })),
+      { artist: candidate.artist, title: candidate.title, album: candidate.album },
+    );
+    return hit ? trackFromDeezer(hit.item) : null;
+  }
+
+  /**
+   * A fresh preview URL for a track whose stored URL stopped working, or null. Looks the
+   * track up by its store id, so it costs one call and cannot pick a different song.
+   */
+  async refreshPreviewUrl(track: Track): Promise<string | null> {
+    if (track.provider === 'itunes') {
+      const [item] = await this.itunes.lookup([track.providerTrackId], track.storefront ?? this.options.country);
+      return item?.previewUrl ?? null;
+    }
+    const item = await this.deezerClient?.track(track.providerTrackId);
+    return item?.preview ?? null;
+  }
+}
+
+/** Exposed for tests: whether a store hit would be rejected as the wrong version. */
+export { versionMismatch };
