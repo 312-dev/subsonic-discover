@@ -95,7 +95,10 @@ export function createApp(config: Config, options: AppOptions = {}): App {
   const db = options.db ?? openDb(config.dataDir);
   const catalog = new Catalog(db);
   catalog.reload();
-  const hooks = new HookDispatcher(db, config.hooks, { maxAttempts: config.hookMaxAttempts });
+  const hooks = new HookDispatcher(db, config.hooks, {
+    maxAttempts: config.hookMaxAttempts,
+    retentionDays: config.hookRetentionDays,
+  });
   const services = createServices(db, config);
   const refresh = new RefreshJob({
     db,

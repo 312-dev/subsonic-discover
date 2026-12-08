@@ -238,6 +238,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_HOOK_STARRED_URL`                                                                                     |                        | Post the event JSON here on star.                                         |
 | `SD_WISHLIST_URL`                                                                                         |                        | Navidrome wishlist base URL; posts to `/api/want` on star.                |
 | `SD_HOOK_MAX_ATTEMPTS`                                                                                    | `8`                    | Attempts before a delivery is marked failed.                              |
+| `SD_HOOK_RETENTION_DAYS`                                                                                  | `30`                   | Days delivered rows are kept; the newest 1000 failed rows are kept.       |
 | `SD_ADMIN_TOKEN`                                                                                          |                        | Enables `/admin/*` with this bearer token.                                |
 | `SD_HOST`                                                                                                 | `0.0.0.0`              | Listen address.                                                           |
 | `SD_PORT`                                                                                                 | `4534`                 | Listen port.                                                              |

@@ -140,6 +140,9 @@ the Subsonic call that caused it answers at once and a restart loses nothing.
 - Not retried: other `4xx` (and, for the wishlist preset, unexpected 2xx).
 - Backoff: 30 s after the first failure, doubling each time, capped at 1 hour.
 - After `SD_HOOK_MAX_ATTEMPTS` attempts (default 8) the delivery is marked `failed`.
+- Housekeeping, about once an hour: delivered rows older than `SD_HOOK_RETENTION_DAYS`
+  (default 30) are deleted, and only the newest 1000 failed rows are kept. Pending rows are
+  never deleted.
 
 Inspect deliveries:
 

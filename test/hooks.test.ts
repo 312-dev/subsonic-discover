@@ -226,3 +226,36 @@ test('custom body templates, env-expanded headers and the HMAC signature', async
   assert.ok(!stored.includes('fake-token'));
   db.close();
 });
+
+test('old delivered rows are pruned and failed rows are capped', () => {
+  const db = openDb(':memory:');
+  const hooks = new HookDispatcher(db, [], { maxAttempts: 3, retentionDays: 30, maxFailed: 5 });
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const insert = db.prepare(
+    `INSERT INTO deliveries (hook, event, body, status, attempts, next_attempt_at, created_at, updated_at)
+     VALUES ('h', 'track.starred', '{}', ?, 1, 0, ?, ?)`,
+  );
+  insert.run('delivered', now - 40 * day, now - 40 * day);
+  insert.run('delivered', now - 2 * day, now - 2 * day);
+  insert.run('pending', now - 40 * day, now - 40 * day);
+  for (let index = 0; index < 8; index += 1) {
+    insert.run('failed', now - index * 1000, now - index * 1000);
+  }
+  hooks.prune(now);
+  const counts = Object.fromEntries(
+    (
+      db.prepare('SELECT status, COUNT(*) AS n FROM deliveries GROUP BY status').all() as Array<{
+        status: string;
+        n: number;
+      }>
+    ).map((row) => [row.status, row.n]),
+  );
+  // Recent delivered rows stay, pending ones are never pruned, failed ones keep the newest 5.
+  assert.deepEqual(counts, { delivered: 1, pending: 1, failed: 5 });
+  const oldestFailed = db
+    .prepare("SELECT MIN(updated_at) AS t FROM deliveries WHERE status = 'failed'")
+    .get() as { t: number };
+  assert.equal(oldestFailed.t, now - 4000);
+  db.close();
+});

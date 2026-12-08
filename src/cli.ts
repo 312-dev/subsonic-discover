@@ -73,7 +73,10 @@ async function main(argv: string[]): Promise<number> {
   try {
     if (command === 'refresh') {
       const catalog = new Catalog(db);
-      const hooks = new HookDispatcher(db, config.hooks, { maxAttempts: config.hookMaxAttempts });
+      const hooks = new HookDispatcher(db, config.hooks, {
+        maxAttempts: config.hookMaxAttempts,
+        retentionDays: config.hookRetentionDays,
+      });
       const job = new RefreshJob({
         db,
         config,

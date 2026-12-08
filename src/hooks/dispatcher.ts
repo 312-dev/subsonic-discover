@@ -20,6 +20,9 @@ const log = logger('hooks');
 
 const BASE_BACKOFF_MS = 30_000;
 const MAX_BACKOFF_MS = 60 * 60 * 1000;
+/** Failed deliveries kept for inspection. */
+const MAX_FAILED = 1000;
+const PRUNE_EVERY_MS = 60 * 60 * 1000;
 const POLL_MS = 5000;
 
 export interface TrackInfo {
@@ -138,16 +141,45 @@ export class HookDispatcher {
   private running = false;
   private stopped = false;
   private inFlight: Promise<unknown> | null = null;
+  private readonly retentionMs: number;
+  private readonly maxFailed: number;
+  private prunedAt = 0;
 
   constructor(
     db: Db,
     hooks: HookConfig[],
-    options: { maxAttempts: number; env?: NodeJS.ProcessEnv },
+    options: {
+      maxAttempts: number;
+      env?: NodeJS.ProcessEnv;
+      /** Days a delivered row is kept. */
+      retentionDays?: number;
+      /** Most failed rows kept; the oldest go first. */
+      maxFailed?: number;
+    },
   ) {
     this.db = db;
     this.hooks = hooks;
     this.maxAttempts = options.maxAttempts;
     this.env = options.env ?? process.env;
+    this.retentionMs = (options.retentionDays ?? 30) * 24 * 60 * 60 * 1000;
+    this.maxFailed = options.maxFailed ?? MAX_FAILED;
+  }
+
+  /**
+   * Deletes delivered rows older than the retention period and all but the newest failed
+   * rows. Pending rows are never pruned. The worker runs this about once an hour.
+   */
+  prune(now = Date.now()): void {
+    this.prunedAt = now;
+    this.db
+      .prepare("DELETE FROM deliveries WHERE status = 'delivered' AND updated_at < ?")
+      .run(now - this.retentionMs);
+    this.db
+      .prepare(
+        `DELETE FROM deliveries WHERE status = 'failed' AND id NOT IN
+           (SELECT id FROM deliveries WHERE status = 'failed' ORDER BY updated_at DESC, id DESC LIMIT ?)`,
+      )
+      .run(this.maxFailed);
   }
 
   get configured(): number {
@@ -214,6 +246,13 @@ export class HookDispatcher {
     }
     this.timer = setTimeout(() => {
       this.timer = null;
+      if (Date.now() - this.prunedAt > PRUNE_EVERY_MS) {
+        try {
+          this.prune();
+        } catch (error) {
+          log.warn('could not prune hook deliveries', { error });
+        }
+      }
       this.inFlight = this.runDue().finally(() => {
         this.inFlight = null;
         this.schedule(POLL_MS);

@@ -107,6 +107,8 @@ export interface Config {
 
   hooks: HookConfig[];
   hookMaxAttempts: number;
+  /** Days a delivered hook row is kept. */
+  hookRetentionDays: number;
 
   /** Base URLs, overridable so tests can point the server at local fakes. */
   endpoints: {
@@ -159,6 +161,7 @@ export const ENV_VARS = [
   'SD_HOOK_STARRED_URL',
   'SD_WISHLIST_URL',
   'SD_HOOK_MAX_ATTEMPTS',
+  'SD_HOOK_RETENTION_DAYS',
   'SD_LISTENBRAINZ_API',
   'SD_LISTENBRAINZ_LABS_API',
   'SD_MUSICBRAINZ_API',
@@ -622,6 +625,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
     hooks,
     hookMaxAttempts: read.int('SD_HOOK_MAX_ATTEMPTS', 8, 1, 50),
+    hookRetentionDays: read.int('SD_HOOK_RETENTION_DAYS', 30, 1, 3650),
 
     endpoints: {
       listenbrainz: read.url('SD_LISTENBRAINZ_API', 'https://api.listenbrainz.org') as string,
