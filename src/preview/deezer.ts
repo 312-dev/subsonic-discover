@@ -34,10 +34,10 @@ export class DeezerClient {
     this.api = options.api.replace(/\/+$/, '');
   }
 
-  private async getJson<T>(path: string): Promise<T | null> {
+  private async getJson<T>(path: string, timeoutMs = 15_000): Promise<T | null> {
     this.requestCount += 1;
     try {
-      const response = await request(`${this.api}${path}`, { timeoutMs: 15_000 });
+      const response = await request(`${this.api}${path}`, { timeoutMs });
       if (!response.ok) {
         await response.body?.cancel();
         return null;
@@ -49,8 +49,8 @@ export class DeezerClient {
     }
   }
 
-  track(id: string): Promise<DeezerTrack | null> {
-    return this.getJson<DeezerTrack>(`/track/${encodeURIComponent(id)}`);
+  track(id: string, timeoutMs?: number): Promise<DeezerTrack | null> {
+    return this.getJson<DeezerTrack>(`/track/${encodeURIComponent(id)}`, timeoutMs);
   }
 
   async search(artist: string, title: string): Promise<DeezerTrack[]> {

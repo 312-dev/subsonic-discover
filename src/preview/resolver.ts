@@ -23,6 +23,9 @@ const log = logger('preview');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Deadline for a lookup made while a client waits for playback to start. */
+const PLAYBACK_LOOKUP_MS = 4000;
+
 export interface ResolverOptions {
   country: string;
   deezer: boolean;
@@ -327,18 +330,26 @@ export class PreviewResolver {
 
   /**
    * A fresh preview URL for a track whose stored URL stopped working, or null. Looks the
-   * track up by its store id, so it costs one call and cannot pick a different song.
+   * track up by its store id, so it costs one call and cannot pick a different song. A
+   * listener is waiting, so it bypasses the refresh's rate limiter and gives up after a few
+   * seconds.
    */
-  async refreshPreviewUrl(track: Track): Promise<string | null> {
-    if (track.provider === 'itunes') {
-      const [item] = await this.itunes.lookup(
-        [track.providerTrackId],
-        track.storefront ?? this.options.country,
-      );
-      return item?.previewUrl ?? null;
+  async refreshPreviewUrl(track: Track, timeoutMs = PLAYBACK_LOOKUP_MS): Promise<string | null> {
+    try {
+      if (track.provider === 'itunes') {
+        const item = await this.itunes.lookupNow(
+          track.providerTrackId,
+          track.storefront ?? this.options.country,
+          timeoutMs,
+        );
+        return item?.previewUrl ?? null;
+      }
+      const item = await this.deezerClient?.track(track.providerTrackId, timeoutMs);
+      return item?.preview ?? null;
+    } catch (error) {
+      log.warn('preview re-resolution failed', { track: track.id, error });
+      return null;
     }
-    const item = await this.deezerClient?.track(track.providerTrackId);
-    return item?.preview ?? null;
   }
 }
 

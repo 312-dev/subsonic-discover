@@ -111,6 +111,28 @@ export class ItunesClient {
     throw new Error(`iTunes request kept failing: ${new URL(url).pathname}`);
   }
 
+  /**
+   * One lookup for a listener waiting on playback: it skips the queue, the rate-limit pause and
+   * the retries, and gives up after `timeoutMs`. It still spends a token, so the background
+   * refresh slows down to make room for it.
+   */
+  async lookupNow(id: string, country: string, timeoutMs: number): Promise<ItunesTrack | null> {
+    this.tokens -= 1;
+    this.requestCount += 1;
+    const url = `${this.api}/lookup?id=${encodeURIComponent(id)}&country=${encodeURIComponent(country)}`;
+    const response = await request(url, { timeoutMs });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new HttpError(response.status, url);
+    }
+    const body = (await response.json()) as { results?: ItunesTrack[] };
+    return (
+      (body.results ?? []).find(
+        (track) => track.kind === 'song' || track.wrapperType === 'track',
+      ) ?? null
+    );
+  }
+
   /** Songs by Apple track id, in one or more batched calls. */
   async lookup(ids: string[], country: string): Promise<ItunesTrack[]> {
     const results: ItunesTrack[] = [];

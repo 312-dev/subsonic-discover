@@ -27,6 +27,9 @@ let refreshed = 0;
 before(async () => {
   upstream = createServer((req, res) => {
     upstreamRequests.push({ path: req.url ?? '', range: req.headers.range });
+    if (req.url === '/silent.m4a') {
+      return; // accepts the connection, never answers
+    }
     if (req.url === '/expired.m4a') {
       res.writeHead(403);
       res.end();
@@ -93,7 +96,9 @@ before(async () => {
   };
 
   relay = createServer((req, res) => {
+    const firstByteMs = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('firstByteMs'));
     void relayStream(track, req, res, {
+      ...(firstByteMs ? { firstByteMs } : {}),
       refreshUrl: async () => {
         refreshed += 1;
         return `${upstreamBase}/ok.m4a`;
@@ -172,4 +177,13 @@ test('an expired preview URL is re-resolved once and the request retried', async
     ['/expired.m4a', '/ok.m4a'],
   );
   assert.equal(track.previewUrl, `${upstreamBase}/ok.m4a`);
+});
+
+test('an upstream that never answers is given up on with 504', async () => {
+  track.previewUrl = `${upstreamBase}/silent.m4a`;
+  const started = Date.now();
+  const response = await fetch(`${relayBase}/rest/stream?firstByteMs=300`);
+  assert.equal(response.status, 504);
+  assert.ok(Date.now() - started < 3000, `took ${Date.now() - started} ms`);
+  track.previewUrl = `${upstreamBase}/ok.m4a`;
 });

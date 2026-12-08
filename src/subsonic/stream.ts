@@ -9,7 +9,8 @@
  * either ends; a client that disconnects also aborts the upstream request.
  *
  * A preview URL that has expired or vanished (403, 404, 410) is re-resolved once by store
- * track id and the request retried.
+ * track id and the request retried. An upstream that sends no response headers within a few
+ * seconds is given up on with 504.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
@@ -39,19 +40,44 @@ export interface StreamDeps {
   saveUrl: (track: Track, url: string) => void;
   /** Called with the size of each chunk relayed to the client. */
   onBytes?: (bytes: number) => void;
+  /** How long the upstream may take to send its response headers. */
+  firstByteMs?: number;
 }
 
-function upstreamRequest(
+const FIRST_BYTE_MS = 8000;
+
+class UpstreamTimeoutError extends Error {}
+
+/**
+ * Starts the upstream request. The deadline covers connecting and the response headers; once
+ * they arrive the body streams for as long as the client listens.
+ */
+async function upstreamRequest(
   url: string,
   req: IncomingMessage,
   signal: AbortSignal,
+  firstByteMs: number,
 ): Promise<Response> {
   const headers: Record<string, string> = { 'User-Agent': USER_AGENT };
   const range = req.headers.range;
   if (typeof range === 'string') {
     headers.Range = range;
   }
-  return fetch(url, { method: req.method === 'HEAD' ? 'HEAD' : 'GET', headers, signal });
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(new UpstreamTimeoutError()), firstByteMs);
+  try {
+    return await fetch(url, {
+      method: req.method === 'HEAD' ? 'HEAD' : 'GET',
+      headers,
+      signal: AbortSignal.any([signal, deadline.signal]),
+    });
+  } catch (error) {
+    throw deadline.signal.aborted
+      ? new UpstreamTimeoutError(`no answer from ${new URL(url).host}`)
+      : error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function relayStream(
@@ -67,9 +93,10 @@ export async function relayStream(
     }
   };
   res.on('close', onClose);
+  const firstByteMs = deps.firstByteMs ?? FIRST_BYTE_MS;
 
   try {
-    let upstream = await upstreamRequest(track.previewUrl, req, controller.signal);
+    let upstream = await upstreamRequest(track.previewUrl, req, controller.signal, firstByteMs);
     if (GONE.has(upstream.status)) {
       await upstream.body?.cancel();
       const fresh = await deps.refreshUrl(track).catch(() => null);
@@ -77,7 +104,7 @@ export async function relayStream(
         log.info('preview URL re-resolved', { track: track.id });
         deps.saveUrl(track, fresh);
         track.previewUrl = fresh;
-        upstream = await upstreamRequest(fresh, req, controller.signal);
+        upstream = await upstreamRequest(fresh, req, controller.signal, firstByteMs);
       }
     }
     if (!upstream.ok) {
@@ -119,8 +146,9 @@ export async function relayStream(
     log.debug('relayed', { track: track.id, status: upstream.status, bytes });
     return { status: upstream.status, bytes };
   } catch (error) {
+    const status = error instanceof UpstreamTimeoutError ? 504 : 502;
     if (!res.headersSent) {
-      res.writeHead(502, { 'Content-Length': '0', 'Cache-Control': 'no-store' });
+      res.writeHead(status, { 'Content-Length': '0', 'Cache-Control': 'no-store' });
       res.end();
     } else {
       res.destroy();
@@ -128,7 +156,7 @@ export async function relayStream(
     if (!controller.signal.aborted) {
       log.warn('stream relay failed', { track: track.id, error });
     }
-    return { status: 502, bytes: 0 };
+    return { status, bytes: 0 };
   } finally {
     res.off('close', onClose);
   }
