@@ -1,0 +1,501 @@
+/**
+ * Local stand-ins for ListenBrainz (API and labs), MusicBrainz, the iTunes Search API, Apple's
+ * preview and artwork hosts, and the user's own Subsonic library server, all on one HTTP
+ * server. The data is a small synthetic world, generated deterministically:
+ *
+ *   artists 1..40, six recordings each ("Track <a>-<r>"), genres cycling through
+ *   indie rock, jazz, techno, hip hop. Recording 5 of every artist has no preview.
+ *   Even-numbered recordings carry an Apple Music link (exact lookup); odd ones need search.
+ *
+ * Tests never touch the network.
+ */
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import sharp from 'sharp';
+
+export const ARTISTS = 40;
+export const RECORDINGS = 6;
+const GENRES = ['indie rock', 'jazz', 'techno', 'hip hop'];
+export const AUDIO_BYTES = 48_000;
+
+export function uuid(n: number): string {
+  return `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+}
+
+export const artistMbid = (a: number) => uuid(100_000 + a);
+export const recordingMbid = (a: number, r: number) => uuid(a * 10 + r);
+export const trackId = (a: number, r: number) => 100_000 + a * 10 + r;
+export const artistName = (a: number) => `Artist ${a}`;
+export const trackTitle = (a: number, r: number) => `Track ${a}-${r}`;
+export const genreOf = (a: number) => GENRES[a % GENRES.length] as string;
+
+function parseRecording(mbid: string): { a: number; r: number } | null {
+  const n = Number.parseInt(mbid.slice(-12), 16);
+  if (!Number.isFinite(n) || n >= 100_000) {
+    return null;
+  }
+  return { a: Math.floor(n / 10), r: n % 10 };
+}
+
+function parseArtist(mbid: string): number | null {
+  const n = Number.parseInt(mbid.slice(-12), 16) - 100_000;
+  return n >= 1 && n <= ARTISTS ? n : null;
+}
+
+export interface WorldOptions {
+  /** Recordings the user owns, as [artist, recording]. */
+  owned?: Array<[number, number]>;
+  /** Recordings in the user's listen history. */
+  heard?: Array<[number, number]>;
+  /** When true the library answers only the quoted `""` query. */
+  libraryNeedsQuotes?: boolean;
+}
+
+export interface FakeWorld {
+  url: string;
+  server: Server;
+  /** Paths requested, for assertions. */
+  requests: string[];
+  /** Upstream audio requests that were aborted by the client side. */
+  abortedAudio: number;
+  /** Bodies received by `/hook` and `/wishlist/api/want`. */
+  hookBodies: Array<{ path: string; body: string; headers: IncomingMessage['headers'] }>;
+  /** Status the wishlist receiver answers with next (then 201). */
+  wishlistStatus: number[];
+  close(): Promise<void>;
+}
+
+const json = (res: ServerResponse, value: unknown, status = 200) => {
+  const body = JSON.stringify(value);
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(body);
+};
+
+function recordingMetadata(a: number, r: number, base: string) {
+  const rels =
+    r % 2 === 0
+      ? [{ type: 'streaming', url: `https://music.apple.com/us/song/${trackId(a, r)}` }]
+      : [];
+  void base;
+  return {
+    artist: { name: artistName(a), artists: [{ artist_mbid: artistMbid(a), name: artistName(a) }] },
+    recording: { name: trackTitle(a, r), length: 200_000, isrcs: [`XX${a}${r}`], url_rels: rels },
+    release: {
+      name: `Album ${a}`,
+      mbid: uuid(500_000 + a),
+      release_group_mbid: uuid(600_000 + a),
+      year: 2020,
+    },
+    tag: {
+      recording: [{ tag: genreOf(a), count: 5, genre_mbid: uuid(900_000) }],
+      artist: [{ tag: genreOf(a), count: 3, genre_mbid: uuid(900_000) }],
+    },
+  };
+}
+
+function itunesTrack(a: number, r: number, base: string) {
+  return {
+    wrapperType: 'track',
+    kind: 'song',
+    trackId: trackId(a, r),
+    collectionId: 5000 + a,
+    artistId: 7000 + a,
+    trackName: trackTitle(a, r),
+    artistName: artistName(a),
+    collectionName: `Album ${a}`,
+    previewUrl: r === 5 ? undefined : `${base}/audio/${trackId(a, r)}.m4a`,
+    artworkUrl100: `${base}/art/${5000 + a}/100x100bb.jpg`,
+    trackViewUrl: `https://music.apple.com/us/album/x/${5000 + a}?i=${trackId(a, r)}&uo=4`,
+    releaseDate: '2020-01-01T00:00:00Z',
+    primaryGenreName: 'Alternative',
+    trackNumber: r + 1,
+    discNumber: 1,
+  };
+}
+
+const audio = Buffer.alloc(AUDIO_BYTES, 7);
+
+export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWorld> {
+  const owned = options.owned ?? [];
+  const heard = options.heard ?? [];
+  const art = await sharp({
+    create: { width: 100, height: 100, channels: 3, background: '#3366aa' },
+  })
+    .jpeg()
+    .toBuffer();
+  const world: FakeWorld = {
+    url: '',
+    server: undefined as unknown as Server,
+    requests: [],
+    abortedAudio: 0,
+    hookBodies: [],
+    wishlistStatus: [],
+    close: () => new Promise((resolve) => world.server.close(() => resolve())),
+  };
+
+  const handle = async (req: IncomingMessage, res: ServerResponse) => {
+    const url = new URL(req.url ?? '/', world.url);
+    const p = url.pathname;
+    const q = url.searchParams;
+    world.requests.push(`${p}${url.search}`);
+    const base = world.url;
+
+    // Hook receivers.
+    if (p === '/hook' || p === '/wishlist/api/want') {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) {
+        chunks.push(chunk as Buffer);
+      }
+      world.hookBodies.push({
+        path: p,
+        body: Buffer.concat(chunks).toString('utf8'),
+        headers: req.headers,
+      });
+      const status = p === '/hook' ? 200 : (world.wishlistStatus.shift() ?? 201);
+      res.writeHead(status);
+      res.end();
+      return;
+    }
+
+    // ListenBrainz API.
+    if (p === '/1/user/tester/listen-count') {
+      return json(res, { payload: { count: heard.length } });
+    }
+    if (p === '/1/user/tester/listens') {
+      const maxTs = q.get('max_ts') ? Number(q.get('max_ts')) : Number.POSITIVE_INFINITY;
+      const listens = heard
+        .map(([a, r], index) => ({
+          listened_at: 1_700_000_000 + (heard.length - index) * 100,
+          track_metadata: {
+            artist_name: artistName(a),
+            track_name: trackTitle(a, r),
+            mbid_mapping: { recording_mbid: recordingMbid(a, r) },
+          },
+        }))
+        .filter((listen) => listen.listened_at < maxTs)
+        .slice(0, 2);
+      return json(res, { payload: { listens } });
+    }
+    if (p === '/1/user/tester/playlists/createdfor') {
+      return json(res, {
+        playlists: [
+          {
+            playlist: {
+              title: 'Weekly Jams for tester, week of 2026-12-07 Mon',
+              identifier: `https://listenbrainz.org/playlist/${uuid(800_001)}`,
+            },
+          },
+          {
+            playlist: {
+              title: 'Weekly Exploration for tester, week of 2026-12-07 Mon',
+              identifier: `https://listenbrainz.org/playlist/${uuid(800_002)}`,
+            },
+          },
+        ],
+      });
+    }
+    if (p.startsWith('/1/playlist/')) {
+      const which = p.endsWith(uuid(800_001)) ? 0 : 1;
+      const track = Array.from({ length: 10 }, (_, index) => {
+        const a = which === 0 ? index + 1 : index + 11;
+        const r = which;
+        return {
+          creator: artistName(a),
+          title: trackTitle(a, r),
+          album: `Album ${a}`,
+          identifier: [`https://musicbrainz.org/recording/${recordingMbid(a, r)}`],
+        };
+      });
+      return json(res, { playlist: { track } });
+    }
+    if (p === '/1/cf/recommendation/user/tester/recording') {
+      return json(res, {
+        payload: {
+          mbids: Array.from({ length: 20 }, (_, index) => ({
+            recording_mbid: recordingMbid(21 + index, 2),
+            score: 1,
+          })),
+        },
+      });
+    }
+    if (p === '/1/stats/user/tester/artists') {
+      const count = Number(q.get('count') ?? 20);
+      const n = q.get('range') === 'month' ? 5 : Math.min(count, 20);
+      return json(res, {
+        payload: {
+          artists: Array.from({ length: n }, (_, index) => ({
+            artist_mbid: artistMbid(index + 1),
+            artist_name: artistName(index + 1),
+            listen_count: 100 - index,
+          })),
+        },
+      });
+    }
+    if (p === '/1/stats/user/tester/recordings') {
+      return json(res, {
+        payload: {
+          recordings: [1, 2, 3].map((a) => ({
+            artist_name: artistName(a),
+            track_name: trackTitle(a, 0),
+            recording_mbid: recordingMbid(a, 0),
+            release_name: `Album ${a}`,
+            release_mbid: null,
+            caa_id: null,
+            caa_release_mbid: null,
+            listen_count: 10,
+          })),
+        },
+      });
+    }
+    if (p === '/1/stats/user/peer/recordings') {
+      return json(res, {
+        payload: {
+          recordings: [30, 31, 32, 33].map((a) => ({
+            artist_name: artistName(a),
+            track_name: trackTitle(a, 3),
+            recording_mbid: recordingMbid(a, 3),
+            release_name: `Album ${a}`,
+            release_mbid: null,
+            caa_id: null,
+            caa_release_mbid: null,
+            listen_count: 5,
+          })),
+        },
+      });
+    }
+    if (p === '/1/user/tester/similar-users') {
+      return json(res, { payload: [{ user_name: 'peer', similarity: 0.2 }] });
+    }
+    if (p === '/1/user/tester/fresh_releases') {
+      return json(res, { payload: { releases: [] } });
+    }
+    if (p === '/1/metadata/recording/') {
+      const out: Record<string, unknown> = {};
+      for (const mbid of (q.get('recording_mbids') ?? '').split(',')) {
+        const parsed = parseRecording(mbid);
+        if (parsed && parsed.a >= 1 && parsed.a <= ARTISTS) {
+          out[mbid] = recordingMetadata(parsed.a, parsed.r, base);
+        }
+      }
+      return json(res, out);
+    }
+    if (p === '/1/metadata/artist/') {
+      return json(
+        res,
+        (q.get('artist_mbids') ?? '')
+          .split(',')
+          .map((mbid) => parseArtist(mbid))
+          .filter((a): a is number => a !== null)
+          .map((a) => ({
+            artist_mbid: artistMbid(a),
+            name: artistName(a),
+            tag: { artist: [{ tag: genreOf(a), count: 4, genre_mbid: uuid(900_000) }] },
+          })),
+      );
+    }
+    if (p.startsWith('/1/popularity/top-recordings-for-artist/')) {
+      const a = parseArtist(p.split('/').pop() ?? '');
+      if (a === null) {
+        return json(res, []);
+      }
+      return json(
+        res,
+        Array.from({ length: 5 }, (_, r) => ({
+          artist_name: artistName(a),
+          artist_mbids: [artistMbid(a)],
+          recording_mbid: recordingMbid(a, r),
+          recording_name: trackTitle(a, r),
+          release_name: `Album ${a}`,
+          total_listen_count: 100 - r,
+          tags: [{ tag: genreOf(a), count: 5, genre_mbid: uuid(900_000) }],
+        })),
+      );
+    }
+    if (p === '/1/lb-radio/tags') {
+      const tag = q.get('tag') ?? '';
+      const artists = Array.from({ length: ARTISTS }, (_, index) => index + 1).filter(
+        (a) => genreOf(a) === tag,
+      );
+      return json(
+        res,
+        artists.flatMap((a) =>
+          [4].map((r) => ({
+            recording_mbid: recordingMbid(a, r),
+            percent: 10,
+            tag_count: 3,
+            source: 'recording',
+          })),
+        ),
+      );
+    }
+
+    // ListenBrainz labs.
+    if (p === '/similar-artists/json') {
+      const seeds = q.getAll('artist_mbids');
+      return json(
+        res,
+        seeds.flatMap((seed) => {
+          const a = parseArtist(seed) ?? 1;
+          return [20, 24, 28, 32, 36].map((offset, index) => {
+            const other = ((a + offset - 1) % ARTISTS) + 1;
+            return {
+              artist_mbid: artistMbid(other),
+              name: artistName(other),
+              comment: null,
+              reference_mbid: seed,
+              score: 100 - index,
+              type: 'Group',
+              gender: null,
+            };
+          });
+        }),
+      );
+    }
+    if (p === '/similar-recordings/json') {
+      return json(res, []);
+    }
+
+    // MusicBrainz.
+    if (p.startsWith('/ws/2/artist/')) {
+      return json(res, { relations: [] });
+    }
+    if (p.startsWith('/ws/2/release/')) {
+      return json(res, { media: [] });
+    }
+
+    // iTunes Search API.
+    if (p === '/lookup') {
+      const ids = (q.get('id') ?? '').split(',').map(Number);
+      const results = ids
+        .map((id) => {
+          const n = id - 100_000;
+          return { a: Math.floor(n / 10), r: n % 10 };
+        })
+        .filter(({ a }) => a >= 1 && a <= ARTISTS)
+        .map(({ a, r }) => itunesTrack(a, r, base));
+      return json(res, { resultCount: results.length, results });
+    }
+    if (p === '/search') {
+      const term = q.get('term') ?? '';
+      const match = /Artist (\d+) Track (\d+)-(\d+)/.exec(term);
+      const results = match ? [itunesTrack(Number(match[2]), Number(match[3]), base)] : [];
+      // A karaoke version first, which the matcher must reject.
+      if (match) {
+        results.unshift({
+          ...itunesTrack(Number(match[2]), Number(match[3]), base),
+          trackId: 999_000 + Number(match[2]),
+          artistName: 'Karaoke Hits Band',
+          trackName: `${trackTitle(Number(match[2]), Number(match[3]))} (Karaoke Version)`,
+        });
+      }
+      return json(res, { resultCount: results.length, results });
+    }
+    if (p.startsWith('/audio/')) {
+      const range = req.headers.range;
+      req.on('close', () => {
+        if (!res.writableFinished) {
+          world.abortedAudio += 1;
+        }
+      });
+      const send = (status: number, start: number, end: number, extra: Record<string, string>) => {
+        res.writeHead(status, {
+          'Content-Type': 'audio/mp4',
+          'Content-Length': String(end - start + 1),
+          'Accept-Ranges': 'bytes',
+          ...extra,
+        });
+        // Sent in slow chunks so a test can abort mid-stream.
+        let offset = start;
+        const tick = () => {
+          if (res.destroyed) {
+            return;
+          }
+          const next = Math.min(end + 1, offset + 8192);
+          res.write(audio.subarray(offset, next));
+          offset = next;
+          if (offset > end) {
+            res.end();
+          } else {
+            setTimeout(tick, 5);
+          }
+        };
+        tick();
+      };
+      if (range) {
+        const m = /bytes=(\d+)-(\d*)/.exec(range);
+        const start = Number(m?.[1] ?? 0);
+        const end = m?.[2] ? Number(m[2]) : AUDIO_BYTES - 1;
+        return send(206, start, end, { 'Content-Range': `bytes ${start}-${end}/${AUDIO_BYTES}` });
+      }
+      return send(200, 0, AUDIO_BYTES - 1, {});
+    }
+    if (p.startsWith('/art/')) {
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': art.length });
+      res.end(art);
+      return;
+    }
+
+    // The user's library (a Subsonic server).
+    if (p === '/library/rest/search3' || p === '/library/rest/search3.view') {
+      const query = q.get('query') ?? '';
+      const answers = options.libraryNeedsQuotes ? query === '""' : query === '' || query === '""';
+      const offset = Number(q.get('songOffset') ?? 0);
+      const count = Number(q.get('songCount') ?? 20);
+      const songs = answers
+        ? owned.map(([a, r], index) => ({
+            id: `lib-${index}`,
+            title: trackTitle(a, r),
+            artist: artistName(a),
+            album: `Album ${a}`,
+            genre: genreOf(a),
+            playCount: 0,
+          }))
+        : [];
+      return json(res, {
+        'subsonic-response': {
+          status: 'ok',
+          version: '1.16.1',
+          searchResult3: { song: songs.slice(offset, offset + count) },
+        },
+      });
+    }
+
+    json(res, { error: `fake world has no route for ${p}` }, 404);
+  };
+
+  world.server = createServer((req, res) => {
+    handle(req, res).catch((error: unknown) => {
+      res.writeHead(500);
+      res.end(String(error));
+    });
+  });
+  await new Promise<void>((resolve) => world.server.listen(0, '127.0.0.1', () => resolve()));
+  world.url = `http://127.0.0.1:${(world.server.address() as AddressInfo).port}`;
+  return world;
+}
+
+/** Environment that points every upstream at the fake world. */
+export function worldEnv(
+  world: FakeWorld,
+  dataDir: string,
+  extra: Record<string, string> = {},
+): NodeJS.ProcessEnv {
+  return {
+    SD_DATA_DIR: dataDir,
+    SD_PORT: '0',
+    SD_HOST: '127.0.0.1',
+    SD_LOG_LEVEL: 'error',
+    SD_USER: 'alice',
+    SD_PASSWORD: 'sesame',
+    SD_LISTENBRAINZ_USER: 'tester',
+    SD_LISTENBRAINZ_API: world.url,
+    SD_LISTENBRAINZ_LABS_API: world.url,
+    SD_MUSICBRAINZ_API: world.url,
+    SD_ITUNES_API: world.url,
+    SD_DEEZER_API: world.url,
+    SD_ITUNES_RATE: '600',
+    SD_REFRESH_ON_START: 'false',
+    ...extra,
+  };
+}

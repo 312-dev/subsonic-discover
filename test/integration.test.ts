@@ -1,0 +1,380 @@
+/**
+ * End to end against local fakes: a refresh, then the API walked the way Symfonium walks it
+ * on first sync, then stream, scrobble and star (with a hook delivery), then a second refresh.
+ */
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+
+import { createApp, type App } from '../src/app.ts';
+import { loadConfig } from '../src/config.ts';
+import { setLogSink } from '../src/log.ts';
+import {
+  AUDIO_BYTES,
+  artistName,
+  startFakeWorld,
+  trackTitle,
+  worldEnv,
+  type FakeWorld,
+} from './helpers/fake-world.ts';
+import { find, parseXml } from './helpers/xml.ts';
+
+setLogSink(() => undefined);
+
+// Responses are walked loosely; the assertions are what check their shape.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
+
+let world: FakeWorld;
+let app: App;
+let base = '';
+let dataDir = '';
+
+const auth = 'u=alice&p=sesame&v=1.16.1&c=test';
+
+async function api(method: string, query = '', format: 'json' | 'xml' = 'json'): Promise<Json> {
+  const response = await fetch(
+    `${base}/rest/${method}.view?${auth}&f=${format}${query ? `&${query}` : ''}`,
+  );
+  assert.equal(response.status, 200, `${method} answered ${response.status}`);
+  if (format === 'xml') {
+    return { xml: parseXml(await response.text()) };
+  }
+  const body = (await response.json()) as Json;
+  const envelope = body['subsonic-response'];
+  assert.equal(envelope.status, 'ok', `${method} failed: ${JSON.stringify(envelope.error)}`);
+  return envelope;
+}
+
+before(async () => {
+  world = await startFakeWorld({
+    // Artist 2's Weekly Jams track is owned; artist 3's is heard.
+    owned: [[2, 0]],
+    heard: [
+      [3, 0],
+      [4, 0],
+      [5, 0],
+    ],
+  });
+  dataDir = mkdtempSync(path.join(tmpdir(), 'sd-int-'));
+  writeFileSync(
+    path.join(dataDir, 'config.json'),
+    JSON.stringify({
+      users: [{ username: 'bob', password: 'builder', apiKey: 'bob-key' }],
+      hooks: [
+        { name: 'wishlist', preset: 'navidrome-wishlist', url: `${world.url}/wishlist` },
+        {
+          name: 'everything',
+          events: ['track.starred', 'track.played', 'refresh.completed'],
+          url: `${world.url}/hook`,
+        },
+      ],
+    }),
+  );
+  const config = loadConfig(
+    worldEnv(world, dataDir, {
+      SD_LIBRARY_URL: `${world.url}/library`,
+      SD_LIBRARY_USER: 'me',
+      SD_LIBRARY_PASSWORD: 'library-pass',
+      SD_PLAYLIST_SIZE: '12',
+      SD_GENRE_PLAYLISTS: '2',
+      SD_GENRE_MIN_TRACKS: '4',
+      SD_GENRE_PLAYLIST_SIZE: '6',
+      SD_EARLIER_PICKS: '5',
+    }),
+  );
+  app = createApp(config, { background: false, walkOptions: { pauseMs: 0, failurePauseMs: 0 } });
+  const port = await app.listen();
+  base = `http://127.0.0.1:${port}`;
+});
+
+after(async () => {
+  await app.close();
+  app.db.close();
+  await world.close();
+  rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('before the first refresh the API answers with an empty catalog', async () => {
+  const health = (await (await fetch(`${base}/healthz`)).json()) as Json;
+  assert.equal(health.status, 'ok');
+  const search = await api('search3', 'query=&songCount=500');
+  assert.deepEqual(search.searchResult3, { artist: [], album: [], song: [] });
+  const playlists = await api('getPlaylists');
+  assert.deepEqual(playlists.playlists, { playlist: [] });
+});
+
+test('a refresh builds Discover Weekly, genre playlists and the tail', async () => {
+  const stats = await app.refresh.start('test');
+  assert.equal(stats.playlists['Discover Weekly'], 12);
+  const genres = Object.keys(stats.playlists).filter((name) => name.startsWith('Discover: '));
+  assert.equal(genres.length, 2, `genre playlists: ${JSON.stringify(stats.playlists)}`);
+  for (const name of genres) {
+    assert.ok((stats.playlists[name] ?? 0) >= 4);
+  }
+  assert.ok('Weekly Exploration' in stats.playlists);
+  assert.equal(stats.playlists['Earlier picks'], 0);
+  assert.equal(stats.libraryTracks, 1);
+  assert.ok(stats.previews.resolved > 0);
+  // The library answered the empty query, so the quoted form was never needed.
+  assert.ok(
+    world.requests.some(
+      (entry) => entry.startsWith('/library/rest/search3') && entry.includes('query=&'),
+    ),
+  );
+});
+
+test('owned, heard and preview-less tracks are never in the catalog', async () => {
+  const search = await api('search3', 'query=&songCount=1000');
+  const keys = new Set(
+    search.searchResult3.song.map((song: Json) => `${song.artist}|${song.title}`),
+  );
+  assert.ok(!keys.has(`${artistName(2)}|${trackTitle(2, 0)}`), 'owned track offered');
+  assert.ok(!keys.has(`${artistName(3)}|${trackTitle(3, 0)}`), 'heard track offered');
+  for (const song of search.searchResult3.song) {
+    assert.ok(!song.title.endsWith('-5'), `track without a preview offered: ${song.title}`);
+    assert.ok(!/karaoke/i.test(`${song.title} ${song.artist}`), 'karaoke version offered');
+  }
+});
+
+test('Symfonium first sync walk', async () => {
+  await api('ping');
+  const extensions = await api('getOpenSubsonicExtensions');
+  assert.ok(extensions.openSubsonicExtensions.some((entry: Json) => entry.name === 'formPost'));
+  const folders = await api('getMusicFolders');
+  assert.equal(folders.musicFolders.musicFolder[0].id, 1);
+  const genres = await api('getGenres');
+  assert.ok(genres.genres.genre.length >= 2);
+
+  // Paged search3 with an empty query, as a client reads a whole library.
+  const all: Json[] = [];
+  for (let offset = 0; ; offset += 7) {
+    const pageResult = await api(
+      'search3',
+      `query=&songCount=7&songOffset=${offset}&artistCount=0&albumCount=0`,
+    );
+    const songs = pageResult.searchResult3.song;
+    all.push(...songs);
+    if (songs.length < 7) {
+      break;
+    }
+  }
+  assert.equal(all.length, app.catalog.songCount);
+  assert.equal(new Set(all.map((song) => song.id)).size, all.length, 'paging repeated a song');
+
+  // Symfonium's change probe: offset count - 1 returns exactly one song.
+  const probe = await api(
+    'search3',
+    `query=&songCount=2&songOffset=${all.length - 1}&artistCount=0&albumCount=0`,
+  );
+  assert.equal(probe.searchResult3.song.length, 1);
+  assert.equal(probe.searchResult3.song[0].id, all[all.length - 1].id);
+
+  const song = all[0];
+  assert.equal(song.duration, 30);
+  assert.equal(song.suffix, 'm4a');
+  assert.equal(song.contentType, 'audio/mp4');
+  assert.equal(song.bitRate, 256);
+  assert.equal(song.isDir, false);
+  assert.equal(song.type, 'music');
+  assert.match(song.id, /^tr-\d+$/);
+  assert.match(song.albumId, /^al-\d+$/);
+  assert.match(song.artistId, /^ar-\d+$/);
+  assert.ok(song.created);
+
+  const playlists = await api('getPlaylists');
+  const list = playlists.playlists.playlist;
+  assert.equal(list[0].name, 'Discover Weekly');
+  assert.equal(list[0].id, 'pl-discover-weekly');
+  assert.equal(list[list.length - 1].name, 'Earlier picks');
+  const weekly = await api('getPlaylist', 'id=pl-discover-weekly');
+  assert.equal(weekly.playlist.entry.length, 12);
+  assert.equal(weekly.playlist.songCount, 12);
+  assert.equal(weekly.playlist.readonly, true);
+
+  const starred = await api('getStarred2');
+  assert.deepEqual(starred.starred2, { artist: [], album: [], song: [] });
+  assert.deepEqual((await api('getBookmarks')).bookmarks, {});
+  assert.ok((await api('getArtistInfo2', `id=${song.artistId}`)).artistInfo2);
+  assert.ok((await api('getAlbumInfo2', `id=${song.albumId}`)).albumInfo);
+
+  const album = await api('getAlbum', `id=${song.albumId}`);
+  assert.ok(album.album.song.some((entry: Json) => entry.id === song.id));
+  const artist = await api('getArtist', `id=${song.artistId}`);
+  assert.ok(artist.artist.album.length >= 1);
+  const list2 = await api('getAlbumList2', 'type=alphabeticalByName&size=500');
+  assert.equal(list2.albumList2.album.length, app.catalog.albums.length);
+});
+
+test('the main endpoints are well-formed XML too', async () => {
+  for (const [method, query] of [
+    ['ping', ''],
+    ['getPlaylists', ''],
+    ['getPlaylist', 'id=pl-discover-weekly'],
+    ['search3', 'query=&songCount=50'],
+    ['getGenres', ''],
+    ['getArtists', ''],
+    ['getIndexes', ''],
+    ['getAlbumList2', 'type=newest'],
+    ['getStarred2', ''],
+    ['getUser', 'username=alice'],
+    ['getOpenSubsonicExtensions', ''],
+  ] as const) {
+    const { xml } = await api(method, query, 'xml');
+    assert.equal(xml.name, 'subsonic-response');
+    assert.equal(xml.attrs.status, 'ok', `${method} XML status`);
+  }
+  const { xml } = await api('getPlaylist', 'id=pl-discover-weekly', 'xml');
+  const entries = find(find(xml, 'playlist')[0]!, 'entry');
+  assert.equal(entries.length, 12);
+  assert.equal(entries[0]?.attrs.duration, '30');
+});
+
+test('auth: token auth and the api key from the config file work; wrong passwords are code 40', async () => {
+  const token = (await (await fetch(`${base}/rest/ping?u=bob&apiKey=x&f=json`)).json()) as Json;
+  assert.equal(token['subsonic-response'].error.code, 43);
+  const key = (await (await fetch(`${base}/rest/ping?apiKey=bob-key&f=json`)).json()) as Json;
+  assert.equal(key['subsonic-response'].status, 'ok');
+  const wrong = (await (await fetch(`${base}/rest/ping?u=alice&p=nope&f=json`)).json()) as Json;
+  assert.equal(wrong['subsonic-response'].error.code, 40);
+  // POST form bodies are accepted.
+  const posted = await fetch(`${base}/rest/ping`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `${auth}&f=json`,
+  });
+  assert.equal(((await posted.json()) as Json)['subsonic-response'].status, 'ok');
+});
+
+test('errors: missing parameter, not found, read-only playlists, unknown method, download', async () => {
+  const call = async (query: string) =>
+    ((await (await fetch(`${base}/rest/${query}&${auth}&f=json`)).json()) as Json)[
+      'subsonic-response'
+    ];
+  assert.equal((await call('getPlaylist?x=1')).error.code, 10);
+  assert.equal((await call('getSong?id=tr-0')).error.code, 70);
+  assert.equal((await call('createPlaylist?name=x')).error.code, 50);
+  assert.equal((await call('deletePlaylist?id=pl-discover-weekly')).error.code, 50);
+  assert.equal((await call('frobnicate?x=1')).error.code, 70);
+  const song = app.catalog.songs[0];
+  assert.equal((await call(`download?id=${song?.id}`)).error.code, 50);
+});
+
+test('stream relays the preview with ranges; cover art is a badged JPEG', async () => {
+  const song = app.catalog.songs[0];
+  assert.ok(song);
+  const full = await fetch(`${base}/rest/stream?id=${song.id}&${auth}`);
+  assert.equal(full.status, 200);
+  assert.equal((await full.arrayBuffer()).byteLength, AUDIO_BYTES);
+  assert.equal(full.headers.get('cache-control'), 'no-store');
+  const partial = await fetch(`${base}/rest/stream?id=${song.id}&${auth}`, {
+    headers: { Range: 'bytes=100-199' },
+  });
+  assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get('content-range'), `bytes 100-199/${AUDIO_BYTES}`);
+  assert.equal((await partial.arrayBuffer()).byteLength, 100);
+
+  for (const id of [song.id, song.albumId, song.artistId, 'pl-discover-weekly']) {
+    const cover = await fetch(`${base}/rest/getCoverArt?id=${id}&size=300&${auth}`);
+    assert.equal(cover.status, 200, `cover for ${id}`);
+    assert.equal(cover.headers.get('content-type'), 'image/jpeg');
+    const bytes = Buffer.from(await cover.arrayBuffer());
+    assert.equal(bytes[0], 0xff);
+    assert.equal(bytes[1], 0xd8);
+  }
+});
+
+test('scrobble: submission=false is now playing, a submission is a play and counts as heard', async () => {
+  const song = app.catalog.songs[1];
+  assert.ok(song);
+  world.hookBodies.length = 0;
+  await api('scrobble', `id=${song.id}&submission=false`);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM plays').get()?.n, 0);
+  await api('scrobble', `id=${song.id}&time=${Date.now()}`);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM plays').get()?.n, 1);
+  await app.hooks.runDue();
+  const played = world.hookBodies
+    .filter((entry) => entry.path === '/hook')
+    .map((entry) => JSON.parse(entry.body))
+    .filter((body) => body.event !== 'refresh.completed');
+  assert.equal(
+    played.length,
+    1,
+    'now playing must not be delivered to a hook that only wants plays',
+  );
+  assert.equal(played[0].event, 'track.played');
+  assert.equal(played[0].track.id, song.id);
+  const frequent = await api('getAlbumList2', 'type=frequent');
+  assert.equal(frequent.albumList2.album[0].id, song.albumId);
+});
+
+test('star stores the star, answers at once, and delivers the wishlist hook', async () => {
+  const song = app.catalog.songs[2];
+  assert.ok(song);
+  world.hookBodies.length = 0;
+  await api('star', `id=${song.id}`);
+  const starred = await api('getStarred2');
+  assert.equal(starred.starred2.song.length, 1);
+  assert.equal(starred.starred2.song[0].id, song.id);
+  assert.ok(starred.starred2.song[0].starred);
+  await app.hooks.runDue();
+  const wishlist = world.hookBodies.find((entry) => entry.path === '/wishlist/api/want');
+  assert.ok(wishlist, 'no wishlist delivery');
+  const body = JSON.parse(wishlist.body);
+  assert.deepEqual(Object.keys(body).sort(), ['artist', 'heard_at', 'title']);
+  assert.equal(body.artist, song.artist);
+  assert.equal(body.title, song.title);
+  assert.equal(typeof body.heard_at, 'number');
+  const generic = world.hookBodies.find((entry) => entry.path === '/hook');
+  assert.equal(JSON.parse(generic?.body ?? '{}').track.playlist !== undefined, true);
+});
+
+test('rating 1 blocks the song; a second refresh never repeats and changes the song count', async () => {
+  const before = app.catalog.songCount;
+  const firstIds = new Set(
+    app.catalog.playlists
+      .filter((playlist) => playlist.id !== 'pl-earlier-picks')
+      .flatMap((playlist) => playlist.trackIds),
+  );
+  const blocked = app.catalog.playlist('pl-discover-weekly')?.trackIds[3];
+  assert.ok(blocked);
+  await api('setRating', `id=${blocked}&rating=1`);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM blocklist').get()?.n, 1);
+  const starredId = app.catalog.songs[2]?.id;
+  const playedId = app.catalog.songs[1]?.id;
+
+  const stats = await app.refresh.start('test-2');
+  assert.notEqual(stats.songCount, before);
+  assert.equal(app.catalog.songCount, stats.songCount);
+
+  const newPicks = app.catalog.playlists
+    .filter((playlist) => playlist.id !== 'pl-earlier-picks')
+    .flatMap((playlist) => playlist.trackIds);
+  for (const id of newPicks) {
+    assert.ok(!firstIds.has(id), `track ${id} was offered again`);
+  }
+  const earlier = app.catalog.playlist('pl-earlier-picks')?.trackIds ?? [];
+  assert.ok(earlier.length > 0);
+  assert.ok(!earlier.includes(blocked), 'the one-star track came back');
+  assert.ok(!earlier.includes(playedId as string), 'a track played here came back');
+  // The starred track stays in the catalog after it leaves the playlists.
+  assert.ok(app.catalog.song(starredId as string));
+  // Stable ids: the same playlist ids and names as the first cycle.
+  assert.equal(app.catalog.playlists[0]?.id, 'pl-discover-weekly');
+  const refreshHook = world.hookBodies
+    .filter((entry) => entry.path === '/hook')
+    .map((entry) => JSON.parse(entry.body));
+  await app.hooks.runDue();
+  const after = world.hookBodies
+    .filter((entry) => entry.path === '/hook')
+    .map((entry) => JSON.parse(entry.body));
+  assert.ok(after.length > refreshHook.length);
+  assert.ok(after.some((body) => body.event === 'refresh.completed'));
+});
+
+test('admin endpoints are off without a token', async () => {
+  const response = await fetch(`${base}/admin/status`);
+  assert.equal(response.status, 404);
+});

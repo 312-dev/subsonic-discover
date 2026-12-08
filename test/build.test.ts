@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import type { Playlist, Track } from '../src/catalog/types.ts';
+import {
+  buildPlaylists,
+  catalogSize,
+  EARLIER_PICKS,
+  ensureCountChanges,
+  type BuildInput,
+} from '../src/discovery/build.ts';
+import type { Candidate } from '../src/discovery/candidates.ts';
+import { matchKey } from '../src/discovery/normalize.ts';
+
+const candidate = (artist: string, title: string, genre?: string): Candidate => ({
+  artist,
+  title,
+  album: null,
+  recordingMbid: null,
+  isrcs: [],
+  urlRels: [],
+  tags: genre ? { recording: [{ tag: genre, count: 1, genre_mbid: 'g' }] } : undefined,
+  year: null,
+  source: 'test',
+});
+
+const trackFor = (c: Candidate): Track => ({
+  id: `tr-${c.artist}-${c.title}`.replace(/\s+/g, ''),
+  provider: 'itunes',
+  providerTrackId: '1',
+  title: c.title,
+  artist: c.artist,
+  album: 'Album',
+  albumId: `al-${c.artist}`,
+  artistId: `ar-${c.artist}`,
+  year: 2020,
+  genre: null,
+  trackNumber: 1,
+  discNumber: 1,
+  isrc: null,
+  recordingMbid: null,
+  appleUrl: null,
+  previewUrl: 'http://example.invalid/p.m4a',
+  artworkUrl: null,
+  storefront: 'us',
+  matchKey: matchKey(c.artist, c.title),
+  source: c.source,
+  createdAt: 0,
+});
+
+function input(overrides: Partial<BuildInput> = {}): BuildInput {
+  return {
+    candidates: [],
+    exploration: [],
+    rankedGenres: [],
+    previousGenres: [],
+    previousTracks: [],
+    pinnedIds: new Set(),
+    previousSongCount: 0,
+    resolve: async (c) => trackFor(c),
+    accept: () => true,
+    expandGenre: async () => [],
+    options: {
+      playlistSize: 5,
+      maxPerArtist: 2,
+      genreMode: 'off',
+      genres: [],
+      genreCount: 0,
+      genreMinTracks: 2,
+      genrePlaylistSize: 3,
+      explorationPlaylist: false,
+      earlierPicks: 3,
+    },
+    ...overrides,
+  };
+}
+
+const pl = (id: string, trackIds: string[]): Playlist => ({ id, name: id, comment: '', trackIds });
+
+test('song-count rule: an unchanged count is changed by trimming Earlier picks', () => {
+  const playlists = [pl('pl-discover-weekly', ['a', 'b', 'c']), pl(EARLIER_PICKS.id, ['x', 'y'])];
+  const count = ensureCountChanges(playlists, new Set(), 5, []);
+  assert.equal(count, 4);
+  assert.deepEqual(playlists[1]?.trackIds, ['x']);
+});
+
+test('song-count rule: a starred track in Earlier picks is not the one trimmed', () => {
+  const playlists = [pl('pl-discover-weekly', ['a', 'b']), pl(EARLIER_PICKS.id, ['x', 'y'])];
+  // y is starred, so removing it from the playlist would not change the catalog size.
+  const count = ensureCountChanges(playlists, new Set(['y']), 4, []);
+  assert.equal(count, 3);
+  assert.deepEqual(playlists[1]?.trackIds, ['y']);
+});
+
+test('song-count rule: with an empty tail a spare earlier track is added', () => {
+  const playlists = [pl('pl-discover-weekly', ['a', 'b']), pl(EARLIER_PICKS.id, [])];
+  const count = ensureCountChanges(playlists, new Set(), 2, ['old']);
+  assert.equal(count, 3);
+  assert.deepEqual(playlists[1]?.trackIds, ['old']);
+});
+
+test('song-count rule: with no earlier tracks at all Discover Weekly loses its last track', () => {
+  const playlists = [pl('pl-discover-weekly', ['a', 'b', 'c']), pl(EARLIER_PICKS.id, [])];
+  const count = ensureCountChanges(playlists, new Set(), 3, []);
+  assert.equal(count, 2);
+  assert.deepEqual(playlists[0]?.trackIds, ['a', 'b']);
+});
+
+test('song-count rule: a count that already differs is left alone', () => {
+  const playlists = [pl('pl-discover-weekly', ['a', 'b']), pl(EARLIER_PICKS.id, ['x'])];
+  assert.equal(ensureCountChanges(playlists, new Set(), 10, []), 3);
+  assert.equal(catalogSize(playlists, new Set(['z'])), 4);
+});
+
+test('buildPlaylists always changes the count against the previous cycle', async () => {
+  for (let previous = 1; previous <= 12; previous += 1) {
+    const candidates = Array.from({ length: 6 }, (_, index) =>
+      candidate(`Artist ${index}`, `Song ${previous}-${index}`),
+    );
+    const previousTracks = Array.from({ length: 6 }, (_, index) =>
+      trackFor(candidate(`Old ${index}`, `Old ${index}`)),
+    );
+    const result = await buildPlaylists(
+      input({ candidates, previousTracks, previousSongCount: previous }),
+    );
+    assert.notEqual(result.songCount, previous, `count stayed at ${previous}`);
+    assert.equal(result.songCount, catalogSize(result.playlists, new Set()));
+  }
+});
+
+test('Discover Weekly keeps at most maxPerArtist per artist and only resolves what it needs', async () => {
+  const resolved: string[] = [];
+  const candidates = [
+    candidate('A', '1'),
+    candidate('A', '2'),
+    candidate('A', '3'),
+    candidate('B', '1'),
+    candidate('C', '1'),
+    candidate('D', '1'),
+    candidate('E', '1'),
+  ];
+  const result = await buildPlaylists(
+    input({
+      candidates,
+      resolve: async (c) => {
+        resolved.push(`${c.artist}${c.title}`);
+        return trackFor(c);
+      },
+    }),
+  );
+  const weekly = result.playlists[0]?.trackIds ?? [];
+  assert.equal(weekly.length, 5);
+  assert.ok(!resolved.includes('A3'), 'a third track by A was resolved');
+  assert.ok(!resolved.includes('E1'), 'resolution continued past a full playlist');
+});
+
+test('a candidate without a preview is dropped and the next one fills its slot', async () => {
+  const candidates = [candidate('A', '1'), candidate('B', '1'), candidate('C', '1')];
+  const result = await buildPlaylists(
+    input({
+      candidates,
+      resolve: async (c) => (c.artist === 'B' ? null : trackFor(c)),
+      options: { ...input().options, playlistSize: 2 },
+    }),
+  );
+  assert.deepEqual(result.playlists[0]?.trackIds, [
+    trackFor(candidates[0] as Candidate).id,
+    trackFor(candidates[2] as Candidate).id,
+  ]);
+});
+
+test('never repeat: tracks the accept check rejects are not offered, but may sit in Earlier picks', async () => {
+  const offered = new Set([matchKey('A', '1')]);
+  const candidates = [candidate('A', '1'), candidate('B', '1')];
+  const previousTracks = [trackFor(candidate('A', '1'))];
+  const result = await buildPlaylists(
+    input({
+      candidates,
+      previousTracks,
+      accept: (track, use) => use === 'earlier' || !offered.has(track.matchKey),
+    }),
+  );
+  const weekly = result.playlists.find((playlist) => playlist.id === 'pl-discover-weekly');
+  const earlier = result.playlists.find((playlist) => playlist.id === EARLIER_PICKS.id);
+  assert.deepEqual(weekly?.trackIds, [trackFor(candidate('B', '1')).id]);
+  assert.deepEqual(earlier?.trackIds, [trackFor(candidate('A', '1')).id]);
+});
+
+test('genre playlists in auto mode need the minimum and use expansion when short', async () => {
+  const candidates = [
+    candidate('W1', 'x'),
+    candidate('J1', '1', 'jazz'),
+    candidate('J2', '1', 'jazz'),
+    candidate('R1', '1', 'rock'),
+  ];
+  const expanded: string[] = [];
+  const result = await buildPlaylists(
+    input({
+      candidates,
+      rankedGenres: ['Rock', 'Jazz'],
+      expandGenre: async (bucket) => {
+        expanded.push(bucket);
+        return bucket === 'Jazz' ? [candidate('J3', '1', 'jazz')] : [];
+      },
+      options: {
+        ...input().options,
+        playlistSize: 1,
+        genreMode: 'auto',
+        genreCount: 2,
+        genreMinTracks: 2,
+        genrePlaylistSize: 3,
+      },
+    }),
+  );
+  assert.deepEqual(result.genres, ['Jazz']);
+  const jazz = result.playlists.find((playlist) => playlist.name === 'Discover: Jazz');
+  assert.equal(jazz?.id, 'pl-discover-jazz');
+  assert.equal(jazz?.trackIds.length, 3);
+  assert.deepEqual(expanded, ['Rock', 'Jazz']);
+});
+
+test('genre playlists in list mode are published even when short, with stable ids', async () => {
+  const result = await buildPlaylists(
+    input({
+      candidates: [candidate('H1', '1', 'hip hop')],
+      options: {
+        ...input().options,
+        playlistSize: 0,
+        genreMode: 'list',
+        genres: ['hip hop', 'Classical'],
+      },
+    }),
+  );
+  assert.deepEqual(
+    result.playlists.map((playlist) => [playlist.id, playlist.name, playlist.trackIds.length]),
+    [
+      ['pl-discover-weekly', 'Discover Weekly', 0],
+      ['pl-discover-hip-hop', 'Discover: Hip Hop', 1],
+      ['pl-discover-classical', 'Discover: Classical', 0],
+      ['pl-earlier-picks', 'Earlier picks', 0],
+    ],
+  );
+});
