@@ -90,6 +90,8 @@ export class ListenBrainzClient {
           options.background ?? false,
         );
         if (response.status === 429) {
+          // The gate has read the reset headers and holds the next request until then.
+          await response.body?.cancel();
           lastError = new HttpError(429, url);
           continue;
         }
