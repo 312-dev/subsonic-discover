@@ -1,0 +1,45 @@
+{
+  "name": "subsonic-discover",
+  "version": "0.1.0",
+  "description": "Weekly music-discovery playlists from ListenBrainz, served as 30 second previews over the Subsonic API",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/312-dev/subsonic-discover.git"
+  },
+  "homepage": "https://github.com/312-dev/subsonic-discover",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "subsonic-discover": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "assets"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "dev": "node src/server.ts",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "smoke": "node scripts/smoke.ts"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}
