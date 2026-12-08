@@ -63,6 +63,8 @@ export interface FakeWorld {
   hookBodies: Array<{ path: string; body: string; headers: IncomingMessage['headers'] }>;
   /** Status the wishlist receiver answers with next (then 201). */
   wishlistStatus: number[];
+  /** While true, every ListenBrainz and MusicBrainz path answers 404. */
+  listenbrainzDown: boolean;
   close(): Promise<void>;
 }
 
@@ -138,6 +140,7 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     abortedAudio: 0,
     hookBodies: [],
     wishlistStatus: [],
+    listenbrainzDown: false,
     close: () => new Promise((resolve) => world.server.close(() => resolve())),
   };
 
@@ -147,6 +150,12 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     const q = url.searchParams;
     world.requests.push(`${p}${url.search}`);
     const base = world.url;
+    if (
+      world.listenbrainzDown &&
+      (p.startsWith('/1/') || p.startsWith('/ws/2/') || p.endsWith('/json'))
+    ) {
+      return json(res, { error: 'down' }, 404);
+    }
 
     // Hook receivers.
     if (p === '/hook' || p === '/wishlist/api/want') {

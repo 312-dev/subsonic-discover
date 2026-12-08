@@ -419,6 +419,23 @@ test("star and rate work on last week's tracks that left the catalog", async () 
   assert.ok(blocked, 'a one-star rating on an older track did not block it');
 });
 
+test('a refresh that finds nothing keeps the previous playlists', async () => {
+  const before = app.catalog.playlists.map((playlist) => [playlist.id, playlist.trackIds]);
+  const cycle = app.catalog.cycle?.id;
+  world.listenbrainzDown = true;
+  try {
+    await assert.rejects(app.refresh.start('outage'), /previous playlists/);
+  } finally {
+    world.listenbrainzDown = false;
+  }
+  app.catalog.reload();
+  assert.equal(app.catalog.cycle?.id, cycle);
+  assert.deepEqual(
+    app.catalog.playlists.map((playlist) => [playlist.id, playlist.trackIds]),
+    before,
+  );
+});
+
 test('admin endpoints are off without a token', async () => {
   const response = await fetch(`${base}/admin/status`);
   assert.equal(response.status, 404);

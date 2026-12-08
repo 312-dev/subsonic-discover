@@ -21,7 +21,7 @@ import { getTrackById, latestCycle, starredSongIds, upsertTrack } from './catalo
 import type { RefreshStats, Track } from './catalog/types.ts';
 import type { Config } from './config.ts';
 import { releaseLock, transaction, tryLock, type Db } from './db.ts';
-import { buildPlaylists } from './discovery/build.ts';
+import { buildPlaylists, EARLIER_PICKS } from './discovery/build.ts';
 import { candidateKey, type Candidate } from './discovery/candidates.ts';
 import { expandGenre, userGenres, type UserGenres } from './discovery/genres.ts';
 import { hasHolidayTag, isExcludedAppleGenre, isHolidayAppleGenre } from './discovery/genre.ts';
@@ -470,7 +470,18 @@ export class RefreshJob {
       },
     });
 
+    // A week with no new track means the sources failed (an outage, a bad user name); the
+    // previous playlists are worth more than an empty catalog.
+    const fresh = result.playlists.filter((playlist) => playlist.id !== EARLIER_PICKS.id);
+    if (fresh.every((playlist) => playlist.trackIds.length === 0)) {
+      const reasons = warnings.length > 0 ? `: ${warnings.slice(0, 3).join('; ')}` : '';
+      throw new Error(
+        `no new tracks were found, so the previous playlists stay in place${reasons}`,
+      );
+    }
+
     // 6. Commit.
+    signal.throwIfAborted();
     this.phase = 'commit';
     const finishedAt = Date.now();
     const stats: RefreshStats = {

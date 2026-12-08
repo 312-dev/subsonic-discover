@@ -33,6 +33,7 @@ First release.
 - Audio and artwork are fetched only from Apple's hosts (and Deezer's CDN when its fallback is
   on); redirects are followed only to those hosts. Playback re-lookups and upstream streams
   have short deadlines.
+- A refresh that finds no new track fails and keeps the previous playlists.
 - One `info` log line per Subsonic call with method, status, duration, error code and bytes.
 - Hook delivery rows are pruned after `SD_HOOK_RETENTION_DAYS`.
 - A clear start-up error when the data directory is not writable.

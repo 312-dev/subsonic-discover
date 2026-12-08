@@ -121,7 +121,9 @@ A refresh runs every Monday at 05:00 server time by default (`SD_REFRESH_DAY`,
 - on `node dist/cli.js refresh` (in Docker: `docker exec subsonic-discover node dist/cli.js refresh`).
 
 Only one refresh runs at a time, across the server and the CLI. While it runs, clients keep
-getting the previous week's playlists; the new catalog appears in one atomic commit.
+getting the previous week's playlists; the new catalog appears in one atomic commit. A refresh that
+finds no new track at all (ListenBrainz down, a mistyped user name) fails and keeps the
+previous playlists.
 
 **Auto-sync in clients.** Symfonium checks for library changes cheaply: it compares the song
 count and asks for the last song with `search3?songOffset=<count-1>`. If the count did not
