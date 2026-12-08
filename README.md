@@ -1,0 +1,335 @@
+# subsonic-discover
+
+Weekly discovery playlists built from your ListenBrainz history, served to any Subsonic client
+as 30 second previews.
+
+subsonic-discover is a small server that speaks the Subsonic API. Once a week it reads your
+ListenBrainz recommendations, similar artists and listening peers, drops everything you have
+already heard or already own, finds a 30 second preview for each track in the iTunes catalogue,
+and publishes a "Discover Weekly" playlist plus a few genre playlists. Point Symfonium (or any
+Subsonic client) at it as a second server: the previews show up next to your own library, and
+starring one can add it to a wishlist through a webhook.
+
+![Discover Weekly in Symfonium](docs/screenshots/discover-weekly.png)
+
+## Contents
+
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Symfonium setup](#symfonium-setup)
+- [How refreshes work](#how-refreshes-work)
+- [Behaviour](#behaviour)
+- [Hooks](#hooks)
+- [Configuration](#configuration)
+- [Previews and terms](#previews-and-terms)
+- [Privacy](#privacy)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+- [License and credits](#license-and-credits)
+
+## Features
+
+- **Discover Weekly**: 30 tracks, at most 2 per artist, from ListenBrainz recommendations,
+  your Weekly Jams and Weekly Exploration, similar recordings, similar artists, fresh releases
+  and the top tracks of users with similar taste.
+- **Genre playlists** named `Discover: <Genre>` for your top genres, or for a list you choose.
+- **Weekly Exploration** mirrored from ListenBrainz, and **Earlier picks**: last week's tracks
+  you did not play.
+- **Never repeats**: a track offered once is never offered again, and nothing you have
+  listened to (on ListenBrainz or here) or own (on your own Subsonic server) is offered.
+- **Previews stream through the server** with Range support, so seeking works and the client
+  never talks to Apple directly.
+- **Cover art** with a small "PREVIEW" pill so previews are easy to tell from your own music.
+- **Hooks**: star, rate, play and refresh events can call any HTTP endpoint, with a
+  ready-made preset for a Navidrome wishlist, retries from a SQLite outbox and optional HMAC
+  signatures.
+- **One container**, one volume, no external database.
+
+## Quick start
+
+```sh
+docker run -d --name subsonic-discover \
+  -p 4534:4534 \
+  -v "$PWD/data:/data" \
+  -e SD_USER=listener \
+  -e SD_PASSWORD=change-me \
+  -e SD_LISTENBRAINZ_USER=your-listenbrainz-name \
+  ghcr.io/312-dev/subsonic-discover:latest
+```
+
+Or copy [`docker-compose.example.yml`](docker-compose.example.yml) to `docker-compose.yml`, fill
+in the values and run `docker compose up -d`.
+
+On first start the server walks your ListenBrainz history (a few minutes for a large one) and
+builds the first set of playlists. Until that finishes, clients see an empty library. Follow
+along with `docker logs -f subsonic-discover`.
+
+Then add a server in your client:
+
+| Field    | Value                      |
+| -------- | -------------------------- |
+| URL      | `http://<host>:4534`       |
+| Username | the value of `SD_USER`     |
+| Password | the value of `SD_PASSWORD` |
+
+Without Docker (Node.js 22.18 or newer):
+
+```sh
+npm ci && npm run build
+SD_USER=listener SD_PASSWORD=change-me SD_LISTENBRAINZ_USER=your-name npm start
+```
+
+## Symfonium setup
+
+![Symfonium provider settings](docs/screenshots/symfonium-provider.png)
+
+1. **Add a media provider**: Settings, Media providers, Add, then pick "Subsonic". Enter the
+   URL, username and password from the quick start. Leave "Use legacy authentication" off.
+2. **Sync**: Symfonium syncs the whole catalog (a few hundred songs) in seconds.
+3. **Keep previews out of your library views (optional)**: Settings, Interface, Source
+   filter. Hide the subsonic-discover provider. Library tabs, search, shuffle, album and artist
+   lists then show only your own music. Playlists opened from a Home row and playlist children
+   in Android Auto are not filtered by Source filter, so the Discover playlists stay reachable
+   there. Smart playlists with "Inherit libraries" follow the global filter.
+4. **Home row**: add a "Playlists" row and pin Discover Weekly, or add each playlist as its own
+   row.
+5. **Auto sync**: Settings, Media providers, subsonic-discover, enable periodic sync (daily
+   is enough). See [How refreshes work](#how-refreshes-work) for why each refresh is detected.
+
+Starring a preview in Symfonium sends `star` to the server, which fires the
+`track.starred` hook. Giving a preview one star blocks it.
+
+More client notes, including Feishin and DSub, are in [docs/CLIENTS.md](docs/CLIENTS.md).
+
+## How refreshes work
+
+A refresh runs every Monday at 05:00 server time by default (`SD_REFRESH_DAY`,
+`SD_REFRESH_HOUR`, `TZ`). It also runs:
+
+- on start, when there is no catalog yet or a scheduled run was missed while the server was
+  down (`SD_REFRESH_ON_START`);
+- on `POST /admin/refresh` (needs `SD_ADMIN_TOKEN`);
+- on `node dist/cli.js refresh` (in Docker: `docker exec subsonic-discover node dist/cli.js refresh`).
+
+Only one refresh runs at a time, across the server and the CLI. While it runs, clients keep
+getting the previous week's playlists; the new catalog appears in one atomic commit.
+
+**Auto-sync in clients.** Symfonium checks for library changes cheaply: it compares the song
+count and asks for the last song with `search3?songOffset=<count-1>`. If the count did not
+change, it assumes nothing did and skips the sync. subsonic-discover therefore makes sure
+every refresh changes the total song count, by one song in the "Earlier picks" playlist when
+nothing else differs. Your client sees the new week without a manual full sync.
+
+## Behaviour
+
+- **Matching your own library.** With `SD_LIBRARY_URL` set, every song on your server is
+  indexed with `search3` and an empty query (some servers need `""`, which is tried next).
+  A candidate is owned if its recording MBID, ISRC or normalised artist and title match.
+- **Heard tracks.** Your complete ListenBrainz history is indexed once and then kept up to date
+  incrementally; a walk that is interrupted resumes where it stopped. Plays scrobbled to this
+  server count as heard too. Set `SD_HISTORY_WALK=false` to use only recent listens.
+- **Preview lookup.** A track with an Apple Music link in MusicBrainz is looked up by its
+  iTunes id. Otherwise the iTunes catalogue is searched; the result must have the same artist
+  and a close title, and karaoke, tribute, cover, live, remix and similar versions are
+  rejected. Results and misses are cached (`SD_PREVIEW_CACHE_DAYS`, `SD_PREVIEW_MISS_DAYS`),
+  and requests are throttled to `SD_ITUNES_RATE` per minute. Deezer is an optional fallback.
+- **Expired preview links** are looked up again once when the upstream answers 403, 404 or 410.
+- **Children's music** is left out, by MusicBrainz genre and by store genre.
+- **Stars and ratings.** Stars are stored here and returned by `getStarred2`; a starred track
+  stays in the catalog after it leaves the playlists. Once a starred track turns up in your own
+  library, it is unstarred and dropped. A one-star rating puts the track on a blocklist.
+  `SD_LISTENBRAINZ_LOVE_ON_STAR=true` also sends a ListenBrainz love.
+- **Scrobbles.** `scrobble` with `submission=true` (the default) records a play and fires
+  `track.played`; `submission=false` is "now playing". Streaming alone is not a play.
+- **Read-only.** Playlists cannot be created, changed or deleted (error 50), and `download` is
+  refused: previews are for streaming only.
+- **Stable ids.** Playlist ids and names stay the same from week to week, so pinned rows and
+  shortcuts keep working.
+
+## Hooks
+
+Hooks call an HTTP endpoint when something happens. Events:
+
+| Event               | When                                  |
+| ------------------- | ------------------------------------- |
+| `track.starred`     | a track is starred                    |
+| `track.unstarred`   | a star is removed                     |
+| `track.rated`       | a track is rated (`rating` is 0 to 5) |
+| `track.played`      | a scrobble with `submission=true`     |
+| `track.nowplaying`  | a scrobble with `submission=false`    |
+| `refresh.completed` | a refresh committed a new catalog     |
+
+The quickest setup is an environment variable:
+
+- `SD_WISHLIST_URL=http://wishlist:8080` posts `{"artist","title","heard_at"}` to
+  `http://wishlist:8080/api/want` when a track is starred (the `navidrome-wishlist` preset).
+- `SD_HOOK_STARRED_URL=https://example.com/hook` posts the full event JSON on star.
+
+For anything else, list hooks in `/data/config.json`:
+
+```json
+{
+  "hooks": [
+    {
+      "name": "wishlist",
+      "preset": "navidrome-wishlist",
+      "url": "http://wishlist:8080"
+    },
+    {
+      "name": "notify",
+      "events": ["track.starred"],
+      "url": "https://ntfy.example.com/music",
+      "headers": { "Authorization": "Bearer ${NTFY_TOKEN}" },
+      "body": { "message": "Starred {{artist}} - {{title}}", "link": "{{apple_url}}" },
+      "secretEnv": "NOTIFY_SECRET"
+    }
+  ]
+}
+```
+
+Deliveries go through a SQLite outbox: the API answers at once, and failed deliveries are
+retried with exponential backoff (30 s doubling to 1 h, `SD_HOOK_MAX_ATTEMPTS` tries). 5xx,
+408 and 429 are retried; other 4xx are not. List deliveries with
+`node dist/cli.js deliveries [--failed]` or `GET /admin/deliveries`.
+
+Full reference, including every template placeholder and the signature format:
+[docs/HOOKS.md](docs/HOOKS.md).
+
+## Configuration
+
+Settings come from `SD_` environment variables and, optionally, `/data/config.json`
+(`SD_CONFIG_FILE`). Environment variables win. Everything is validated at start; an unknown
+`SD_` variable or a bad value stops the server with a message naming the key. Check a setup
+with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every variable.
+
+| Variable                                                                                                  | Default                | Meaning                                                                   |
+| --------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------- |
+| `SD_USER`, `SD_PASSWORD`                                                                                  |                        | Login for your client. Required unless `config.json` has `users`.         |
+| `SD_API_KEY`                                                                                              |                        | OpenSubsonic API key that logs in as `SD_USER`.                           |
+| `SD_LISTENBRAINZ_USER`                                                                                    |                        | Whose history drives the playlists. Required for refreshes.               |
+| `SD_LISTENBRAINZ_TOKEN`                                                                                   |                        | Optional user token; improves artist top tracks, needed for love-on-star. |
+| `SD_LISTENBRAINZ_LOVE_ON_STAR`                                                                            | `false`                | Send a ListenBrainz love on star.                                         |
+| `SD_HISTORY_WALK`                                                                                         | `true`                 | Index your whole listen history.                                          |
+| `SD_LIBRARY_URL`, `SD_LIBRARY_USER`, `SD_LIBRARY_PASSWORD`                                                |                        | Your own Subsonic server; its songs are never offered.                    |
+| `SD_REFRESH_DAY`                                                                                          | `mon`                  | `mon`..`sun`, `0`..`6` (0 is Sunday) or `daily`.                          |
+| `SD_REFRESH_HOUR`                                                                                         | `5`                    | Hour of the refresh, local time (`TZ`).                                   |
+| `SD_REFRESH_ON_START`                                                                                     | `true`                 | Refresh at start when there is no catalog or a run was missed.            |
+| `SD_PLAYLIST_SIZE`                                                                                        | `30`                   | Tracks in Discover Weekly.                                                |
+| `SD_MAX_PER_ARTIST`                                                                                       | `2`                    | Most tracks per artist in a playlist.                                     |
+| `SD_GENRE_MODE`                                                                                           | `auto`                 | `auto`, `list` (the `genres` list in `config.json`) or `off`.             |
+| `SD_GENRE_PLAYLISTS`                                                                                      | `4`                    | Most genre playlists in `auto` mode.                                      |
+| `SD_GENRE_MIN_TRACKS`                                                                                     | `15`                   | Fewest tracks a genre playlist needs in `auto` mode.                      |
+| `SD_GENRE_PLAYLIST_SIZE`                                                                                  | `20`                   | Tracks per genre playlist.                                                |
+| `SD_EXPLORATION_PLAYLIST`                                                                                 | `true`                 | Mirror ListenBrainz's Weekly Exploration.                                 |
+| `SD_EARLIER_PICKS`                                                                                        | `10`                   | Size of Earlier picks; `0` disables it.                                   |
+| `SD_ITUNES_COUNTRY`                                                                                       | `us`                   | iTunes store front for searches.                                          |
+| `SD_ITUNES_RATE`                                                                                          | `20`                   | iTunes requests per minute.                                               |
+| `SD_PREVIEW_DEEZER`                                                                                       | `false`                | Fall back to Deezer previews.                                             |
+| `SD_PREVIEW_CACHE_DAYS`                                                                                   | `30`                   | Days a found preview stays cached.                                        |
+| `SD_PREVIEW_MISS_DAYS`                                                                                    | `7`                    | Days a miss stays cached.                                                 |
+| `SD_BADGE`                                                                                                | `true`                 | Draw the PREVIEW pill on cover art.                                       |
+| `SD_BADGE_POSITION`                                                                                       | `bottom-left`          | `top-left`, `top-right`, `bottom-left` or `bottom-right`.                 |
+| `SD_COVER_CACHE_MB`                                                                                       | `200`                  | Disk cap for rendered covers.                                             |
+| `SD_HOOK_STARRED_URL`                                                                                     |                        | Post the event JSON here on star.                                         |
+| `SD_WISHLIST_URL`                                                                                         |                        | Navidrome wishlist base URL; posts to `/api/want` on star.                |
+| `SD_HOOK_MAX_ATTEMPTS`                                                                                    | `8`                    | Attempts before a delivery is marked failed.                              |
+| `SD_ADMIN_TOKEN`                                                                                          |                        | Enables `/admin/*` with this bearer token.                                |
+| `SD_HOST`                                                                                                 | `0.0.0.0`              | Listen address.                                                           |
+| `SD_PORT`                                                                                                 | `4534`                 | Listen port.                                                              |
+| `SD_DATA_DIR`                                                                                             | `/data`, else `./data` | Database, caches and `config.json`.                                       |
+| `SD_CONFIG_FILE`                                                                                          | `<data>/config.json`   | JSON config file.                                                         |
+| `SD_LOG_LEVEL`                                                                                            | `info`                 | `error`, `warn`, `info` or `debug`.                                       |
+| `SD_LISTENBRAINZ_API`, `SD_LISTENBRAINZ_LABS_API`, `SD_MUSICBRAINZ_API`, `SD_ITUNES_API`, `SD_DEEZER_API` | public endpoints       | Upstream base URLs, for mirrors and tests.                                |
+
+`config.json` accepts four keys:
+
+```json
+{
+  "users": [
+    { "username": "listener", "password": "change-me", "apiKey": "optional-key" },
+    { "username": "partner", "password": "also-change-me" }
+  ],
+  "genres": ["Jazz", "Electronic", "Folk"],
+  "hooks": [],
+  "settings": { "SD_PLAYLIST_SIZE": "40" }
+}
+```
+
+All users share one catalog, built from `SD_LISTENBRAINZ_USER`. Stars are per user.
+Genre names in `genres` are matched against the built-in buckets: Rock, Indie, Pop, Electronic,
+Hip Hop, R&B and Soul, Jazz, Blues, Country, Folk, Metal, Punk, Classical, Reggae, Latin,
+Soundtrack and World.
+
+### Admin endpoints
+
+With `SD_ADMIN_TOKEN` set (send `Authorization: Bearer <token>`):
+
+| Endpoint                                       |                                                |
+| ---------------------------------------------- | ---------------------------------------------- |
+| `GET /admin/status`                            | last refresh, playlists, schedule, hook counts |
+| `POST /admin/refresh`                          | start a refresh (202; 409 when one is running) |
+| `GET /admin/deliveries?status=failed&limit=50` | hook deliveries, newest first                  |
+
+`GET /healthz` needs no token and answers `{"status": "ok", "version": ..., "songs": ...}`.
+
+## Previews and terms
+
+Previews and artwork come from the
+[iTunes Search API](https://performance-partners.apple.com/search-api). Apple allows its
+previews to be used to promote the sale of the music, and its
+[terms](https://www.apple.com/legal/internet-services/itunes/) and the
+[Apple Services Performance Partners](https://performance-partners.apple.com/resources) guidance
+apply to you when you run this. subsonic-discover streams previews only as 30 second clips,
+never offers them for download, links each song to its Apple Music page (the song's comment
+field) and does not use Apple logos. Run it for yourself, not as a public service. The optional
+Deezer fallback is subject to Deezer's API terms.
+
+## Privacy
+
+- The server talks to ListenBrainz, MusicBrainz and the iTunes Search API (and Deezer, if
+  enabled). Requests carry a generic user agent,
+  `subsonic-discover/<version> (+https://github.com/312-dev/subsonic-discover)`, and no
+  personal data beyond your ListenBrainz user name in ListenBrainz URLs.
+- Your ListenBrainz token, if set, is sent only to ListenBrainz.
+- Credentials in request logs are redacted (`u`, `p`, `t`, `s`, `apiKey`, `token`).
+- Everything stored (history index, stars, plays, caches) stays in `/data`.
+
+## Troubleshooting
+
+| Symptom                                            | Check                                                                                                                                    |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Empty library after setup                          | The first refresh is still running: `docker logs subsonic-discover`.                                                                     |
+| `SD_LISTENBRAINZ_USER is not set`                  | Set it; refreshes need a ListenBrainz user.                                                                                              |
+| Server exits at start with "configuration error"   | The message names the key; `node dist/cli.js check-config` repeats the check.                                                            |
+| Fewer genre playlists than expected                | A genre needs `SD_GENRE_MIN_TRACKS` playable tracks; lower it, or use `SD_GENRE_MODE=list`.                                              |
+| "ListenBrainz popularity needs a token" in the log | Artist top tracks come from an iTunes artist search instead. Set `SD_LISTENBRAINZ_TOKEN` to use ListenBrainz's data.                     |
+| Client does not pick up the new week               | Make sure periodic sync is on; the song count changes on every refresh.                                                                  |
+| Playback fails for one track                       | Its preview link expired and a fresh lookup found nothing; the log says which. Tracks are never offered twice, so it does not come back. |
+| Hook not called                                    | `node dist/cli.js deliveries --failed` shows the status and error of each attempt.                                                       |
+| Wrong refresh time                                 | Set `TZ`, for example `TZ=Europe/Berlin`.                                                                                                |
+
+## Development
+
+```sh
+npm ci
+npm test            # unit and integration tests, no network
+npm run lint        # eslint and prettier
+npm run typecheck
+npm run build       # dist/
+npm run dev         # run the server from source
+npm run smoke -- <listenbrainz-user> [data-dir]   # one real refresh against live services
+```
+
+Node 22.18 or newer runs the TypeScript sources directly. See
+[CONTRIBUTING.md](CONTRIBUTING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## License and credits
+
+GPL-3.0-or-later; see [LICENSE](LICENSE).
+
+The discovery engine began in a fork of [Feishin](https://github.com/jeffvli/feishin), where it
+ran inside the player, and was rebuilt here as a standalone server.
+
+Thanks to [ListenBrainz](https://listenbrainz.org) and [MusicBrainz](https://musicbrainz.org)
+(MetaBrainz Foundation) for open listening data and metadata, and to Apple for the iTunes
+Search API.

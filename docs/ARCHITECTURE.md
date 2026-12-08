@@ -1,0 +1,130 @@
+# Architecture
+
+subsonic-discover is one Node.js process with a SQLite database. It has three jobs: build a
+catalog of preview tracks once a week (the refresh), serve that catalog over the Subsonic API,
+and deliver hook events.
+
+```
+            ListenBrainz  MusicBrainz  iTunes Search  (Deezer)   your Subsonic server
+                 |             |             |           |               |
+                 v             v             v           v               v
+  scheduler -> RefreshJob: history index -> candidates -> filters -> previews -> playlists
+  admin/CLI         |                                                     |
+                    +------------------ one transaction ------------------+
+                                             |
+                                          SQLite (/data/subsonic-discover.db)
+                                             |
+            Subsonic client <-> HTTP server (src/app.ts) <-> Catalog (in memory)
+                                   |       \
+                     stream relay, covers   hooks outbox -> HookDispatcher -> your endpoints
+```
+
+## Modules
+
+| Path               | Role                                                                            |
+| ------------------ | ------------------------------------------------------------------------------- |
+| `src/server.ts`    | Entry point: loads config, starts the app, handles SIGTERM and SIGINT.          |
+| `src/cli.ts`       | `refresh`, `status`, `deliveries`, `check-config`.                              |
+| `src/config.ts`    | Environment and `config.json` parsing and validation.                           |
+| `src/app.ts`       | HTTP server: `/rest/*`, `/admin/*`, `/healthz`; wires everything together.      |
+| `src/db.ts`        | SQLite schema, migrations, transactions, the cross-process lock.                |
+| `src/refresh.ts`   | The refresh job: one run at a time, from history sync to commit.                |
+| `src/scheduler.ts` | Next and previous scheduled run times; the timer.                               |
+| `src/sources/`     | ListenBrainz, MusicBrainz and Subsonic clients; the library and listen indexes. |
+| `src/discovery/`   | Candidate gathering, normalisation, genre buckets, playlist building.           |
+| `src/preview/`     | iTunes and Deezer clients, version matching, the cached resolver.               |
+| `src/catalog/`     | Track and playlist types; the in-memory catalog the API reads.                  |
+| `src/subsonic/`    | API handlers, auth, response rendering (JSON and XML), stream relay, cover art. |
+| `src/hooks/`       | Templates and the outbox dispatcher.                                            |
+
+## The refresh
+
+1. **Lock.** A row in `locks` makes the refresh exclusive across the server and the CLI. The
+   holder renews it every minute; it expires after five, and a holder on the same host whose
+   process has exited is replaced at once. A cycle left `running` by a crash is marked failed.
+2. **Library index** (optional). Pages through `search3` with an empty query on your server and
+   keeps sets of recording MBIDs, ISRCs and normalised `artist|title` keys.
+3. **Listen index.** First run: walks the whole ListenBrainz history backwards, 20 pages per
+   pass, committing after each page so an interrupted walk resumes. Later runs fetch only
+   listens newer than the last one seen. Keys are stored in `heard`.
+4. **Candidates.** Lanes are fetched in turn: recommendations, Weekly Jams, Weekly Exploration,
+   Daily Jams, top tracks you have not heard lately, similar recordings, peers' top recordings,
+   fresh releases, similar artists and related bands. Lanes are merged round-robin and deduped
+   on the match key, then one batched metadata call adds MBIDs, ISRCs, Apple Music links and
+   genre tags.
+5. **Filters.** Blocked, owned, heard and already-offered candidates are dropped.
+6. **Genres.** Your top artists' tags, weighted by listen count, rank genre buckets. For each
+   bucket the candidates are topped up from similar artists and ListenBrainz tag radio.
+7. **Previews.** Candidates with an Apple Music link are looked up in batches; the rest are
+   searched one by one, lazily, only as far as the playlists need. A token bucket keeps iTunes
+   requests under `SD_ITUNES_RATE` per minute. Hits and misses are cached.
+8. **Playlists.** Discover Weekly first, then genre playlists, Weekly Exploration and Earlier
+   picks. Artist caps apply per playlist; no track appears in two playlists.
+9. **Song count.** If the total number of songs equals last week's, one track is removed from
+   Earlier picks (or added, or removed from the first playlist that can spare one). See below.
+10. **Commit.** Tracks, playlists, entries, offered keys and cycle stats are written in one
+    transaction. The API keeps serving the previous cycle until then, and reloads afterwards.
+
+### Why the song count must change
+
+Symfonium and some other clients check for changes by comparing the server's song count and
+fetching the song at offset `count - 1`. With the same count, they skip the sync and the new
+week never appears. `ensureCountChanges` in `src/discovery/build.ts` guarantees a different
+count, and the tests in `test/build.test.ts` check it for every previous count from 1 to 12.
+
+## Matching
+
+`normalizeName` folds accents, lowercases, drops bracketed text, turns `&` into `and`, strips a
+leading "the" and collapses punctuation. `normalizeTitle` also removes suffixes such as
+" - 2011 Remaster". The match key is the lead artist (the first credited name) and the title.
+Owned and heard checks try the recording MBID, then ISRCs, then every artist variant of the
+credit with the title.
+
+iTunes search results must pass `artistMatches` and `titleMatches` and must not be a different
+version (`versionMismatch`: karaoke, tribute, "made famous by", cover, live, remix, acoustic,
+demo, sped up and so on, unless the wanted title says the same).
+
+## Rate limits
+
+- **ListenBrainz**: a shared gate reads `X-RateLimit-Remaining` and `X-RateLimit-Reset-In`,
+  keeps a reserve for foreground calls, and allows four requests in flight. 5xx and socket
+  errors are retried. The history walk pauses 20 seconds between passes.
+- **MusicBrainz**: one request every 1.1 seconds.
+- **iTunes**: a token bucket (burst 3, `SD_ITUNES_RATE` per minute). A 403 or 429 pauses all
+  iTunes requests for a minute.
+
+## Serving
+
+`Catalog` holds the committed cycle's playlists plus every starred track in memory and rebuilds
+album and artist views from them. It reloads after a refresh and checks the database every few
+seconds, so a refresh run from the CLI shows up in a running server.
+
+`stream` relays the preview: the client's `Range` header goes upstream, status, length, range
+and type come back, `Cache-Control: no-store` is set, Node's stream pipeline handles
+backpressure, and a client disconnect aborts the upstream request. A 403, 404 or 410 from
+upstream triggers one fresh lookup of the preview URL.
+
+`getCoverArt` fetches the artwork at the requested size (default 600), composites the badge
+with sharp, and caches the JPEG under `/data/cache/covers`, evicting the oldest files past
+`SD_COVER_CACHE_MB`.
+
+## Hooks
+
+API handlers call `HookDispatcher.emit`, which renders the body and inserts one `deliveries`
+row per matching hook. A worker polls every five seconds for due rows, sends them (headers
+expanded from the environment at send time), and records the outcome. See
+[HOOKS.md](HOOKS.md).
+
+## Data
+
+| Table                                    | Holds                                                   |
+| ---------------------------------------- | ------------------------------------------------------- |
+| `tracks`                                 | every track ever offered, with preview URL and metadata |
+| `cycles`                                 | one row per refresh: status, timing, stats              |
+| `playlists`, `playlist_entries`          | the playlists of each cycle                             |
+| `offered`                                | match keys already offered (never repeated)             |
+| `heard`, `listen_state`                  | the listen index and the walk position                  |
+| `plays`, `stars`, `ratings`, `blocklist` | user actions                                            |
+| `preview_cache`                          | resolver hits and misses with expiry                    |
+| `deliveries`                             | the hook outbox                                         |
+| `meta`, `locks`                          | schema version, settings, the refresh lock              |
