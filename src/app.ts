@@ -32,7 +32,10 @@ import type { WalkOptions } from './sources/listen-index.ts';
 
 const log = logger('http');
 
-const MAX_BODY_BYTES = 1024 * 1024;
+/** Form-encoded Subsonic parameters are small; anything larger is refused with 413. */
+const MAX_BODY_BYTES = 64 * 1024;
+
+class BodyTooLargeError extends Error {}
 
 export interface App {
   server: Server;
@@ -57,15 +60,17 @@ function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => {
+    const onData = (chunk: Buffer) => {
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {
-        reject(new Error('request body too large'));
-        req.destroy();
+        // Stop collecting; the caller answers 413 and closes the connection.
+        req.off('data', onData);
+        reject(new BodyTooLargeError('request body too large'));
         return;
       }
       chunks.push(chunk);
-    });
+    };
+    req.on('data', onData);
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
@@ -191,34 +196,68 @@ export function createApp(config: Config, options: AppOptions = {}): App {
   }
 
   async function handleRest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+    const started = Date.now();
     const values = new URLSearchParams(url.search);
-    if (req.method === 'POST') {
-      const type = req.headers['content-type'] ?? '';
-      const body = await readBody(req);
-      if (type.includes('application/x-www-form-urlencoded') || (body && !type)) {
-        for (const [key, value] of new URLSearchParams(body)) {
-          values.append(key, value);
-        }
-      }
-    }
-    const params = new Params(values);
-    const format: Format = formatOf(params.get('f'));
     const method = url.pathname.replace(/^\/rest\//, '').replace(/\.view$/, '');
+    let format: Format = formatOf(values.get('f') ?? undefined);
+    // One info line per Subsonic call. Credentials are never part of it.
+    const entry: { user?: string; code?: number; bytes?: number } = {};
+    res.on('close', () => {
+      log.info(method, {
+        status: res.statusCode,
+        ms: Date.now() - started,
+        code: entry.code,
+        bytes: entry.bytes,
+        user: entry.user,
+      });
+    });
+    let bodyRead = req.method !== 'POST';
     const fail = (code: number, message: string, httpStatus = 200) => {
+      entry.code = code;
+      if (!bodyRead) {
+        // The body was never read; closing is cheaper than draining it.
+        res.setHeader('Connection', 'close');
+      }
       const { body, contentType } = errorBody(code, message, format);
       send(res, httpStatus, contentType, body);
     };
+    const credentials = (params: Params) => ({
+      u: params.get('u'),
+      p: params.get('p'),
+      t: params.get('t'),
+      s: params.get('s'),
+      apiKey: params.get('apiKey'),
+    });
     try {
-      const user = authenticate(
-        {
-          u: params.get('u'),
-          p: params.get('p'),
-          t: params.get('t'),
-          s: params.get('s'),
-          apiKey: params.get('apiKey'),
-        },
-        config.users,
-      );
+      // Credentials in the query are checked before any body is read.
+      let user =
+        values.has('u') || values.has('apiKey')
+          ? authenticate(credentials(new Params(values)), config.users)
+          : null;
+      if (req.method === 'POST') {
+        const type = req.headers['content-type'] ?? '';
+        let body: string;
+        try {
+          body = await readBody(req);
+          bodyRead = true;
+        } catch (error) {
+          if (error instanceof BodyTooLargeError) {
+            res.setHeader('Connection', 'close');
+            send(res, 413, 'text/plain; charset=utf-8', 'request body too large\n');
+            return;
+          }
+          throw error;
+        }
+        if (type.includes('application/x-www-form-urlencoded') || (body && !type)) {
+          for (const [key, value] of new URLSearchParams(body)) {
+            values.append(key, value);
+          }
+        }
+      }
+      const params = new Params(values);
+      format = formatOf(params.get('f'));
+      user ??= authenticate(credentials(params), config.users);
+      entry.user = user.username;
       catalog.refreshIfStale();
 
       if (method === 'stream') {
@@ -231,6 +270,9 @@ export function createApp(config: Config, options: AppOptions = {}): App {
           refreshUrl: (stale) => services.resolver.refreshPreviewUrl(stale),
           saveUrl: (stale, fresh) =>
             db.prepare('UPDATE tracks SET preview_url = ? WHERE id = ?').run(fresh, stale.id),
+          onBytes: (bytes) => {
+            entry.bytes = (entry.bytes ?? 0) + bytes;
+          },
         });
         return;
       }

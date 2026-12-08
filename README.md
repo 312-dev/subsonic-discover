@@ -243,7 +243,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_PORT`                                                                                                 | `4534`                 | Listen port.                                                              |
 | `SD_DATA_DIR`                                                                                             | `/data`, else `./data` | Database, caches and `config.json`.                                       |
 | `SD_CONFIG_FILE`                                                                                          | `<data>/config.json`   | JSON config file.                                                         |
-| `SD_LOG_LEVEL`                                                                                            | `info`                 | `error`, `warn`, `info` or `debug`.                                       |
+| `SD_LOG_LEVEL`                                                                                            | `info`                 | `error`, `warn`, `info` (one line per API call) or `debug`.               |
 | `SD_LISTENBRAINZ_API`, `SD_LISTENBRAINZ_LABS_API`, `SD_MUSICBRAINZ_API`, `SD_ITUNES_API`, `SD_DEEZER_API` | public endpoints       | Upstream base URLs, for mirrors and tests.                                |
 
 `config.json` accepts four keys:
@@ -303,6 +303,7 @@ Deezer fallback is subject to Deezer's API terms.
 
 | Symptom                                            | Check                                                                                                                                    |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Client cannot connect or log in                    | Each API call logs one line at `info`, for example `http: getPlaylists status=200 ms=3 code=40`; `code=40` is a wrong password.          |
 | Empty library after setup                          | The first refresh is still running: `docker logs subsonic-discover`.                                                                     |
 | `SD_LISTENBRAINZ_USER is not set`                  | Set it; refreshes need a ListenBrainz user.                                                                                              |
 | Server exits at start with "configuration error"   | The message names the key; `node dist/cli.js check-config` repeats the check.                                                            |

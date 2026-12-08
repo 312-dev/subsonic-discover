@@ -37,6 +37,8 @@ export interface StreamDeps {
   refreshUrl: (track: Track) => Promise<string | null>;
   /** Persists a re-resolved preview URL. */
   saveUrl: (track: Track, url: string) => void;
+  /** Called with the size of each chunk relayed to the client. */
+  onBytes?: (bytes: number) => void;
 }
 
 function upstreamRequest(
@@ -106,6 +108,7 @@ export async function relayStream(
     const source = Readable.fromWeb(upstream.body as WebReadableStream<Uint8Array>);
     source.on('data', (chunk: Buffer) => {
       bytes += chunk.length;
+      deps.onBytes?.(chunk.length);
     });
     try {
       await pipeline(source, res);
