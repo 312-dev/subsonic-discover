@@ -3,7 +3,8 @@
  * arrives. Nothing is written to disk and nothing is transcoded.
  *
  * The client's Range header is forwarded and the upstream status (200 or 206) and
- * Content-Type, Content-Length, Content-Range and Accept-Ranges are passed back. `pipeline`
+ * Content-Type (AAC types normalised to `audio/mp4`), Content-Length, Content-Range and
+ * Accept-Ranges are passed back. `pipeline`
  * applies backpressure (a slow client slows the upstream read) and tears both sides down when
  * either ends; a client that disconnects also aborts the upstream request.
  *
@@ -22,6 +23,13 @@ import { logger } from '../log.ts';
 const log = logger('stream');
 
 const PASSED_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges'];
+
+/**
+ * Apple serves AAC previews as `audio/x-m4a` or `audio/x-m4p`; both are reported as
+ * `audio/mp4` so the header matches the song's `contentType`. Other types (Deezer's MP3) pass
+ * through unchanged.
+ */
+const MP4_TYPES = new Set(['audio/x-m4a', 'audio/x-m4p', 'audio/m4a', 'audio/aac']);
 const GONE = new Set([403, 404, 410]);
 
 export interface StreamDeps {
@@ -85,7 +93,10 @@ export async function relayStream(
         headers[name] = value;
       }
     }
-    headers['content-type'] ??= 'audio/mp4';
+    const type = headers['content-type']?.split(';')[0]?.trim().toLowerCase();
+    if (!type || MP4_TYPES.has(type)) {
+      headers['content-type'] = 'audio/mp4';
+    }
     res.writeHead(upstream.status, headers);
     if (req.method === 'HEAD' || !upstream.body) {
       res.end();

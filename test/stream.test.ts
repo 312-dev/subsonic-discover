@@ -115,7 +115,8 @@ test('a full request relays status 200, the passed headers and every byte', asyn
   const response = await fetch(`${relayBase}/rest/stream`);
   const body = Buffer.from(await response.arrayBuffer());
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get('content-type'), 'audio/x-m4a');
+  // Apple's audio/x-m4a is reported as audio/mp4, matching the song's contentType.
+  assert.equal(response.headers.get('content-type'), 'audio/mp4');
   assert.equal(response.headers.get('content-length'), String(SIZE));
   assert.equal(response.headers.get('accept-ranges'), 'bytes');
   assert.equal(response.headers.get('cache-control'), 'no-store');
