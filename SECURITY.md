@@ -20,4 +20,8 @@ week.
 - Hook header values that use `${VAR}` are expanded at send time and never stored in the
   database.
 - Admin endpoints are disabled unless `SD_ADMIN_TOKEN` is set.
+- Audio and artwork are fetched only from allowlisted hosts, and redirects are followed only to
+  them, so a stored URL cannot make the server fetch from your internal network.
+- Credentials in the query string are checked before a POST body is read; form bodies are
+  capped at 64 KB.
 - The container runs as an unprivileged user and writes only to `/data`.

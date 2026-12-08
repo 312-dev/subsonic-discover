@@ -27,6 +27,15 @@ First release.
   signatures.
 - `/healthz`, token-protected `/admin/status`, `/admin/refresh` and `/admin/deliveries`; CLI
   with `refresh`, `status`, `deliveries` and `check-config`.
+- Christmas and holiday music is left out by default (`SD_EXCLUDE_HOLIDAY`).
+- Stars, ratings and scrobbles also apply to tracks from earlier weeks that a client still
+  shows. Empty playlists are not listed.
+- Audio and artwork are fetched only from Apple's hosts (and Deezer's CDN when its fallback is
+  on); redirects are followed only to those hosts. Playback re-lookups and upstream streams
+  have short deadlines.
+- One `info` log line per Subsonic call with method, status, duration, error code and bytes.
+- Hook delivery rows are pruned after `SD_HOOK_RETENTION_DAYS`.
+- A clear start-up error when the data directory is not writable.
 - Docker image for linux/amd64 and linux/arm64.
 
 [0.1.0]: https://github.com/312-dev/subsonic-discover/releases/tag/v0.1.0

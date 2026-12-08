@@ -106,8 +106,18 @@ seconds, so a refresh run from the CLI shows up in a running server.
 
 `stream` relays the preview: the client's `Range` header goes upstream, status, length, range
 and type come back, `Cache-Control: no-store` is set, Node's stream pipeline handles
-backpressure, and a client disconnect aborts the upstream request. A 403, 404 or 410 from
-upstream triggers one fresh lookup of the preview URL.
+backpressure, and a client disconnect aborts the upstream request. The upstream must send its
+headers within 8 seconds (else 504). A 403, 404 or 410 from upstream triggers one fresh lookup
+of the preview URL; that lookup bypasses the refresh's iTunes queue and gives up after
+4 seconds, because a listener is waiting.
+
+Audio and artwork are fetched only from allowlisted hosts (`src/upstream.ts`): Apple's
+`*.itunes.apple.com` and `*.mzstatic.com`, Deezer's `*.dzcdn.net` when its fallback is on, and
+the hosts of the `SD_*_API` overrides. Redirects are followed by hand, only to allowed hosts.
+
+Each Subsonic call logs one `info` line with the method, HTTP status, duration, Subsonic error
+code and, for `stream`, the bytes relayed. Credentials in the query string are checked before
+a POST body is read, and form bodies are capped at 64 KB.
 
 `getCoverArt` fetches the artwork at the requested size (default 600), composites the badge
 with sharp, and caches the JPEG under `/data/cache/covers`, evicting the oldest files past
@@ -117,7 +127,9 @@ with sharp, and caches the JPEG under `/data/cache/covers`, evicting the oldest 
 
 API handlers call `HookDispatcher.emit`, which renders the body and inserts one `deliveries`
 row per matching hook. A worker polls every five seconds for due rows, sends them (headers
-expanded from the environment at send time), and records the outcome. See
+expanded from the environment at send time), and records the outcome. About once an hour it
+deletes delivered rows older than `SD_HOOK_RETENTION_DAYS` and keeps only the newest 1000
+failed rows. See
 [HOOKS.md](HOOKS.md).
 
 ## Data

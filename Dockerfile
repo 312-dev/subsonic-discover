@@ -1,6 +1,11 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-alpine AS build
+# Both stages use the same Alpine release, so musl in the runtime matches the one node and
+# the sharp binary were built against.
+ARG NODE_VERSION=24
+ARG ALPINE_VERSION=3.25
+
+FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -9,8 +14,8 @@ COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
 # The runtime image is plain Alpine with only the node binary copied in: no npm, yarn or
-# corepack. Keep the Alpine version in step with the one node:24-alpine is built on.
-FROM alpine:3.25
+# corepack.
+FROM alpine:${ALPINE_VERSION}
 # libstdc++ for node; tzdata lets TZ set the time zone the weekly schedule runs in.
 RUN apk add --no-cache libstdc++ tzdata \
   && addgroup -g 1000 node \

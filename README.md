@@ -143,13 +143,17 @@ nothing else differs. Your client sees the new week without a manual full sync.
   rejected. Results and misses are cached (`SD_PREVIEW_CACHE_DAYS`, `SD_PREVIEW_MISS_DAYS`),
   and requests are throttled to `SD_ITUNES_RATE` per minute. Deezer is an optional fallback.
 - **Expired preview links** are looked up again once when the upstream answers 403, 404 or 410.
+  That lookup skips the refresh's iTunes queue and gives up after 4 seconds; an upstream that
+  sends nothing for 8 seconds is answered with 504.
 - **Children's music** is left out, by MusicBrainz genre and by store genre.
 - **Holiday music** (Apple genres "Holiday" and "Christmas...", MusicBrainz genres such as
   "christmas music" on the recording or release) is left out unless `SD_EXCLUDE_HOLIDAY=false`.
 - **Stars and ratings.** Stars are stored here and returned by `getStarred2`; a starred track
   stays in the catalog after it leaves the playlists. Once a starred track turns up in your own
   library, it is unstarred and dropped. A one-star rating puts the track on a blocklist.
-  `SD_LISTENBRAINZ_LOVE_ON_STAR=true` also sends a ListenBrainz love.
+  `SD_LISTENBRAINZ_LOVE_ON_STAR=true` also sends a ListenBrainz love. Starring, rating or
+  scrobbling a track from an earlier week (a client that has not synced yet) works the same
+  way. Starring a track that is already starred fires no second hook.
 - **Scrobbles.** `scrobble` with `submission=true` (the default) records a play and fires
   `track.played`; `submission=false` is "now playing". Streaming alone is not a play.
 - **Read-only.** Playlists cannot be created, changed or deleted (error 50), and `download` is
@@ -306,7 +310,11 @@ Deezer fallback is subject to Deezer's API terms.
   `subsonic-discover/<version> (+https://github.com/312-dev/subsonic-discover)`, and no
   personal data beyond your ListenBrainz user name in ListenBrainz URLs.
 - Your ListenBrainz token, if set, is sent only to ListenBrainz.
-- Credentials in request logs are redacted (`u`, `p`, `t`, `s`, `apiKey`, `token`).
+- Credentials never appear in request logs (`u`, `p`, `t`, `s`, `apiKey`, `token` are
+  redacted).
+- Audio and artwork are fetched only from Apple's hosts (`*.itunes.apple.com`,
+  `*.mzstatic.com`), Deezer's CDN (`*.dzcdn.net`) when its fallback is on, and the hosts of any
+  `SD_*_API` override. Redirects to other hosts are refused.
 - Everything stored (history index, stars, plays, caches) stays in `/data`.
 
 ## Troubleshooting

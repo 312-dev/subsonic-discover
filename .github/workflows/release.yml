@@ -24,10 +24,14 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/312-dev/subsonic-discover
+          # latest moves only for final releases; a tag such as v1.2.0-rc.1 gets its own
+          # version tag and nothing else ({{major}}.{{minor}} skips prereleases too).
+          flavor: |
+            latest=false
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
       - uses: docker/build-push-action@v6
         with:
           context: .
