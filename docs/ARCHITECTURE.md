@@ -52,14 +52,16 @@ and deliver hook events.
    fresh releases, similar artists and related bands. Lanes are merged round-robin and deduped
    on the match key, then one batched metadata call adds MBIDs, ISRCs, Apple Music links and
    genre tags.
-5. **Filters.** Blocked, owned, heard and already-offered candidates are dropped.
+5. **Filters.** Holiday (unless `SD_EXCLUDE_HOLIDAY=false`), blocked, owned, heard and
+   already-offered candidates are dropped.
 6. **Genres.** Your top artists' tags, weighted by listen count, rank genre buckets. For each
    bucket the candidates are topped up from similar artists and ListenBrainz tag radio.
 7. **Previews.** Candidates with an Apple Music link are looked up in batches; the rest are
    searched one by one, lazily, only as far as the playlists need. A token bucket keeps iTunes
    requests under `SD_ITUNES_RATE` per minute. Hits and misses are cached.
 8. **Playlists.** Discover Weekly first, then genre playlists, Weekly Exploration and Earlier
-   picks. Artist caps apply per playlist; no track appears in two playlists.
+   picks. Artist caps apply per playlist; no track appears in two playlists; a playlist that
+   ends up empty is not published.
 9. **Song count.** If the total number of songs equals last week's, one track is removed from
    Earlier picks (or added, or removed from the first playlist that can spare one). See below.
 10. **Commit.** Tracks, playlists, entries, offered keys and cycle stats are written in one

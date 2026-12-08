@@ -135,6 +135,8 @@ nothing else differs. Your client sees the new week without a manual full sync.
   and requests are throttled to `SD_ITUNES_RATE` per minute. Deezer is an optional fallback.
 - **Expired preview links** are looked up again once when the upstream answers 403, 404 or 410.
 - **Children's music** is left out, by MusicBrainz genre and by store genre.
+- **Holiday music** (Apple genres "Holiday" and "Christmas...", MusicBrainz genres such as
+  "christmas music" on the recording or release) is left out unless `SD_EXCLUDE_HOLIDAY=false`.
 - **Stars and ratings.** Stars are stored here and returned by `getStarred2`; a starred track
   stays in the catalog after it leaves the playlists. Once a starred track turns up in your own
   library, it is unstarred and dropped. A one-star rating puts the track on a blocklist.
@@ -143,6 +145,8 @@ nothing else differs. Your client sees the new week without a manual full sync.
   `track.played`; `submission=false` is "now playing". Streaming alone is not a play.
 - **Read-only.** Playlists cannot be created, changed or deleted (error 50), and `download` is
   refused: previews are for streaming only.
+- **No empty playlists.** A playlist with no tracks (Earlier picks in the first week, a genre
+  that found nothing) is not listed.
 - **Stable ids.** Playlist ids and names stay the same from week to week, so pinned rows and
   shortcuts keep working.
 
@@ -225,6 +229,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_ITUNES_COUNTRY`                                                                                       | `us`                   | iTunes store front for searches.                                          |
 | `SD_ITUNES_RATE`                                                                                          | `20`                   | iTunes requests per minute.                                               |
 | `SD_PREVIEW_DEEZER`                                                                                       | `false`                | Fall back to Deezer previews.                                             |
+| `SD_EXCLUDE_HOLIDAY`                                                                                      | `true`                 | Leave out Christmas and holiday music.                                    |
 | `SD_PREVIEW_CACHE_DAYS`                                                                                   | `30`                   | Days a found preview stays cached.                                        |
 | `SD_PREVIEW_MISS_DAYS`                                                                                    | `7`                    | Days a miss stays cached.                                                 |
 | `SD_BADGE`                                                                                                | `true`                 | Draw the PREVIEW pill on cover art.                                       |

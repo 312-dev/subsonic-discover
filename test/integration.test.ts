@@ -141,6 +141,14 @@ test('owned, heard and preview-less tracks are never in the catalog', async () =
   for (const song of search.searchResult3.song) {
     assert.ok(!song.title.endsWith('-5'), `track without a preview offered: ${song.title}`);
     assert.ok(!/karaoke/i.test(`${song.title} ${song.artist}`), 'karaoke version offered');
+    // Holiday music: Apple genre "Holiday" (recording 4) or a Christmas tag (recording 2 of
+    // even artists) is left out.
+    assert.ok(!song.title.endsWith('-4'), `holiday-genre track offered: ${song.title}`);
+    const [, artistNo, recordingNo] = /Track (\d+)-(\d+)/.exec(song.title) ?? [];
+    assert.ok(
+      !(recordingNo === '2' && Number(artistNo) % 2 === 0),
+      `Christmas-tagged track offered: ${song.title}`,
+    );
   }
 });
 

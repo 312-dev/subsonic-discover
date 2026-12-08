@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  hasHolidayTag,
+  isHolidayAppleGenre,
   bucketOf,
   findBucket,
   genreLabel,
@@ -61,4 +63,26 @@ test('findBucket accepts bucket names and fine genres', () => {
   assert.equal(findBucket('hip hop'), 'Hip Hop');
   assert.equal(findBucket('Jazz'), 'Jazz');
   assert.equal(findBucket('shoegaze'), 'Indie');
+});
+
+test('holiday music is recognised by Apple genre and by recording or release tags', () => {
+  for (const genre of [
+    'Holiday',
+    'Christmas',
+    'Christmas Music',
+    'Christmas: Pop',
+    'holiday: other',
+  ]) {
+    assert.equal(isHolidayAppleGenre(genre), true, genre);
+  }
+  for (const genre of ['Pop', 'Alternative', null, 'Holidays in the Sun']) {
+    assert.equal(isHolidayAppleGenre(genre), false, String(genre));
+  }
+  const christmas = { tag: 'christmas music', count: 1, genre_mbid: 'x' };
+  assert.equal(hasHolidayTag({ recording: [christmas] }), true);
+  assert.equal(hasHolidayTag({ release_group: [christmas] }), true);
+  // An artist tag alone does not make every recording seasonal.
+  assert.equal(hasHolidayTag({ artist: [christmas] }), false);
+  // Folksonomy tags without a genre id are ignored, like everywhere else.
+  assert.equal(hasHolidayTag({ recording: [{ tag: 'christmas', count: 1 }] }), false);
 });

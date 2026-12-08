@@ -34,6 +34,8 @@ test('defaults load from the minimum environment', () => {
   assert.equal(config.refreshHour, 5);
   assert.equal(config.genreMode, 'auto');
   assert.equal(config.previewDeezer, false);
+  assert.equal(config.excludeHoliday, true);
+  assert.equal(loadConfig({ ...base, SD_EXCLUDE_HOLIDAY: 'false' }).excludeHoliday, false);
   assert.deepEqual(
     config.users.map((user) => user.username),
     ['alice'],

@@ -88,7 +88,13 @@ function recordingMetadata(a: number, r: number, base: string) {
       year: 2020,
     },
     tag: {
-      recording: [{ tag: genreOf(a), count: 5, genre_mbid: uuid(900_000) }],
+      // Recording 2 of even artists is tagged as Christmas music.
+      recording: [
+        { tag: genreOf(a), count: 5, genre_mbid: uuid(900_000) },
+        ...(r === 2 && a % 2 === 0
+          ? [{ tag: 'christmas music', count: 2, genre_mbid: uuid(900_001) }]
+          : []),
+      ],
       artist: [{ tag: genreOf(a), count: 3, genre_mbid: uuid(900_000) }],
     },
   };
@@ -108,7 +114,8 @@ function itunesTrack(a: number, r: number, base: string) {
     artworkUrl100: `${base}/art/${5000 + a}/100x100bb.jpg`,
     trackViewUrl: `https://music.apple.com/us/album/x/${5000 + a}?i=${trackId(a, r)}&uo=4`,
     releaseDate: '2020-01-01T00:00:00Z',
-    primaryGenreName: 'Alternative',
+    // Recording 4 is filed under Apple's holiday genre.
+    primaryGenreName: r === 4 ? 'Holiday' : 'Alternative',
     trackNumber: r + 1,
     discNumber: 1,
   };

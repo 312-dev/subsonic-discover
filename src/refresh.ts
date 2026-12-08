@@ -23,7 +23,7 @@ import { releaseLock, transaction, tryLock, type Db } from './db.ts';
 import { buildPlaylists } from './discovery/build.ts';
 import { candidateKey, type Candidate } from './discovery/candidates.ts';
 import { expandGenre, userGenres, type UserGenres } from './discovery/genres.ts';
-import { isExcludedAppleGenre } from './discovery/genre.ts';
+import { hasHolidayTag, isExcludedAppleGenre, isHolidayAppleGenre } from './discovery/genre.ts';
 import { gatherCandidates, type GatherContext } from './discovery/sources.ts';
 import type { HookDispatcher } from './hooks/dispatcher.ts';
 import { logger } from './log.ts';
@@ -266,17 +266,22 @@ export class RefreshJob {
     const blocked = keySet(db, 'blocklist');
     const offered = keySet(db, 'offered');
     const filtered = { blocked: 0, owned: 0, heard: 0, offered: 0, excluded: 0 };
+    const holiday = (candidate: Candidate): boolean =>
+      config.excludeHoliday &&
+      (hasHolidayTag(candidate.tags) || isHolidayAppleGenre(candidate.genre));
     const keep = (candidate: Candidate, countStats: boolean): boolean => {
       const key = candidateKey(candidate);
-      const reason = blocked.has(key)
-        ? 'blocked'
-        : library && isOwned(library, candidate)
-          ? 'owned'
-          : isHeard(heard, candidate)
-            ? 'heard'
-            : offered.has(key)
-              ? 'offered'
-              : null;
+      const reason = holiday(candidate)
+        ? 'excluded'
+        : blocked.has(key)
+          ? 'blocked'
+          : library && isOwned(library, candidate)
+            ? 'owned'
+            : isHeard(heard, candidate)
+              ? 'heard'
+              : offered.has(key)
+                ? 'offered'
+                : null;
       if (reason && countStats) {
         filtered[reason] += 1;
       }
@@ -286,7 +291,10 @@ export class RefreshJob {
     const exploration = gathered.exploration.filter((candidate) => {
       const key = candidateKey(candidate);
       return (
-        !blocked.has(key) && !(library && isOwned(library, candidate)) && !isHeard(heard, candidate)
+        !holiday(candidate) &&
+        !blocked.has(key) &&
+        !(library && isOwned(library, candidate)) &&
+        !isHeard(heard, candidate)
       );
     });
     log.info('candidates filtered', { kept: candidates.length, ...filtered });
@@ -348,7 +356,11 @@ export class RefreshJob {
       previousSongCount: catalog.songCount,
       resolve: (candidate) => services.resolver.resolve(candidate),
       accept: (track, use) => {
-        if (blocked.has(track.matchKey) || isExcludedAppleGenre(track.genre)) {
+        if (
+          blocked.has(track.matchKey) ||
+          isExcludedAppleGenre(track.genre) ||
+          (config.excludeHoliday && isHolidayAppleGenre(track.genre))
+        ) {
           return false;
         }
         if (

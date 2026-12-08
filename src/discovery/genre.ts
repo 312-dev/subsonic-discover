@@ -102,6 +102,29 @@ export function hasExcludedGenre(tags: TagScopes | undefined): boolean {
   return false;
 }
 
+/** MusicBrainz genres that mark a seasonal holiday recording. */
+const HOLIDAY_TAGS = new Set(['christmas music', 'christmas', 'holiday', 'holiday music']);
+
+/**
+ * True when a recording or its release group carries a Christmas or holiday genre. Artist
+ * tags are not used: an artist with one Christmas album is not a holiday artist.
+ */
+export function hasHolidayTag(tags: TagScopes | undefined): boolean {
+  for (const scope of [tags?.recording, tags?.release_group]) {
+    for (const tag of scope ?? []) {
+      if (tag.genre_mbid && HOLIDAY_TAGS.has(String(tag.tag).toLowerCase())) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Apple files seasonal music as "Holiday", "Christmas" or "Christmas: <style>". */
+export function isHolidayAppleGenre(genre: string | null | undefined): boolean {
+  return Boolean(genre && /^(christmas|holiday)\b/i.test(genre.trim()));
+}
+
 export function isExcludedAppleGenre(genre: string | null | undefined): boolean {
   return Boolean(genre && EXCLUDED_APPLE_GENRES.has(genre.toLowerCase()));
 }
