@@ -1,0 +1,25 @@
+# Copy to docker-compose.yml, fill in the values, then: docker compose up -d
+services:
+  subsonic-discover:
+    image: ghcr.io/312-dev/subsonic-discover:latest
+    container_name: subsonic-discover
+    restart: unless-stopped
+    ports:
+      - '4534:4534'
+    volumes:
+      - ./data:/data
+    environment:
+      # The login your Subsonic client uses.
+      SD_USER: listener
+      SD_PASSWORD: change-me
+      # Whose ListenBrainz history drives the playlists.
+      SD_LISTENBRAINZ_USER: your-listenbrainz-name
+      # Optional: a ListenBrainz user token improves artist top tracks and enables love-on-star.
+      # SD_LISTENBRAINZ_TOKEN: 00000000-0000-0000-0000-000000000000
+      # Optional: your own server, so tracks you already own are skipped.
+      # SD_LIBRARY_URL: http://navidrome:4533
+      # SD_LIBRARY_USER: listener
+      # SD_LIBRARY_PASSWORD: change-me
+      # Optional: admin endpoints (status, refresh, deliveries).
+      # SD_ADMIN_TOKEN: a-long-random-string
+      TZ: Etc/UTC
