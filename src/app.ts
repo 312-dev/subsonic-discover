@@ -1,0 +1,324 @@
+/**
+ * The HTTP server: Subsonic API under `/rest`, operations under `/healthz` and `/admin`, and
+ * the background pieces (refresh scheduler, hook worker) wired together.
+ */
+import { randomUUID } from 'node:crypto';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import path from 'node:path';
+
+import { Catalog, getTrackById } from './catalog/store.ts';
+import type { Config } from './config.ts';
+import { openDb, type Db } from './db.ts';
+import { HookDispatcher } from './hooks/dispatcher.ts';
+import { logger, redactUrl } from './log.ts';
+import { createServices, RefreshBusyError, RefreshJob, type Services } from './refresh.ts';
+import { Scheduler, previousRun } from './scheduler.ts';
+import { readListenState } from './sources/listen-index.ts';
+import { handlers, type ApiContext } from './subsonic/api.ts';
+import { authenticate, safeEqual } from './subsonic/auth.ts';
+import { CoverService } from './subsonic/cover.ts';
+import { Params } from './subsonic/params.ts';
+import { ErrorCode, errorBody, formatOf, okBody, SubsonicApiError, type Format } from './subsonic/response.ts';
+import { relayStream } from './subsonic/stream.ts';
+import { VERSION } from './version.ts';
+import type { WalkOptions } from './sources/listen-index.ts';
+
+const log = logger('http');
+
+const MAX_BODY_BYTES = 1024 * 1024;
+
+export interface App {
+  server: Server;
+  db: Db;
+  catalog: Catalog;
+  hooks: HookDispatcher;
+  refresh: RefreshJob;
+  services: Services;
+  scheduler: Scheduler;
+  listen(): Promise<number>;
+  close(): Promise<void>;
+}
+
+export interface AppOptions {
+  /** Starts the scheduler and the first-run refresh. Tests turn this off. */
+  background?: boolean;
+  walkOptions?: WalkOptions;
+  db?: Db;
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new Error('request body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function send(res: ServerResponse, status: number, contentType: string, body: string | Buffer): void {
+  res.writeHead(status, { 'Content-Type': contentType, 'Content-Length': Buffer.byteLength(body) });
+  res.end(body);
+}
+
+function sendJson(res: ServerResponse, status: number, value: unknown): void {
+  send(res, status, 'application/json; charset=utf-8', JSON.stringify(value, null, 2));
+}
+
+export function createApp(config: Config, options: AppOptions = {}): App {
+  const db = options.db ?? openDb(config.dataDir);
+  const catalog = new Catalog(db);
+  catalog.reload();
+  const hooks = new HookDispatcher(db, config.hooks, { maxAttempts: config.hookMaxAttempts });
+  const services = createServices(db, config);
+  const refresh = new RefreshJob({ db, config, catalog, hooks, services, walkOptions: options.walkOptions });
+  const covers = new CoverService({
+    cacheDir: path.join(config.dataDir, 'cache', 'covers'),
+    cacheMb: config.coverCacheMb,
+    badge: config.badge,
+    badgePosition: config.badgePosition,
+  });
+
+  const startRefresh = (reason: string) => {
+    refresh.start(reason).catch((error: unknown) => {
+      if (error instanceof RefreshBusyError) {
+        log.info('refresh skipped: one is already running');
+      }
+    });
+  };
+  const scheduler = new Scheduler(config.refreshDay, config.refreshHour, () => startRefresh('schedule'));
+
+  const status = () => {
+    const cycle = catalog.cycle;
+    const listen = config.listenbrainzUser ? readListenState(db, config.listenbrainzUser) : null;
+    const lastFailed = db
+      .prepare("SELECT finished_at, error FROM cycles WHERE status = 'failed' ORDER BY id DESC LIMIT 1")
+      .get() as { finished_at: number; error: string } | undefined;
+    return {
+      version: VERSION,
+      songCount: catalog.songCount,
+      refresh: {
+        running: refresh.running,
+        phase: refresh.phase,
+        nextScheduled: scheduler.next?.toISOString() ?? null,
+        lastCommitted: cycle ? new Date(cycle.finishedAt).toISOString() : null,
+        lastFailure: lastFailed ? { at: new Date(lastFailed.finished_at).toISOString(), error: lastFailed.error } : null,
+      },
+      playlists: catalog.playlists.map((playlist) => ({ id: playlist.id, name: playlist.name, songs: playlist.trackIds.length })),
+      lastRefresh: cycle?.stats ?? null,
+      history: listen,
+      hooks: { configured: hooks.configured, deliveries: hooks.counts() },
+    };
+  };
+
+  const adminAllowed = (req: IncomingMessage): boolean => {
+    if (!config.adminToken) {
+      return false;
+    }
+    const header = req.headers.authorization ?? '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+    return safeEqual(token, config.adminToken);
+  };
+
+  async function handleAdmin(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+    if (!config.adminToken) {
+      sendJson(res, 404, { error: 'admin endpoints are disabled; set SD_ADMIN_TOKEN to enable them' });
+      return;
+    }
+    if (!adminAllowed(req)) {
+      sendJson(res, 401, { error: 'missing or wrong bearer token' });
+      return;
+    }
+    if (url.pathname === '/admin/status' && req.method === 'GET') {
+      sendJson(res, 200, status());
+      return;
+    }
+    if (url.pathname === '/admin/refresh' && req.method === 'POST') {
+      if (refresh.running) {
+        sendJson(res, 409, { error: 'a refresh is already running', phase: refresh.phase });
+        return;
+      }
+      startRefresh('admin');
+      sendJson(res, 202, { started: true });
+      return;
+    }
+    if (url.pathname === '/admin/deliveries' && req.method === 'GET') {
+      const statusFilter = url.searchParams.get('status') ?? undefined;
+      const limit = Math.min(500, Number(url.searchParams.get('limit') ?? 50) || 50);
+      sendJson(res, 200, { deliveries: hooks.list({ status: statusFilter, limit }) });
+      return;
+    }
+    sendJson(res, 404, { error: 'not found' });
+  }
+
+  async function handleRest(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+    const values = new URLSearchParams(url.search);
+    if (req.method === 'POST') {
+      const type = req.headers['content-type'] ?? '';
+      const body = await readBody(req);
+      if (type.includes('application/x-www-form-urlencoded') || (body && !type)) {
+        for (const [key, value] of new URLSearchParams(body)) {
+          values.append(key, value);
+        }
+      }
+    }
+    const params = new Params(values);
+    const format: Format = formatOf(params.get('f'));
+    const method = url.pathname.replace(/^\/rest\//, '').replace(/\.view$/, '');
+    const fail = (code: number, message: string, httpStatus = 200) => {
+      const { body, contentType } = errorBody(code, message, format);
+      send(res, httpStatus, contentType, body);
+    };
+    try {
+      const user = authenticate(
+        { u: params.get('u'), p: params.get('p'), t: params.get('t'), s: params.get('s'), apiKey: params.get('apiKey') },
+        config.users,
+      );
+      catalog.refreshIfStale();
+
+      if (method === 'stream') {
+        const track = catalog.song(params.require('id')) ?? getTrackById(db, params.require('id'));
+        if (!track) {
+          fail(ErrorCode.NotFound, 'Song not found', 404);
+          return;
+        }
+        await relayStream(track, req, res, {
+          refreshUrl: (stale) => services.resolver.refreshPreviewUrl(stale),
+          saveUrl: (stale, fresh) => db.prepare('UPDATE tracks SET preview_url = ? WHERE id = ?').run(fresh, stale.id),
+        });
+        return;
+      }
+      if (method === 'download') {
+        fail(ErrorCode.NotAuthorized, 'Previews are stream-only and cannot be downloaded');
+        return;
+      }
+      if (method === 'getCoverArt') {
+        const image = await covers.cover(catalog, params.require('id'), params.optionalInt('size'), (id) =>
+          getTrackById(db, id),
+        );
+        if (!image) {
+          fail(ErrorCode.NotFound, 'Cover art not found', 404);
+          return;
+        }
+        res.writeHead(200, {
+          'Content-Type': 'image/jpeg',
+          'Content-Length': image.length,
+          'Cache-Control': 'public, max-age=86400',
+        });
+        res.end(image);
+        return;
+      }
+      const handler = handlers[method];
+      if (!handler) {
+        fail(ErrorCode.NotFound, `Method not supported: ${method}`);
+        return;
+      }
+      const ctx: ApiContext = { db, catalog, config, hooks, lb: services.lb, user, params };
+      const { body, contentType } = okBody(handler(ctx), format);
+      send(res, 200, contentType, body);
+    } catch (error) {
+      if (error instanceof SubsonicApiError) {
+        fail(error.code, error.message);
+        return;
+      }
+      log.error('request failed', { method, error });
+      if (!res.headersSent) {
+        fail(ErrorCode.Generic, 'Internal error');
+      }
+    }
+  }
+
+  const server = createServer((req, res) => {
+    const started = Date.now();
+    const requestId = randomUUID().slice(0, 8);
+    let url: URL;
+    try {
+      url = new URL(req.url ?? '/', 'http://localhost');
+    } catch {
+      send(res, 400, 'text/plain', 'bad request');
+      return;
+    }
+    res.on('finish', () => {
+      log.debug('request', {
+        id: requestId,
+        method: req.method,
+        path: redactUrl(req.url ?? ''),
+        status: res.statusCode,
+        ms: Date.now() - started,
+      });
+    });
+    const route = async () => {
+      if (url.pathname === '/healthz') {
+        sendJson(res, 200, { status: 'ok', version: VERSION, songs: catalog.songCount });
+        return;
+      }
+      if (url.pathname.startsWith('/admin/')) {
+        await handleAdmin(req, res, url);
+        return;
+      }
+      if (url.pathname.startsWith('/rest/')) {
+        await handleRest(req, res, url);
+        return;
+      }
+      send(res, 404, 'text/plain; charset=utf-8', 'subsonic-discover: the Subsonic API is under /rest\n');
+    };
+    route().catch((error: unknown) => {
+      log.error('unhandled request error', { error });
+      if (!res.headersSent) {
+        send(res, 500, 'text/plain', 'internal error');
+      } else {
+        res.destroy();
+      }
+    });
+  });
+  server.keepAliveTimeout = 65_000;
+
+  return {
+    server,
+    db,
+    catalog,
+    hooks,
+    refresh,
+    services,
+    scheduler,
+    listen: () =>
+      new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(config.port, config.host, () => {
+          const address = server.address();
+          const port = typeof address === 'object' && address ? address.port : config.port;
+          if (options.background ?? true) {
+            hooks.start();
+            scheduler.start();
+            const last = catalog.cycle?.finishedAt ?? 0;
+            const due = previousRun(new Date(), config.refreshDay, config.refreshHour).getTime();
+            if (!catalog.cycle && config.refreshOnStart) {
+              log.info('no discovery data yet; starting the first refresh in the background (the first history walk takes several minutes)');
+              startRefresh('first-run');
+            } else if (last < due && config.refreshOnStart) {
+              log.info('the last scheduled refresh was missed; starting one now');
+              startRefresh('missed-schedule');
+            }
+          }
+          resolve(port);
+        });
+      }),
+    close: async () => {
+      scheduler.stop();
+      await hooks.stop();
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeIdleConnections();
+        setTimeout(() => server.closeAllConnections(), 5000).unref();
+      });
+    },
+  };
+}
