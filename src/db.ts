@@ -1,0 +1,220 @@
+/**
+ * SQLite state, through the built-in `node:sqlite` driver.
+ *
+ * One file (`<data dir>/subsonic-discover.db`) in WAL mode, so the server and a CLI command can
+ * use it at the same time. The schema is versioned with `PRAGMA user_version` and migrated
+ * forward on open; see docs/ARCHITECTURE.md for what each table holds.
+ */
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export type Db = DatabaseSync;
+
+const MIGRATIONS: string[] = [
+  `
+  CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+  CREATE TABLE tracks (
+    id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    provider_track_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    artist TEXT NOT NULL,
+    album TEXT NOT NULL,
+    album_id TEXT NOT NULL,
+    artist_id TEXT NOT NULL,
+    year INTEGER,
+    genre TEXT,
+    track_number INTEGER,
+    disc_number INTEGER,
+    isrc TEXT,
+    recording_mbid TEXT,
+    apple_url TEXT,
+    preview_url TEXT NOT NULL,
+    artwork_url TEXT,
+    storefront TEXT,
+    match_key TEXT NOT NULL,
+    source TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX tracks_match_key ON tracks (match_key);
+
+  CREATE TABLE cycles (
+    id INTEGER PRIMARY KEY,
+    started_at INTEGER NOT NULL,
+    finished_at INTEGER,
+    status TEXT NOT NULL,
+    song_count INTEGER,
+    stats TEXT,
+    error TEXT
+  );
+
+  CREATE TABLE playlists (
+    cycle_id INTEGER NOT NULL,
+    id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    comment TEXT,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (cycle_id, id)
+  );
+
+  CREATE TABLE playlist_entries (
+    cycle_id INTEGER NOT NULL,
+    playlist_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    track_id TEXT NOT NULL,
+    PRIMARY KEY (cycle_id, playlist_id, position)
+  );
+
+  CREATE TABLE offered (
+    match_key TEXT PRIMARY KEY,
+    track_id TEXT NOT NULL,
+    cycle_id INTEGER NOT NULL,
+    offered_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE stars (
+    username TEXT NOT NULL,
+    track_id TEXT NOT NULL,
+    starred_at INTEGER NOT NULL,
+    PRIMARY KEY (username, track_id)
+  );
+
+  CREATE TABLE ratings (
+    username TEXT NOT NULL,
+    track_id TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    rated_at INTEGER NOT NULL,
+    PRIMARY KEY (username, track_id)
+  );
+
+  CREATE TABLE blocklist (
+    match_key TEXT PRIMARY KEY,
+    track_id TEXT,
+    reason TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE plays (
+    username TEXT NOT NULL,
+    track_id TEXT NOT NULL,
+    played_at INTEGER NOT NULL
+  );
+  CREATE INDEX plays_track ON plays (track_id);
+
+  CREATE TABLE heard (key TEXT PRIMARY KEY);
+
+  CREATE TABLE listen_state (
+    username TEXT PRIMARY KEY,
+    latest_ts INTEGER NOT NULL DEFAULT 0,
+    oldest_ts INTEGER,
+    complete INTEGER NOT NULL DEFAULT 0,
+    indexed_count INTEGER NOT NULL DEFAULT 0,
+    listen_count INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE preview_cache (
+    key TEXT PRIMARY KEY,
+    result TEXT,
+    expires_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE deliveries (
+    id INTEGER PRIMARY KEY,
+    hook TEXT NOT NULL,
+    event TEXT NOT NULL,
+    body TEXT NOT NULL,
+    status TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at INTEGER NOT NULL,
+    last_status INTEGER,
+    last_error TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX deliveries_due ON deliveries (status, next_attempt_at);
+
+  CREATE TABLE locks (
+    name TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  `,
+];
+
+export function openDb(dataDir: string | ':memory:'): Db {
+  let file = ':memory:';
+  if (dataDir !== ':memory:') {
+    mkdirSync(dataDir, { recursive: true });
+    file = path.join(dataDir, 'subsonic-discover.db');
+  }
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
+  migrate(db);
+  return db;
+}
+
+function migrate(db: Db): void {
+  const row = db.prepare('PRAGMA user_version').get() as { user_version: number };
+  for (let version = row.user_version; version < MIGRATIONS.length; version += 1) {
+    transaction(db, () => {
+      db.exec(MIGRATIONS[version] as string);
+      db.exec(`PRAGMA user_version = ${version + 1}`);
+    });
+  }
+}
+
+/** Runs `work` in a transaction, rolling back if it throws. */
+export function transaction<T>(db: Db, work: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+export function getMeta(db: Db, key: string): string | null {
+  const row = db.prepare('SELECT value FROM meta WHERE key = ?').get(key) as
+    | { value: string }
+    | undefined;
+  return row?.value ?? null;
+}
+
+export function setMeta(db: Db, key: string, value: string): void {
+  db.prepare(
+    'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+  ).run(key, value);
+}
+
+/**
+ * Takes a named lock shared by every process using this database, or returns false.
+ *
+ * The lock expires on its own so a crashed process cannot hold it for ever; the holder renews
+ * it while it works.
+ */
+export function tryLock(db: Db, name: string, owner: string, ttlMs: number): boolean {
+  const now = Date.now();
+  return transaction(db, () => {
+    const row = db.prepare('SELECT owner, expires_at FROM locks WHERE name = ?').get(name) as
+      | { owner: string; expires_at: number }
+      | undefined;
+    if (row && row.expires_at > now && row.owner !== owner) {
+      return false;
+    }
+    db.prepare(
+      'INSERT INTO locks (name, owner, expires_at) VALUES (?, ?, ?) ' +
+        'ON CONFLICT(name) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at',
+    ).run(name, owner, now + ttlMs);
+    return true;
+  });
+}
+
+export function releaseLock(db: Db, name: string, owner: string): void {
+  db.prepare('DELETE FROM locks WHERE name = ? AND owner = ?').run(name, owner);
+}
