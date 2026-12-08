@@ -13,7 +13,6 @@ setLogSink(() => undefined);
 
 let server: Server;
 let api = '';
-let lookups = 0;
 let hang = false;
 
 before(async () => {
@@ -21,7 +20,6 @@ before(async () => {
     if (hang) {
       return; // never answers
     }
-    lookups += 1;
     res.writeHead(200, { 'Content-Type': 'text/javascript' });
     res.end(
       JSON.stringify({
