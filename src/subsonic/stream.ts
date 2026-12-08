@@ -10,7 +10,8 @@
  *
  * A preview URL that has expired or vanished (403, 404, 410) is re-resolved once by store
  * track id and the request retried. An upstream that sends no response headers within a few
- * seconds is given up on with 504.
+ * seconds is given up on with 504. Only allowlisted hosts are contacted, and redirects are
+ * followed only to them.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
@@ -20,6 +21,7 @@ import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { Track } from '../catalog/types.ts';
 import { USER_AGENT } from '../version.ts';
 import { logger } from '../log.ts';
+import { fetchAllowed, type HostAllowlist } from '../upstream.ts';
 
 const log = logger('stream');
 
@@ -42,6 +44,8 @@ export interface StreamDeps {
   onBytes?: (bytes: number) => void;
   /** How long the upstream may take to send its response headers. */
   firstByteMs?: number;
+  /** Hosts the relay may fetch from, redirects included. */
+  hosts: HostAllowlist;
 }
 
 const FIRST_BYTE_MS = 8000;
@@ -57,6 +61,7 @@ async function upstreamRequest(
   req: IncomingMessage,
   signal: AbortSignal,
   firstByteMs: number,
+  hosts: HostAllowlist,
 ): Promise<Response> {
   const headers: Record<string, string> = { 'User-Agent': USER_AGENT };
   const range = req.headers.range;
@@ -66,11 +71,15 @@ async function upstreamRequest(
   const deadline = new AbortController();
   const timer = setTimeout(() => deadline.abort(new UpstreamTimeoutError()), firstByteMs);
   try {
-    return await fetch(url, {
-      method: req.method === 'HEAD' ? 'HEAD' : 'GET',
-      headers,
-      signal: AbortSignal.any([signal, deadline.signal]),
-    });
+    return await fetchAllowed(
+      url,
+      {
+        method: req.method === 'HEAD' ? 'HEAD' : 'GET',
+        headers,
+        signal: AbortSignal.any([signal, deadline.signal]),
+      },
+      hosts,
+    );
   } catch (error) {
     throw deadline.signal.aborted
       ? new UpstreamTimeoutError(`no answer from ${new URL(url).host}`)
@@ -96,7 +105,13 @@ export async function relayStream(
   const firstByteMs = deps.firstByteMs ?? FIRST_BYTE_MS;
 
   try {
-    let upstream = await upstreamRequest(track.previewUrl, req, controller.signal, firstByteMs);
+    let upstream = await upstreamRequest(
+      track.previewUrl,
+      req,
+      controller.signal,
+      firstByteMs,
+      deps.hosts,
+    );
     if (GONE.has(upstream.status)) {
       await upstream.body?.cancel();
       const fresh = await deps.refreshUrl(track).catch(() => null);
@@ -104,7 +119,7 @@ export async function relayStream(
         log.info('preview URL re-resolved', { track: track.id });
         deps.saveUrl(track, fresh);
         track.previewUrl = fresh;
-        upstream = await upstreamRequest(fresh, req, controller.signal, firstByteMs);
+        upstream = await upstreamRequest(fresh, req, controller.signal, firstByteMs, deps.hosts);
       }
     }
     if (!upstream.ok) {

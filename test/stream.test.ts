@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test';
 import type { Track } from '../src/catalog/types.ts';
 import { setLogSink } from '../src/log.ts';
 import { relayStream } from '../src/subsonic/stream.ts';
+import { HostAllowlist } from '../src/upstream.ts';
 
 setLogSink(() => undefined);
 
@@ -27,6 +28,17 @@ let refreshed = 0;
 before(async () => {
   upstream = createServer((req, res) => {
     upstreamRequests.push({ path: req.url ?? '', range: req.headers.range });
+    if (req.url === '/redirect-ok.m4a') {
+      res.writeHead(302, { Location: '/ok.m4a' });
+      res.end();
+      return;
+    }
+    if (req.url === '/redirect-away.m4a') {
+      // localhost is the same server, but not a host the relay is allowed to reach.
+      res.writeHead(302, { Location: upstreamBase.replace('127.0.0.1', 'localhost') + '/ok.m4a' });
+      res.end();
+      return;
+    }
     if (req.url === '/silent.m4a') {
       return; // accepts the connection, never answers
     }
@@ -98,6 +110,7 @@ before(async () => {
   relay = createServer((req, res) => {
     const firstByteMs = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('firstByteMs'));
     void relayStream(track, req, res, {
+      hosts: new HostAllowlist([new URL(upstreamBase).host]),
       ...(firstByteMs ? { firstByteMs } : {}),
       refreshUrl: async () => {
         refreshed += 1;
@@ -185,5 +198,35 @@ test('an upstream that never answers is given up on with 504', async () => {
   const response = await fetch(`${relayBase}/rest/stream?firstByteMs=300`);
   assert.equal(response.status, 504);
   assert.ok(Date.now() - started < 3000, `took ${Date.now() - started} ms`);
+  track.previewUrl = `${upstreamBase}/ok.m4a`;
+});
+
+test('redirects are followed only to allowed hosts, and other hosts are never contacted', async () => {
+  upstreamRequests = [];
+  track.previewUrl = `${upstreamBase}/redirect-ok.m4a`;
+  const followed = await fetch(`${relayBase}/rest/stream`);
+  assert.equal(followed.status, 200);
+  assert.equal((await followed.arrayBuffer()).byteLength, SIZE);
+  assert.deepEqual(
+    upstreamRequests.map((entry) => entry.path),
+    ['/redirect-ok.m4a', '/ok.m4a'],
+  );
+
+  upstreamRequests = [];
+  track.previewUrl = `${upstreamBase}/redirect-away.m4a`;
+  const away = await fetch(`${relayBase}/rest/stream`);
+  assert.equal(away.status, 502);
+  await away.arrayBuffer();
+  assert.deepEqual(
+    upstreamRequests.map((entry) => entry.path),
+    ['/redirect-away.m4a'],
+  );
+
+  upstreamRequests = [];
+  track.previewUrl = upstreamBase.replace('127.0.0.1', 'localhost') + '/ok.m4a';
+  const direct = await fetch(`${relayBase}/rest/stream`);
+  assert.equal(direct.status, 502);
+  await direct.arrayBuffer();
+  assert.equal(upstreamRequests.length, 0);
   track.previewUrl = `${upstreamBase}/ok.m4a`;
 });

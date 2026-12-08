@@ -25,9 +25,10 @@ import sharp, { type OverlayOptions, type Sharp } from 'sharp';
 import type { Catalog } from '../catalog/store.ts';
 import type { Track } from '../catalog/types.ts';
 import type { BadgePosition } from '../config.ts';
-import { request } from '../http.ts';
 import { logger } from '../log.ts';
 import { artworkAtSize } from '../preview/itunes.ts';
+import { fetchAllowed, type HostAllowlist } from '../upstream.ts';
+import { USER_AGENT } from '../version.ts';
 
 const log = logger('cover');
 
@@ -57,6 +58,8 @@ export interface CoverOptions {
   cacheMb: number;
   badge: boolean;
   badgePosition: BadgePosition;
+  /** Hosts artwork may be fetched from, redirects included. */
+  hosts: HostAllowlist;
 }
 
 export class CoverService {
@@ -147,7 +150,11 @@ export class CoverService {
 
   private async fetchImage(url: string, size: number): Promise<Buffer | null> {
     try {
-      const response = await request(artworkAtSize(url, size), { timeoutMs: 15_000 });
+      const response = await fetchAllowed(
+        artworkAtSize(url, size),
+        { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(15_000) },
+        this.options.hosts,
+      );
       if (!response.ok) {
         await response.body?.cancel();
         return null;

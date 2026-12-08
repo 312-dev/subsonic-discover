@@ -27,6 +27,7 @@ import {
   type Format,
 } from './subsonic/response.ts';
 import { relayStream } from './subsonic/stream.ts';
+import { upstreamHosts } from './upstream.ts';
 import { VERSION } from './version.ts';
 import type { WalkOptions } from './sources/listen-index.ts';
 
@@ -104,11 +105,13 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     services,
     walkOptions: options.walkOptions,
   });
+  const hosts = upstreamHosts(config);
   const covers = new CoverService({
     cacheDir: path.join(config.dataDir, 'cache', 'covers'),
     cacheMb: config.coverCacheMb,
     badge: config.badge,
     badgePosition: config.badgePosition,
+    hosts,
   });
 
   const startRefresh = (reason: string) => {
@@ -267,6 +270,7 @@ export function createApp(config: Config, options: AppOptions = {}): App {
           return;
         }
         await relayStream(track, req, res, {
+          hosts,
           refreshUrl: (stale) => services.resolver.refreshPreviewUrl(stale),
           saveUrl: (stale, fresh) =>
             db.prepare('UPDATE tracks SET preview_url = ? WHERE id = ?').run(fresh, stale.id),
