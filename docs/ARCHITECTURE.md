@@ -40,8 +40,11 @@ and deliver hook events.
 ## The refresh
 
 1. **Lock.** A row in `locks` makes the refresh exclusive across the server and the CLI. The
-   holder renews it every minute; it expires after five, and a holder on the same host whose
-   process has exited is replaced at once. A cycle left `running` by a crash is marked failed.
+   owner string names the host, boot id, pid namespace, pid and a random per-process instance
+   id. The holder renews it every 30 seconds and it expires after two minutes. A holder is
+   replaced early only when it provably exited: same host, boot and pid namespace, another
+   pid, and that pid is gone. A run that fails to renew is aborted, and the commit checks the
+   lock inside its transaction. A cycle left `running` by a crash is marked failed.
 2. **Library index** (optional). Pages through `search3` with an empty query on your server and
    keeps sets of recording MBIDs, ISRCs and normalised `artist|title` keys.
 3. **Listen index.** First run: walks the whole ListenBrainz history backwards, 20 pages per

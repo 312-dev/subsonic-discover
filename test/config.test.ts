@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { hostname, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
 import { ConfigError, ENV_VARS, loadConfig } from '../src/config.ts';
 import { openDb, tryLock } from '../src/db.ts';
-import { lockHolderDead } from '../src/refresh.ts';
+import { lockHolderDead, lockOwner, processIdentity, renewLock } from '../src/refresh.ts';
 import { USER_AGENT, VERSION } from '../src/version.ts';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'sd-config-'));
@@ -93,21 +93,49 @@ test('the version matches package.json and is in the user agent', () => {
   );
 });
 
+test('lock owners: only a provably exited holder in the same pid namespace is replaced', () => {
+  const self = { host: 'box', boot: 'b1', pidNs: 'pid:[1]', pid: 1, instance: 'me' };
+  const owner = (over: Partial<typeof self>) => lockOwner({ ...self, ...over });
+  const alive = (pid: number) => pid !== 4242;
+  const dead = (over: Partial<typeof self>) => lockHolderDead(owner(over), self, alive);
+  // Another process in this namespace that has exited.
+  assert.equal(dead({ pid: 4242, instance: 'cli' }), true);
+  // Another process in this namespace that is running (the server, seen from a CLI run).
+  assert.equal(dead({ pid: 7, instance: 'server' }), false);
+  // Our own pid under another instance id: a container that restarted, or a second container
+  // with the same hostname. Neither can be proven dead, so the lock waits for expiry.
+  assert.equal(dead({ instance: 'previous' }), false);
+  // Another host, another pid namespace or another boot: no liveness check is possible.
+  assert.equal(dead({ host: 'other', pid: 4242 }), false);
+  assert.equal(dead({ pidNs: 'pid:[2]', pid: 4242 }), false);
+  assert.equal(dead({ boot: 'b2', pid: 4242 }), false);
+  // Unparseable owners are never treated as dead.
+  assert.equal(lockHolderDead('77351-some-uuid', self, alive), false);
+});
+
 test('a refresh lock held by an exited process is taken over at once', () => {
   const db = openDb(':memory:');
-  assert.ok(tryLock(db, 'refresh', `${hostname()}:999999:old`, 60_000));
-  assert.ok(tryLock(db, 'refresh', `${hostname()}:${process.pid}:new`, 60_000, lockHolderDead));
+  const self = processIdentity();
+  const gone = lockOwner({ ...self, pid: 999_999, instance: 'old' });
+  assert.ok(tryLock(db, 'refresh', gone, 60_000));
+  assert.ok(tryLock(db, 'refresh', lockOwner(self), 60_000, lockHolderDead));
   // A live holder (the test runner's parent) keeps it.
-  db.prepare('UPDATE locks SET owner = ?').run(`${hostname()}:${process.ppid}:other`);
-  assert.equal(
-    tryLock(db, 'refresh', `${hostname()}:${process.pid}:third`, 60_000, lockHolderDead),
-    false,
+  db.prepare('UPDATE locks SET owner = ?').run(
+    lockOwner({ ...self, pid: process.ppid, instance: 'p' }),
   );
-  // A holder on another host keeps it until it expires.
-  db.prepare('UPDATE locks SET owner = ?').run('elsewhere:1:x');
-  assert.equal(
-    tryLock(db, 'refresh', `${hostname()}:${process.pid}:fourth`, 60_000, lockHolderDead),
-    false,
-  );
+  assert.equal(tryLock(db, 'refresh', lockOwner(self), 60_000, lockHolderDead), false);
+  db.close();
+});
+
+test('a run whose lock renewal fails is aborted', () => {
+  const db = openDb(':memory:');
+  const mine = lockOwner(processIdentity());
+  assert.ok(tryLock(db, 'refresh', mine, 60_000));
+  const controller = new AbortController();
+  renewLock(db, mine, controller);
+  assert.equal(controller.signal.aborted, false);
+  db.prepare("UPDATE locks SET owner = 'someone|else', expires_at = ?").run(Date.now() + 60_000);
+  renewLock(db, mine, controller);
+  assert.equal(controller.signal.aborted, true);
   db.close();
 });

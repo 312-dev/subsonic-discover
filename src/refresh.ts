@@ -13,6 +13,7 @@
  * refreshes (server and CLI) from running at once.
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync, readlinkSync } from 'node:fs';
 import { hostname } from 'node:os';
 
 import type { Catalog } from './catalog/store.ts';
@@ -39,32 +40,90 @@ import { SubsonicClient } from './sources/subsonic-client.ts';
 const log = logger('refresh');
 
 const LOCK = 'refresh';
-const LOCK_TTL_MS = 5 * 60 * 1000;
+const LOCK_TTL_MS = 2 * 60 * 1000;
+const LOCK_RENEW_MS = 30 * 1000;
 
-/** Lock owners are `host:pid:uuid`, so a holder on this host can be checked for liveness. */
-function lockOwner(): string {
-  return `${hostname()}:${process.pid}:${randomUUID()}`;
+/** Random per process, so two processes that share a pid (say pid 1) are told apart. */
+const INSTANCE = randomUUID();
+
+/** Where a process runs and which process it is, as far as a lock owner needs to know. */
+export interface ProcessIdentity {
+  host: string;
+  /** Linux boot id; `-` elsewhere. */
+  boot: string;
+  /** Linux pid namespace (`pid:[4026531836]`); `-` elsewhere. */
+  pidNs: string;
+  pid: number;
+  instance: string;
+}
+
+function readOr(read: () => string): string {
+  try {
+    return read().trim() || '-';
+  } catch {
+    return '-';
+  }
+}
+
+export function processIdentity(): ProcessIdentity {
+  return {
+    host: hostname(),
+    boot: readOr(() => readFileSync('/proc/sys/kernel/random/boot_id', 'utf8')),
+    pidNs: readOr(() => readlinkSync('/proc/self/ns/pid')),
+    pid: process.pid,
+    instance: INSTANCE,
+  };
+}
+
+/** A lock owner string: `host|boot|pidns|pid|instance|run`. */
+export function lockOwner(identity: ProcessIdentity): string {
+  const { host, boot, pidNs, pid, instance } = identity;
+  return [host, boot, pidNs, pid, instance, randomUUID()].join('|');
+}
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM means the pid exists but belongs to someone else.
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
 }
 
 /**
- * True when the holder ran on this host and has exited: its pid is gone, or the pid is this
- * process's own (a container restarted with the same pid 1 under a new owner id).
+ * True only when the holder provably exited: it ran on this host, in this boot and pid
+ * namespace, under another pid, and that pid no longer exists. Anything else (another host or
+ * container, our own pid under another instance id after a restart, an unreadable owner)
+ * cannot be checked, and the lock is left to expire.
  */
-export function lockHolderDead(holder: string): boolean {
-  const [host, pidText] = holder.split(':');
+export function lockHolderDead(
+  holder: string,
+  self: ProcessIdentity = processIdentity(),
+  alive: (pid: number) => boolean = pidAlive,
+): boolean {
+  const parts = holder.split('|');
+  if (parts.length !== 6) {
+    return false;
+  }
+  const [host, boot, pidNs, pidText] = parts;
   const pid = Number(pidText);
-  if (host !== hostname() || !Number.isInteger(pid) || pid <= 0) {
+  if (host !== self.host || boot !== self.boot || pidNs !== self.pidNs) {
     return false;
   }
-  if (pid === process.pid) {
-    return true;
-  }
-  try {
-    process.kill(pid, 0);
+  if (!Number.isInteger(pid) || pid <= 0 || pid === self.pid) {
     return false;
-  } catch (error) {
-    // EPERM means the pid exists but belongs to someone else.
-    return (error as NodeJS.ErrnoException).code === 'ESRCH';
+  }
+  return !alive(pid);
+}
+
+/**
+ * Extends the lock. When another process has taken it (it expired while this one was stalled)
+ * the run is aborted, so two refreshes never commit over each other.
+ */
+export function renewLock(db: Db, owner: string, controller: AbortController): void {
+  if (!tryLock(db, LOCK, owner, LOCK_TTL_MS)) {
+    controller.abort(new Error('the refresh lock was lost to another process'));
   }
 }
 
@@ -150,7 +209,7 @@ export class RefreshJob {
 
   private async run(reason: string): Promise<RefreshStats> {
     const { db, catalog, hooks } = this.deps;
-    const owner = lockOwner();
+    const owner = lockOwner(processIdentity());
     if (!tryLock(db, LOCK, owner, LOCK_TTL_MS, lockHolderDead)) {
       throw new RefreshBusyError('another refresh is already running');
     }
@@ -159,7 +218,8 @@ export class RefreshJob {
     db.prepare(
       "UPDATE cycles SET status = 'failed', error = 'interrupted' WHERE status = 'running'",
     ).run();
-    const renew = setInterval(() => tryLock(db, LOCK, owner, LOCK_TTL_MS), 60_000);
+    const controller = new AbortController();
+    const renew = setInterval(() => renewLock(db, owner, controller), LOCK_RENEW_MS);
     renew.unref();
     const startedAt = Date.now();
     this.startedAt = startedAt;
@@ -170,7 +230,7 @@ export class RefreshJob {
     );
     log.info('refresh started', { reason, cycle: cycleId });
     try {
-      const stats = await this.execute(cycleId, startedAt);
+      const stats = await this.execute(cycleId, startedAt, owner, controller.signal);
       catalog.reload();
       hooks.emit({
         event: 'refresh.completed',
@@ -202,7 +262,12 @@ export class RefreshJob {
     }
   }
 
-  private async execute(cycleId: number, startedAt: number): Promise<RefreshStats> {
+  private async execute(
+    cycleId: number,
+    startedAt: number,
+    owner: string,
+    signal: AbortSignal,
+  ): Promise<RefreshStats> {
     const { db, config, catalog, services } = this.deps;
     const user = config.listenbrainzUser;
     if (!user) {
@@ -218,6 +283,7 @@ export class RefreshJob {
     services.itunes.requestCount = 0;
 
     // 1. Owned index.
+    signal.throwIfAborted();
     this.phase = 'library';
     let library: LibraryIndex | null = null;
     if (config.libraryUrl && config.libraryUser && config.libraryPassword) {
@@ -239,9 +305,10 @@ export class RefreshJob {
 
     // 2. Heard index.
     if (config.historyWalk) {
+      signal.throwIfAborted();
       this.phase = 'history';
       try {
-        await syncListenIndex(db, services.lb, user, this.deps.walkOptions);
+        await syncListenIndex(db, services.lb, user, { ...this.deps.walkOptions, signal });
       } catch (error) {
         warnings.push(`history walk failed: ${(error as Error).message}`);
         log.warn('history walk failed; filtering with what is indexed', { error });
@@ -250,6 +317,7 @@ export class RefreshJob {
     const heard = loadHeard(db);
 
     // 3. Candidates.
+    signal.throwIfAborted();
     this.phase = 'candidates';
     const ctx: GatherContext = {
       lb: services.lb,
@@ -300,6 +368,7 @@ export class RefreshJob {
     log.info('candidates filtered', { kept: candidates.length, ...filtered });
 
     // 5. Playlists.
+    signal.throwIfAborted();
     this.phase = 'previews';
     let genres: UserGenres = { ranked: [], seeds: new Map(), fineTags: new Map() };
     if (config.genreMode === 'auto') {
@@ -427,6 +496,12 @@ export class RefreshJob {
       warnings,
     };
     transaction(db, () => {
+      // Checked inside the transaction: nothing is written unless this run still holds the lock.
+      const holder = db.prepare('SELECT owner FROM locks WHERE name = ?').get(LOCK) as
+        { owner: string } | undefined;
+      if (holder?.owner !== owner) {
+        throw new Error('the refresh lock was lost to another process');
+      }
       for (const track of result.tracks.values()) {
         upsertTrack(db, track);
       }
