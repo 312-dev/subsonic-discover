@@ -16,6 +16,7 @@
  *   library-corners     top tracks of artists similar to neglected library artists
  *   related-bands       top tracks of other bands the members of top artists play in
  */
+import { HttpError } from '../http.ts';
 import { logger } from '../log.ts';
 import type { ListenBrainzClient } from '../sources/listenbrainz.ts';
 import type {
@@ -63,6 +64,13 @@ export interface GatherContext {
   user: string;
   library: LibraryIndex | null;
   warnings: string[];
+  /**
+   * An artist's best-known tracks from the preview store, used when ListenBrainz's popularity
+   * endpoint is unavailable. The tracks it returns are already resolved and cached.
+   */
+  storeTopTracks?: (artist: string, limit: number, source: string) => Promise<Candidate[]>;
+  /** Set once the popularity endpoint has refused an anonymous request; it is not asked again. */
+  popularityRefused?: boolean;
 }
 
 export interface Gathered {
@@ -77,7 +85,12 @@ export interface Gathered {
   artistMbidByName: Map<string, string>;
 }
 
-async function safe<T>(ctx: GatherContext, name: string, work: () => Promise<T>, fallback: T): Promise<T> {
+async function safe<T>(
+  ctx: GatherContext,
+  name: string,
+  work: () => Promise<T>,
+  fallback: T,
+): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -98,7 +111,10 @@ function findLatest(playlists: LbPlaylistSummary[], prefix: string): string | nu
  * Released records newest first, then upcoming ones soonest first. `release_date` is a
  * scheduled date and can be in the future.
  */
-export function sortByReleaseDate(releases: LbFreshRelease[], today = new Date().toISOString().slice(0, 10)): LbFreshRelease[] {
+export function sortByReleaseDate(
+  releases: LbFreshRelease[],
+  today = new Date().toISOString().slice(0, 10),
+): LbFreshRelease[] {
   const out: LbFreshRelease[] = [];
   const upcoming: LbFreshRelease[] = [];
   for (const release of releases) {
@@ -123,9 +139,10 @@ export function pickSimilarArtists(
   library: LibraryIndex | null,
   limit: number,
 ): LbSimilarArtist[] {
-  const lanes = bySeed(entries.filter((entry) => !seeds.includes(entry.artist_mbid)), seeds).map((group) =>
-    rankSimilar(group, (entry) => entry.artist_mbid),
-  );
+  const lanes = bySeed(
+    entries.filter((entry) => !seeds.includes(entry.artist_mbid)),
+    seeds,
+  ).map((group) => rankSimilar(group, (entry) => entry.artist_mbid));
   const picked: LbSimilarArtist[] = [];
   const seen = new Set<string>();
   const longest = Math.max(0, ...lanes.map((lane) => lane.length));
@@ -145,7 +162,14 @@ export function pickSimilarArtists(
   return picked;
 }
 
-/** Top tracks for each artist, interleaved so one artist's catalogue does not lead the lane. */
+/**
+ * Top tracks for each artist, interleaved so one artist's catalogue does not lead the lane.
+ *
+ * ListenBrainz's popularity endpoint is asked first. It answers anonymous requests only for
+ * artists it has cached and otherwise wants a user token (HTTP 401, "bad actors and AI
+ * scrapers"), so without `SD_LISTENBRAINZ_TOKEN` most artists fall back to the preview store's
+ * own ranking: one iTunes search per artist, which also resolves the previews.
+ */
 export async function tracksForArtists(
   ctx: GatherContext,
   artists: Array<{ mbid: string; name: string }>,
@@ -154,18 +178,45 @@ export async function tracksForArtists(
 ): Promise<Candidate[]> {
   const lists: Candidate[][] = [];
   for (const artist of artists) {
-    const recordings = await safe(ctx, `${source} top tracks for ${artist.name}`, () => ctx.lb.topRecordingsForArtist(artist.mbid), []);
-    // Only the artist's own recordings: the endpoint includes features on other people's songs.
-    const own = recordings.filter((recording) => recording.artist_mbids?.includes(artist.mbid) ?? true);
-    lists.push(own.slice(0, perArtist).map((recording) => fromPopularRecording(recording, source)));
+    let own: Candidate[] = [];
+    if (!ctx.popularityRefused) {
+      try {
+        const recordings = await ctx.lb.topRecordingsForArtist(artist.mbid);
+        // Only the artist's own recordings: the endpoint includes features on other people's songs.
+        own = recordings
+          .filter((recording) => recording.artist_mbids?.includes(artist.mbid) ?? true)
+          .slice(0, perArtist)
+          .map((recording) => fromPopularRecording(recording, source));
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 401) {
+          ctx.popularityRefused = true;
+          log.info(
+            'ListenBrainz popularity needs a token; using the preview store for artist top tracks',
+          );
+        } else {
+          log.warn('artist top tracks failed', { artist: artist.name, error });
+        }
+      }
+    }
+    if (own.length === 0 && ctx.storeTopTracks) {
+      try {
+        own = await ctx.storeTopTracks(artist.name, perArtist, source);
+      } catch (error) {
+        log.warn('store top tracks failed', { artist: artist.name, error });
+      }
+    }
+    lists.push(own);
   }
   return mergeSources(lists);
 }
 
 /** Adds url_rels, ISRCs, tags, album and year to every candidate that has a recording MBID. */
 export async function hydrate(ctx: GatherContext, candidates: Candidate[]): Promise<Candidate[]> {
-  const wanted = [...new Set(candidates.map((candidate) => candidate.recordingMbid).filter(isMbid))];
-  const metadata: LbRecordingMetadata = wanted.length > 0 ? await ctx.lb.recordingMetadata(wanted) : {};
+  const wanted = [
+    ...new Set(candidates.map((candidate) => candidate.recordingMbid).filter(isMbid)),
+  ];
+  const metadata: LbRecordingMetadata =
+    wanted.length > 0 ? await ctx.lb.recordingMetadata(wanted) : {};
   return candidates.map((candidate) => {
     const entry = candidate.recordingMbid ? metadata[candidate.recordingMbid] : undefined;
     if (!entry) {
@@ -201,23 +252,44 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
   const { lb, user } = ctx;
   log.info('gathering candidates', { user });
 
-  const [createdFor, topArtists, topArtistsAllTime, topRecordings, recommendations, freshReleases, similarUsers, artistStats] =
-    await Promise.all([
-      safe(ctx, 'created-for playlists', () => lb.playlistsCreatedFor(user), []),
-      safe(ctx, 'top artists (month)', () => lb.topArtists(user, 'month', 20), []),
-      safe(ctx, 'top artists (all time)', () => lb.topArtists(user, 'all_time', TOP_ARTIST_COUNT), []),
-      safe(ctx, 'top recordings', () => lb.topRecordings(user, 'month', 20), []),
-      safe(ctx, 'recommendations', () => lb.recommendations(user, RECOMMENDATION_COUNT), []),
-      safe(ctx, 'fresh releases', () => lb.freshReleases(user), []),
-      safe(ctx, 'similar users', () => lb.similarUsers(user), []),
-      safe(ctx, 'artist statistics', () => lb.topArtists(user, 'all_time', ARTIST_MBID_LOOKUP_COUNT), []),
-    ]);
+  const [
+    createdFor,
+    topArtists,
+    topArtistsAllTime,
+    topRecordings,
+    recommendations,
+    freshReleases,
+    similarUsers,
+    artistStats,
+  ] = await Promise.all([
+    safe(ctx, 'created-for playlists', () => lb.playlistsCreatedFor(user), []),
+    safe(ctx, 'top artists (month)', () => lb.topArtists(user, 'month', 20), []),
+    safe(
+      ctx,
+      'top artists (all time)',
+      () => lb.topArtists(user, 'all_time', TOP_ARTIST_COUNT),
+      [],
+    ),
+    safe(ctx, 'top recordings', () => lb.topRecordings(user, 'month', 20), []),
+    safe(ctx, 'recommendations', () => lb.recommendations(user, RECOMMENDATION_COUNT), []),
+    safe(ctx, 'fresh releases', () => lb.freshReleases(user), []),
+    safe(ctx, 'similar users', () => lb.similarUsers(user), []),
+    safe(
+      ctx,
+      'artist statistics',
+      () => lb.topArtists(user, 'all_time', ARTIST_MBID_LOOKUP_COUNT),
+      [],
+    ),
+  ]);
 
   // Reversed so the first (most played) entry wins when two artists normalize alike.
   const artistMbidByName = new Map(
     [...artistStats]
       .filter((artist) => artist.artist_mbid)
-      .map((artist) => [normalizeName(artist.artist_name), artist.artist_mbid as string] as [string, string])
+      .map(
+        (artist) =>
+          [normalizeName(artist.artist_name), artist.artist_mbid as string] as [string, string],
+      )
       .reverse(),
   );
 
@@ -232,9 +304,21 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
     .filter((entry) => entry.playlist.title.startsWith('Top Missed Recordings'))
     .slice(0, MISSED_YEARS)
     .map((entry) => entry.playlist.identifier.split('/').pop() ?? null);
-  const jams = await playlistLane('Weekly Jams', 'weekly-jams', findLatest(createdFor, 'Weekly Jams'));
-  const exploration = await playlistLane('Weekly Exploration', 'weekly-exploration', findLatest(createdFor, 'Weekly Exploration'));
-  const daily = await playlistLane('Daily Jams', 'daily-jams', findLatest(createdFor, 'Daily Jams'));
+  const jams = await playlistLane(
+    'Weekly Jams',
+    'weekly-jams',
+    findLatest(createdFor, 'Weekly Jams'),
+  );
+  const exploration = await playlistLane(
+    'Weekly Exploration',
+    'weekly-exploration',
+    findLatest(createdFor, 'Weekly Exploration'),
+  );
+  const daily = await playlistLane(
+    'Daily Jams',
+    'daily-jams',
+    findLatest(createdFor, 'Daily Jams'),
+  );
   const missed: Candidate[][] = [];
   for (const mbid of missedMbids) {
     missed.push(await playlistLane('Top Missed Recordings', 'top-missed', mbid));
@@ -242,7 +326,12 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
 
   // Collaborative filtering: bare MBIDs, given names by the metadata call in `hydrate`.
   const recommendationMbids = recommendations.map((entry) => entry.recording_mbid);
-  const recommendationMetadata = await safe(ctx, 'recommendation metadata', () => lb.recordingMetadata(recommendationMbids), {});
+  const recommendationMetadata = await safe(
+    ctx,
+    'recommendation metadata',
+    () => lb.recordingMetadata(recommendationMbids),
+    {},
+  );
   const recommended = recommendationMbids
     .map((mbid) => fromMetadata(mbid, recommendationMetadata, 'recommendations'))
     .filter((item): item is Candidate => item !== null);
@@ -264,21 +353,36 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
   const peers = similarUsers.slice(0, PEER_COUNT);
   const peerLanes: Candidate[][] = [];
   for (const [index, peer] of peers.entries()) {
-    const stats = await safe(ctx, `peer ${index + 1}`, () => lb.topRecordings(peer.user_name, 'month', PEER_TRACK_COUNT), []);
+    const stats = await safe(
+      ctx,
+      `peer ${index + 1}`,
+      () => lb.topRecordings(peer.user_name, 'month', PEER_TRACK_COUNT),
+      [],
+    );
     peerLanes.push(
-      stats.filter((stat) => isMbid(stat.recording_mbid)).map((stat) => fromRecordingStat(stat, `peer-${index + 1}`)),
+      stats
+        .filter((stat) => isMbid(stat.recording_mbid))
+        .map((stat) => fromRecordingStat(stat, `peer-${index + 1}`)),
     );
   }
 
   // Fresh releases, as tracks: the title track when there is one, else the first track.
   const freshLane: Candidate[] = [];
   const released = sortByReleaseDate(freshReleases).filter(
-    (release) => release.release_date <= new Date().toISOString().slice(0, 10) && !ownsArtist(ctx.library, release.artist_credit_name),
+    (release) =>
+      release.release_date <= new Date().toISOString().slice(0, 10) &&
+      !ownsArtist(ctx.library, release.artist_credit_name),
   );
   for (const release of released.slice(0, FRESH_RELEASE_COUNT)) {
-    const tracks = await safe(ctx, `fresh release ${release.release_name}`, () => ctx.mb.releaseTracks(release.release_mbid), []);
+    const tracks = await safe(
+      ctx,
+      `fresh release ${release.release_name}`,
+      () => ctx.mb.releaseTracks(release.release_mbid),
+      [],
+    );
     const titleTrack =
-      tracks.find((track) => normalizeName(track.title) === normalizeName(release.release_name)) ?? tracks[0];
+      tracks.find((track) => normalizeName(track.title) === normalizeName(release.release_name)) ??
+      tracks[0];
     if (titleTrack) {
       freshLane.push({
         artist: release.artist_credit_name,
@@ -294,7 +398,10 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
   }
 
   // Similar artists, seeded from both the month and the whole history.
-  const month = spread(topArtists.filter((artist) => artist.artist_mbid), Math.ceil(SIMILARITY_SEED_COUNT / 2));
+  const month = spread(
+    topArtists.filter((artist) => artist.artist_mbid),
+    Math.ceil(SIMILARITY_SEED_COUNT / 2),
+  );
   const monthMbids = new Set(month.map((artist) => artist.artist_mbid));
   const allTime = spread(
     topArtistsAllTime.filter((artist) => artist.artist_mbid && !monthMbids.has(artist.artist_mbid)),
@@ -332,7 +439,9 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
     }
   }
   const cornerArtists = pickSimilarArtists(
-    cornerSeeds.length > 0 ? await safe(ctx, 'library corners', () => lb.similarArtists(cornerSeeds), []) : [],
+    cornerSeeds.length > 0
+      ? await safe(ctx, 'library corners', () => lb.similarArtists(cornerSeeds), [])
+      : [],
     cornerSeeds,
     ctx.library,
     ARTISTS_PER_LANE,
@@ -344,10 +453,13 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
   );
 
   // Related bands through shared members (MusicBrainz, one request per second).
-  const relatedSeeds = spread(topArtistsAllTime.filter((artist) => artist.artist_mbid), SIMILARITY_SEED_COUNT).map(
-    (artist) => ({ mbid: artist.artist_mbid as string, name: artist.artist_name }),
-  );
-  const relatedBands = (await safe(ctx, 'related bands', () => ctx.mb.relatedBands(relatedSeeds), []))
+  const relatedSeeds = spread(
+    topArtistsAllTime.filter((artist) => artist.artist_mbid),
+    SIMILARITY_SEED_COUNT,
+  ).map((artist) => ({ mbid: artist.artist_mbid as string, name: artist.artist_name }));
+  const relatedBands = (
+    await safe(ctx, 'related bands', () => ctx.mb.relatedBands(relatedSeeds), [])
+  )
     .filter((band) => !ownsArtist(ctx.library, band.name))
     .slice(0, ARTISTS_PER_LANE);
   const relatedLane = await tracksForArtists(ctx, relatedBands, 'related-bands', 2);
@@ -384,5 +496,11 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
   const merged = mergeSources(hydratedLanes.map(([, lane]) => lane));
   const explorationLane = hydratedLanes.find(([name]) => name === 'weekly-exploration')?.[1] ?? [];
   log.info('candidates gathered', { merged: merged.length, ...counts });
-  return { merged, lanes: counts, exploration: explorationLane, topArtistsAllTime, artistMbidByName };
+  return {
+    merged,
+    lanes: counts,
+    exploration: explorationLane,
+    topArtistsAllTime,
+    artistMbidByName,
+  };
 }

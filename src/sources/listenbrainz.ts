@@ -72,13 +72,23 @@ export class ListenBrainzClient {
   }
 
   /** A gated request against the main API, retried on server faults and dropped connections. */
-  async get<T>(path: string, options: { background?: boolean; signal?: AbortSignal } = {}): Promise<T | undefined> {
+  async get<T>(
+    path: string,
+    options: { background?: boolean; signal?: AbortSignal } = {},
+  ): Promise<T | undefined> {
     const url = `${this.api}/1${path}`;
     let lastError: unknown;
     for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
       options.signal?.throwIfAborted();
       try {
-        const response = await this.gated(url, { signal: options.signal }, options.background ?? false);
+        const headers: Record<string, string> = this.token
+          ? { Authorization: `Token ${this.token}` }
+          : {};
+        const response = await this.gated(
+          url,
+          { signal: options.signal, headers },
+          options.background ?? false,
+        );
         if (response.status === 429) {
           lastError = new HttpError(429, url);
           continue;
@@ -131,7 +141,12 @@ export class ListenBrainzClient {
 
   private async gated(
     url: string,
-    init: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal },
+    init: {
+      method?: string;
+      headers?: Record<string, string>;
+      body?: string;
+      signal?: AbortSignal;
+    },
     background: boolean,
   ): Promise<Response> {
     await this.acquire(background);
@@ -203,7 +218,12 @@ export class ListenBrainzClient {
   }
 
   /** Similarity on the labs host. Seeds are a repeated query parameter, not a list. */
-  private async labsGet<T>(path: string, parameter: string, mbids: string[], algorithm: string): Promise<T[]> {
+  private async labsGet<T>(
+    path: string,
+    parameter: string,
+    mbids: string[],
+    algorithm: string,
+  ): Promise<T[]> {
     const params = new URLSearchParams();
     for (const mbid of mbids) {
       params.append(parameter, mbid);
@@ -294,7 +314,12 @@ export class ListenBrainzClient {
   }
 
   /** Recordings carrying a tag, from LB Radio. `pop_begin`/`pop_end` are popularity percentiles. */
-  async tagRadio(tag: string, count: number, popBegin = 0, popEnd = 70): Promise<LbTagRadioRecording[]> {
+  async tagRadio(
+    tag: string,
+    count: number,
+    popBegin = 0,
+    popEnd = 70,
+  ): Promise<LbTagRadioRecording[]> {
     const params = new URLSearchParams({
       tag,
       operator: 'or',
@@ -350,7 +375,12 @@ export class ListenBrainzClient {
     if (seeds.length === 0) {
       return Promise.resolve([]);
     }
-    return this.labsGet('/similar-recordings/json', 'recording_mbids', seeds, SIMILAR_RECORDINGS_ALGORITHM);
+    return this.labsGet(
+      '/similar-recordings/json',
+      'recording_mbids',
+      seeds,
+      SIMILAR_RECORDINGS_ALGORITHM,
+    );
   }
 
   async listenCount(user: string): Promise<number> {

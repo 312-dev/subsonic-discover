@@ -41,7 +41,10 @@ export function formatOf(f: string | undefined): Format {
   return f === 'json' || f === 'jsonp' ? 'json' : 'xml';
 }
 
-function envelope(status: 'ok' | 'failed', payload: Record<string, unknown>): Record<string, unknown> {
+function envelope(
+  status: 'ok' | 'failed',
+  payload: Record<string, unknown>,
+): Record<string, unknown> {
   return {
     status,
     version: API_VERSION,
@@ -52,15 +55,25 @@ function envelope(status: 'ok' | 'failed', payload: Record<string, unknown>): Re
   };
 }
 
-export function okBody(payload: Record<string, unknown>, format: Format): { body: string; contentType: string } {
+export function okBody(
+  payload: Record<string, unknown>,
+  format: Format,
+): { body: string; contentType: string } {
   return render(envelope('ok', payload), format);
 }
 
-export function errorBody(code: number, message: string, format: Format): { body: string; contentType: string } {
+export function errorBody(
+  code: number,
+  message: string,
+  format: Format,
+): { body: string; contentType: string } {
   return render(envelope('failed', { error: { code, message } }), format);
 }
 
-function render(response: Record<string, unknown>, format: Format): { body: string; contentType: string } {
+function render(
+  response: Record<string, unknown>,
+  format: Format,
+): { body: string; contentType: string } {
   if (format === 'json') {
     return {
       body: JSON.stringify({ 'subsonic-response': response }),
@@ -74,14 +87,17 @@ function render(response: Record<string, unknown>, format: Format): { body: stri
 }
 
 export function escapeXml(value: string): string {
-  return value
-    // Characters that are not allowed in XML 1.0 at all.
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
+  return (
+    value
+      // Characters that are not allowed in XML 1.0 at all.
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;')
+  );
 }
 
 function isScalar(value: unknown): value is string | number | boolean {

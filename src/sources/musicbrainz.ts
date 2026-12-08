@@ -94,14 +94,22 @@ export class MusicBrainzClient {
    * Two hops: band to members (people), then each member out to their other groups. A seed
    * that fails is logged and skipped.
    */
-  async relatedBands(seeds: Array<{ mbid: string; name: string }>, maxSeeds = 3): Promise<MbRelatedArtist[]> {
+  async relatedBands(
+    seeds: Array<{ mbid: string; name: string }>,
+    maxSeeds = 3,
+  ): Promise<MbRelatedArtist[]> {
     const seedMbids = new Set(seeds.map((seed) => seed.mbid));
     const seen = new Set<string>();
     const related: MbRelatedArtist[] = [];
     for (const seed of seeds.slice(0, maxSeeds)) {
       try {
         const members = (await this.relations(seed.mbid))
-          .filter((relation) => relation.type === 'member of band' && relation.direction === 'backward' && relation.artist)
+          .filter(
+            (relation) =>
+              relation.type === 'member of band' &&
+              relation.direction === 'backward' &&
+              relation.artist,
+          )
           .slice(0, MAX_MEMBERS_PER_SEED);
         for (const member of members) {
           const person = member.artist as MbArtistRef;
@@ -131,13 +139,19 @@ export class MusicBrainzClient {
   /** The tracks of a release, in order. */
   async releaseTracks(releaseMbid: string): Promise<MbReleaseTrack[]> {
     const body = await this.getJson<{
-      media?: Array<{ tracks?: Array<{ position: number; title: string; recording?: { id: string } }> }>;
+      media?: Array<{
+        tracks?: Array<{ position: number; title: string; recording?: { id: string } }>;
+      }>;
     }>(`/release/${releaseMbid}?inc=recordings&fmt=json`);
     const tracks: MbReleaseTrack[] = [];
     for (const medium of body.media ?? []) {
       for (const track of medium.tracks ?? []) {
         if (track.recording?.id) {
-          tracks.push({ recordingMbid: track.recording.id, title: track.title, position: tracks.length + 1 });
+          tracks.push({
+            recordingMbid: track.recording.id,
+            title: track.title,
+            position: tracks.length + 1,
+          });
         }
       }
     }

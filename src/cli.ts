@@ -74,14 +74,22 @@ async function main(argv: string[]): Promise<number> {
     if (command === 'refresh') {
       const catalog = new Catalog(db);
       const hooks = new HookDispatcher(db, config.hooks, { maxAttempts: config.hookMaxAttempts });
-      const job = new RefreshJob({ db, config, catalog, hooks, services: createServices(db, config) });
+      const job = new RefreshJob({
+        db,
+        config,
+        catalog,
+        hooks,
+        services: createServices(db, config),
+      });
       try {
         const stats = await job.start('cli');
         process.stdout.write(`refresh committed in ${Math.round(stats.durationMs / 1000)} s\n`);
         for (const [name, count] of Object.entries(stats.playlists)) {
           process.stdout.write(`  ${name}: ${count}\n`);
         }
-        process.stdout.write(`  songs in catalog: ${stats.songCount} (was ${stats.previousSongCount})\n`);
+        process.stdout.write(
+          `  songs in catalog: ${stats.songCount} (was ${stats.previousSongCount})\n`,
+        );
         return 0;
       } catch (error) {
         if (error instanceof RefreshBusyError) {
@@ -97,7 +105,11 @@ async function main(argv: string[]): Promise<number> {
       const listen = config.listenbrainzUser ? readListenState(db, config.listenbrainzUser) : null;
       const out = {
         lastRefresh: cycle ? new Date(cycle.finishedAt).toISOString() : null,
-        playlists: cycle?.playlists.map((playlist) => ({ name: playlist.name, songs: playlist.trackIds.length })) ?? [],
+        playlists:
+          cycle?.playlists.map((playlist) => ({
+            name: playlist.name,
+            songs: playlist.trackIds.length,
+          })) ?? [],
         stats: cycle?.stats ?? null,
         history: listen,
         deliveries: new HookDispatcher(db, [], { maxAttempts: 1 }).counts(),

@@ -36,7 +36,21 @@ const TOKEN_FORMS: Record<string, string> = {
   us: 'US',
 };
 
-const MINOR_WORDS = new Set(['a', 'and', 'de', 'del', 'do', 'e', 'el', 'in', 'la', 'n', 'of', 'the', 'y']);
+const MINOR_WORDS = new Set([
+  'a',
+  'and',
+  'de',
+  'del',
+  'do',
+  'e',
+  'el',
+  'in',
+  'la',
+  'n',
+  'of',
+  'the',
+  'y',
+]);
 
 /** MusicBrainz genre names are stored lower case; this title-cases them for display. */
 export function genreLabel(genre: string): string {
@@ -64,7 +78,12 @@ export function genreLabel(genre: string): string {
  * and a nursery rhyme is not a signal about anyone's taste. Only curated genres count, never
  * free-text tags.
  */
-const EXCLUDED_GENRES = new Set(["children's music", "children's song", 'nursery rhyme', 'lullaby']);
+const EXCLUDED_GENRES = new Set([
+  "children's music",
+  "children's song",
+  'nursery rhyme',
+  'lullaby',
+]);
 
 /** Apple's genre names for the same category, applied after a preview resolves. */
 const EXCLUDED_APPLE_GENRES = new Set(["children's music", 'kids & family']);
@@ -98,15 +117,24 @@ const BUCKET_RULES: Array<[bucket: string, pattern: RegExp]> = [
   ['Metal', /metal|grindcore|djent|deathcore|sludge/],
   ['Punk', /punk|hardcore|\bemo\b|screamo|\boi\b/],
   ['Hip Hop', /hip[ -]?hop|\brap\b|\btrap\b|\bdrill\b|grime|boom bap/],
-  ['Electronic', /electro|techno|house|trance|edm|dubstep|drum and bass|jungle|idm|synth|ambient|downtempo|breakbeat|uk garage|2-step|chillwave|dance|club|bass music|vaporwave|trip hop/],
+  [
+    'Electronic',
+    /electro|techno|house|trance|edm|dubstep|drum and bass|jungle|idm|synth|ambient|downtempo|breakbeat|uk garage|2-step|chillwave|dance|club|bass music|vaporwave|trip hop/,
+  ],
   ['R&B and Soul', /r&b|soul|funk|motown|new jack swing|quiet storm|disco/],
   ['Jazz', /jazz|bebop|swing|big band|bossa nova/],
   ['Blues', /blues/],
   ['Country', /country|bluegrass|honky tonk|americana/],
   ['Folk', /folk|singer.?songwriter|acoustic/],
-  ['Classical', /classical|baroque|romantic era|opera|orchestral|chamber music|symphon|choral|minimalism|contemporary classical/],
+  [
+    'Classical',
+    /classical|baroque|romantic era|opera|orchestral|chamber music|symphon|choral|minimalism|contemporary classical/,
+  ],
   ['Reggae', /reggae|dancehall|rocksteady|\bska\b|\bdub\b/],
-  ['Latin', /latin|reggaeton|salsa|cumbia|bachata|merengue|tango|bolero|samba|mpb|sertanejo|corrido|regional mexican|banda/],
+  [
+    'Latin',
+    /latin|reggaeton|salsa|cumbia|bachata|merengue|tango|bolero|samba|mpb|sertanejo|corrido|regional mexican|banda/,
+  ],
   ['Soundtrack', /soundtrack|score|video game music|musical|show tunes/],
   ['Indie', /indie|shoegaze|dream pop|lo-fi|bedroom pop|jangle|twee|post-punk revival/],
   ['Rock', /rock|grunge|britpop|psychedelic|garage|alternative|new wave|post-punk|krautrock|prog/],
@@ -166,7 +194,10 @@ export function bucketVotes(tags: TagScopes | undefined): Map<string, number> {
 }
 
 /** The winning bucket for a record, or null when it carries no bucketable genre. */
-export function primaryBucket(tags: TagScopes | undefined, fallbackGenre?: string | null): string | null {
+export function primaryBucket(
+  tags: TagScopes | undefined,
+  fallbackGenre?: string | null,
+): string | null {
   let best: string | null = null;
   let bestScore = 0;
   for (const [bucket, score] of bucketVotes(tags)) {

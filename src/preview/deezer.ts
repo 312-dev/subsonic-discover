@@ -17,7 +17,13 @@ export interface DeezerTrack {
   disk_number?: number;
   release_date?: string;
   artist?: { id: number; name: string };
-  album?: { id: number; title: string; cover_xl?: string; cover_big?: string; release_date?: string };
+  album?: {
+    id: number;
+    title: string;
+    cover_xl?: string;
+    cover_big?: string;
+    release_date?: string;
+  };
 }
 
 export class DeezerClient {
@@ -49,7 +55,9 @@ export class DeezerClient {
 
   async search(artist: string, title: string): Promise<DeezerTrack[]> {
     const q = `artist:"${artist.replace(/"/g, '')}" track:"${title.replace(/"/g, '')}"`;
-    const body = await this.getJson<{ data?: DeezerTrack[] }>(`/search/track?q=${encodeURIComponent(q)}`);
+    const body = await this.getJson<{ data?: DeezerTrack[] }>(
+      `/search/track?q=${encodeURIComponent(q)}`,
+    );
     return body?.data ?? [];
   }
 }

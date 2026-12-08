@@ -8,7 +8,15 @@
  * Artwork is not the restricted audio; the audio itself is never stored.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,7 +40,10 @@ const BADGE_MARGIN = 0.04;
 
 function findBadge(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  for (const candidate of [path.join(here, '..', '..', 'assets'), path.join(here, '..', 'assets')]) {
+  for (const candidate of [
+    path.join(here, '..', '..', 'assets'),
+    path.join(here, '..', 'assets'),
+  ]) {
     const file = path.join(candidate, 'preview-badge.svg');
     if (existsSync(file)) {
       return file;
@@ -64,7 +75,12 @@ export class CoverService {
   }
 
   /** The badged cover for a song, album, artist or playlist id, as JPEG bytes. */
-  async cover(catalog: Catalog, id: string, requestedSize: number | undefined, lookup: (id: string) => Track | null): Promise<Buffer | null> {
+  async cover(
+    catalog: Catalog,
+    id: string,
+    requestedSize: number | undefined,
+    lookup: (id: string) => Track | null,
+  ): Promise<Buffer | null> {
     const size = Math.min(MAX_SIZE, Math.max(MIN_SIZE, requestedSize ?? DEFAULT_SIZE));
     const sources = this.sourcesFor(catalog, id, lookup);
     if (sources === null) {
@@ -94,7 +110,11 @@ export class CoverService {
   }
 
   /** Artwork URLs for an id: one for a song, album or artist, up to four for a playlist. */
-  private sourcesFor(catalog: Catalog, id: string, lookup: (id: string) => Track | null): string[] | null {
+  private sourcesFor(
+    catalog: Catalog,
+    id: string,
+    lookup: (id: string) => Track | null,
+  ): string[] | null {
     const art = (track: Track | null | undefined) => track?.artworkUrl ?? null;
     const playlist = catalog.playlist(id);
     if (playlist) {
@@ -148,11 +168,19 @@ export class CoverService {
         tiles.map((tile) =>
           tile
             ? sharp(tile).resize(half, half, { fit: 'cover' }).toBuffer()
-            : sharp({ create: { width: half, height: half, channels: 3, background: '#2a2a33' } }).png().toBuffer(),
+            : sharp({ create: { width: half, height: half, channels: 3, background: '#2a2a33' } })
+                .png()
+                .toBuffer(),
         ),
       );
-      base = sharp({ create: { width: half * 2, height: half * 2, channels: 3, background: '#2a2a33' } }).composite(
-        resized.map((input, index) => ({ input, left: (index % 2) * half, top: Math.floor(index / 2) * half })),
+      base = sharp({
+        create: { width: half * 2, height: half * 2, channels: 3, background: '#2a2a33' },
+      }).composite(
+        resized.map((input, index) => ({
+          input,
+          left: (index % 2) * half,
+          top: Math.floor(index / 2) * half,
+        })),
       );
       base = sharp(await base.png().toBuffer()).resize(size, size);
     } else {
@@ -175,8 +203,14 @@ export class CoverService {
     const width = Math.max(24, Math.round(size * BADGE_WIDTH));
     const height = Math.round((width * 72) / 264);
     const margin = Math.round(size * BADGE_MARGIN);
-    const svg = this.badgeSvg.replace(/<svg([^>]*?)width="\d+" height="\d+"/, `<svg$1width="${width}" height="${height}"`);
-    const [vertical, horizontal] = this.options.badgePosition.split('-') as ['top' | 'bottom', 'left' | 'right'];
+    const svg = this.badgeSvg.replace(
+      /<svg([^>]*?)width="\d+" height="\d+"/,
+      `<svg$1width="${width}" height="${height}"`,
+    );
+    const [vertical, horizontal] = this.options.badgePosition.split('-') as [
+      'top' | 'bottom',
+      'left' | 'right',
+    ];
     return {
       input: Buffer.from(svg),
       left: horizontal === 'left' ? margin : size - width - margin,

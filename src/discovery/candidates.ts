@@ -2,7 +2,7 @@
  * Discovery candidates: the shape every source is reduced to, the adapters that produce it,
  * and the merge that interleaves sources into one ranked list.
  */
-import type { TagScopes } from './genre.ts';
+import { primaryBucket, type TagScopes } from './genre.ts';
 import { matchKey, normalizeName } from './normalize.ts';
 import type {
   LbPlaylistTrack,
@@ -24,6 +24,8 @@ export interface Candidate {
   urlRels: LbUrlRel[];
   /** Curated genre tags, when metadata has been fetched. */
   tags?: TagScopes;
+  /** A store genre name (Apple's `primaryGenreName`), used when there are no tags. */
+  genre?: string | null;
   year: number | null;
   /** Which source lane produced this, e.g. "recommendations" or "weekly-jams". */
   source: string;
@@ -36,10 +38,17 @@ export function isMbid(value: string | null | undefined): value is string {
 }
 
 /** The MBID is the last path segment of a `https://musicbrainz.org/recording/{mbid}` URL. */
-export function recordingMbidFromIdentifier(identifier: string | string[] | undefined): string | null {
+export function recordingMbidFromIdentifier(
+  identifier: string | string[] | undefined,
+): string | null {
   const first = Array.isArray(identifier) ? identifier[0] : identifier;
   const segment = first?.split('/').pop();
   return segment && UUID.test(segment) ? segment : null;
+}
+
+/** The genre bucket of a candidate: its curated tags, else its store genre. */
+export function candidateBucket(candidate: Pick<Candidate, 'tags' | 'genre'>): string | null {
+  return primaryBucket(candidate.tags, candidate.genre);
 }
 
 export function candidateKey(candidate: Pick<Candidate, 'artist' | 'title'>): string {
@@ -67,7 +76,11 @@ export function fromPlaylistTrack(track: LbPlaylistTrack, source: string): Candi
 }
 
 /** Recommendations arrive as bare MBIDs; everything else comes from the metadata call. */
-export function fromMetadata(mbid: string, metadata: LbRecordingMetadata, source: string): Candidate | null {
+export function fromMetadata(
+  mbid: string,
+  metadata: LbRecordingMetadata,
+  source: string,
+): Candidate | null {
   const entry = metadata[mbid];
   if (!entry?.recording?.name || !entry.artist?.name) {
     return null;
@@ -148,7 +161,10 @@ export function spread<T>(items: T[], count: number): T[] {
  * pooled sort lets the most popular seed take every slot. Ranked per seed and interleaved,
  * every seed contributes.
  */
-export function bySeed<T extends { reference_mbid: string | null }>(entries: T[], seedMbids: string[]): T[][] {
+export function bySeed<T extends { reference_mbid: string | null }>(
+  entries: T[],
+  seedMbids: string[],
+): T[][] {
   const groups = new Map<string, T[]>(seedMbids.map((mbid) => [mbid, []]));
   const unattributed: T[] = [];
   for (const entry of entries) {
@@ -160,7 +176,11 @@ export function bySeed<T extends { reference_mbid: string | null }>(entries: T[]
 }
 
 /** Highest score first, one entry per id. */
-export function rankSimilar<T extends { score: number }>(entries: T[], idOf: (entry: T) => string, limit = 200): T[] {
+export function rankSimilar<T extends { score: number }>(
+  entries: T[],
+  idOf: (entry: T) => string,
+  limit = 200,
+): T[] {
   const best = new Map<string, T>();
   for (const entry of entries) {
     const existing = best.get(idOf(entry));

@@ -113,7 +113,10 @@ export function loadHeard(db: Db): Set<string> {
   return new Set(rows.map((row) => row.key));
 }
 
-export function isHeard(heard: Set<string>, item: { artist: string; title: string; recordingMbid?: string | null }): boolean {
+export function isHeard(
+  heard: Set<string>,
+  item: { artist: string; title: string; recordingMbid?: string | null },
+): boolean {
   if (item.recordingMbid && heard.has(`m:${item.recordingMbid}`)) {
     return true;
   }
@@ -145,10 +148,17 @@ export async function syncListenIndex(
   if (!state) {
     // A different ListenBrainz account means a different history; start over.
     transaction(db, () => {
-      db.exec('DELETE FROM heard WHERE key LIKE \'m:%\' OR key LIKE \'t:%\'');
+      db.exec("DELETE FROM heard WHERE key LIKE 'm:%' OR key LIKE 't:%'");
       db.exec('DELETE FROM listen_state');
     });
-    state = { username, latestTs: 0, oldestTs: null, complete: false, indexedCount: 0, listenCount: 0 };
+    state = {
+      username,
+      latestTs: 0,
+      oldestTs: null,
+      complete: false,
+      indexedCount: 0,
+      listenCount: 0,
+    };
   }
   state.listenCount = await lb.listenCount(username);
   const current = state;
@@ -228,7 +238,10 @@ export async function syncListenIndex(
     commitPage(page, 'down');
     if (current.indexedCount - lastLogged >= 10_000) {
       lastLogged = current.indexedCount;
-      log.info('history walk progress', { indexed: current.indexedCount, total: current.listenCount });
+      log.info('history walk progress', {
+        indexed: current.indexedCount,
+        total: current.listenCount,
+      });
     }
   }
   log.info('history index ready', {

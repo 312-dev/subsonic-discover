@@ -37,7 +37,10 @@ export interface AuthParams {
 export function authenticate(params: AuthParams, users: UserConfig[]): UserConfig {
   if (params.apiKey !== undefined) {
     if (params.u !== undefined || params.p !== undefined || params.t !== undefined) {
-      throw new SubsonicApiError(ErrorCode.ConflictingAuth, 'Multiple conflicting authentication mechanisms provided');
+      throw new SubsonicApiError(
+        ErrorCode.ConflictingAuth,
+        'Multiple conflicting authentication mechanisms provided',
+      );
     }
     let match: UserConfig | undefined;
     for (const user of users) {
@@ -54,10 +57,15 @@ export function authenticate(params: AuthParams, users: UserConfig[]): UserConfi
   if (!params.u) {
     throw new SubsonicApiError(ErrorCode.MissingParameter, 'Required parameter is missing: u');
   }
-  const user = users.find((candidate) => candidate.username.toLowerCase() === params.u?.toLowerCase());
+  const user = users.find(
+    (candidate) => candidate.username.toLowerCase() === params.u?.toLowerCase(),
+  );
   if (params.t !== undefined || params.s !== undefined) {
     if (!params.t || !params.s) {
-      throw new SubsonicApiError(ErrorCode.MissingParameter, 'Token authentication needs both t and s');
+      throw new SubsonicApiError(
+        ErrorCode.MissingParameter,
+        'Token authentication needs both t and s',
+      );
     }
     const expected = createHash('md5')
       .update((user?.password ?? '') + params.s)
@@ -74,5 +82,8 @@ export function authenticate(params: AuthParams, users: UserConfig[]): UserConfi
     }
     return user;
   }
-  throw new SubsonicApiError(ErrorCode.MissingParameter, 'Required parameter is missing: p, t or apiKey');
+  throw new SubsonicApiError(
+    ErrorCode.MissingParameter,
+    'Required parameter is missing: p, t or apiKey',
+  );
 }

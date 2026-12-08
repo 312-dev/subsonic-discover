@@ -19,7 +19,10 @@ export class Params {
   require(name: string): string {
     const value = this.values.get(name);
     if (value === null || value === '') {
-      throw new SubsonicApiError(ErrorCode.MissingParameter, `Required parameter is missing: ${name}`);
+      throw new SubsonicApiError(
+        ErrorCode.MissingParameter,
+        `Required parameter is missing: ${name}`,
+      );
     }
     return value;
   }

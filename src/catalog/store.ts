@@ -123,7 +123,9 @@ export function getTrackById(db: Db, id: string): Track | null {
 
 export function latestCycle(db: Db): Cycle | null {
   const row = db
-    .prepare("SELECT id, finished_at, stats FROM cycles WHERE status = 'committed' ORDER BY id DESC LIMIT 1")
+    .prepare(
+      "SELECT id, finished_at, stats FROM cycles WHERE status = 'committed' ORDER BY id DESC LIMIT 1",
+    )
     .get() as { id: number; finished_at: number; stats: string | null } | undefined;
   if (!row) {
     return null;
@@ -132,11 +134,16 @@ export function latestCycle(db: Db): Cycle | null {
     .prepare('SELECT id, name, comment FROM playlists WHERE cycle_id = ? ORDER BY position')
     .all(row.id) as Array<{ id: string; name: string; comment: string | null }>;
   const entries = db
-    .prepare('SELECT playlist_id, track_id FROM playlist_entries WHERE cycle_id = ? ORDER BY playlist_id, position')
+    .prepare(
+      'SELECT playlist_id, track_id FROM playlist_entries WHERE cycle_id = ? ORDER BY playlist_id, position',
+    )
     .all(row.id) as Array<{ playlist_id: string; track_id: string }>;
   const byPlaylist = new Map<string, string[]>();
   for (const entry of entries) {
-    byPlaylist.set(entry.playlist_id, [...(byPlaylist.get(entry.playlist_id) ?? []), entry.track_id]);
+    byPlaylist.set(entry.playlist_id, [
+      ...(byPlaylist.get(entry.playlist_id) ?? []),
+      entry.track_id,
+    ]);
   }
   return {
     id: row.id,
@@ -217,7 +224,11 @@ export class Catalog {
     }
     const artists = new Map<string, ArtistView>();
     for (const album of albums.values()) {
-      const artist = artists.get(album.artistId) ?? { id: album.artistId, name: album.artist, albums: [] };
+      const artist = artists.get(album.artistId) ?? {
+        id: album.artistId,
+        name: album.artist,
+        albums: [],
+      };
       artist.albums.push(album);
       artists.set(album.artistId, artist);
     }
@@ -239,7 +250,9 @@ export class Catalog {
       return;
     }
     this.checkedAt = Date.now();
-    const row = this.db.prepare("SELECT MAX(id) AS id FROM cycles WHERE status = 'committed'").get() as {
+    const row = this.db
+      .prepare("SELECT MAX(id) AS id FROM cycles WHERE status = 'committed'")
+      .get() as {
       id: number | null;
     };
     if ((row.id ?? null) !== (this.cycle?.id ?? null)) {

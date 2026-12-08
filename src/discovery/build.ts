@@ -11,7 +11,7 @@
  *   Earlier picks       a tail of last cycle's tracks; see `ensureCountChanges`
  */
 import type { Playlist, Track } from '../catalog/types.ts';
-import { candidateKey, pickDiverse, type Candidate } from './candidates.ts';
+import { candidateBucket, candidateKey, pickDiverse, type Candidate } from './candidates.ts';
 import { findBucket, primaryBucket } from './genre.ts';
 
 export const DISCOVER_WEEKLY = { id: 'pl-discover-weekly', name: 'Discover Weekly' };
@@ -19,7 +19,10 @@ export const EXPLORATION = { id: 'pl-weekly-exploration', name: 'Weekly Explorat
 export const EARLIER_PICKS = { id: 'pl-earlier-picks', name: 'Earlier picks' };
 
 export function genrePlaylistId(bucket: string): string {
-  return `pl-discover-${bucket.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+  return `pl-discover-${bucket
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}`;
 }
 
 export function genrePlaylistName(bucket: string): string {
@@ -107,14 +110,22 @@ async function fill(
     }
     picker.usedKeys.add(key);
     const track = await input.resolve(candidate);
-    if (!track || picker.used.has(track.id) || picker.usedKeys.has(`track:${track.matchKey}`) || !input.accept(track, 'new')) {
+    if (
+      !track ||
+      picker.used.has(track.id) ||
+      picker.usedKeys.has(`track:${track.matchKey}`) ||
+      !input.accept(track, 'new')
+    ) {
       continue;
     }
     picker.used.add(track.id);
     picker.usedKeys.add(`track:${track.matchKey}`);
     picker.candidateKeys.set(track.id, key);
     perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1);
-    picker.tracks.set(track.id, { ...track, bucket: wantBucket ?? primaryBucket(candidate.tags, track.genre) });
+    picker.tracks.set(track.id, {
+      ...track,
+      bucket: wantBucket ?? primaryBucket(candidate.tags, candidate.genre ?? track.genre),
+    });
     picked.push(track);
   }
   return picked;
@@ -185,11 +196,22 @@ export function ensureCountChanges(
 
 export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
   const { options } = input;
-  const picker: Picker = { used: new Set(), usedKeys: new Set(), tracks: new Map(), candidateKeys: new Map() };
+  const picker: Picker = {
+    used: new Set(),
+    usedKeys: new Set(),
+    tracks: new Map(),
+    candidateKeys: new Map(),
+  };
   const playlists: Playlist[] = [];
 
   // Discover Weekly.
-  const weekly = await fill(picker, input.candidates, options.playlistSize, options.maxPerArtist, input);
+  const weekly = await fill(
+    picker,
+    input.candidates,
+    options.playlistSize,
+    options.maxPerArtist,
+    input,
+  );
   playlists.push({
     ...DISCOVER_WEEKLY,
     comment: '30 second previews of tracks you do not own, picked from your ListenBrainz listening',
@@ -209,13 +231,28 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
         break;
       }
       const inBucket = input.candidates.filter(
-        (candidate) => !picker.usedKeys.has(candidateKey(candidate)) && primaryBucket(candidate.tags) === bucket,
+        (candidate) =>
+          !picker.usedKeys.has(candidateKey(candidate)) && candidateBucket(candidate) === bucket,
       );
-      let tracks = await fill(picker, inBucket, options.genrePlaylistSize, options.maxPerArtist, input, bucket);
+      let tracks = await fill(
+        picker,
+        inBucket,
+        options.genrePlaylistSize,
+        options.maxPerArtist,
+        input,
+        bucket,
+      );
       if (tracks.length < options.genrePlaylistSize) {
         const extra = await input.expandGenre(bucket);
         tracks = tracks.concat(
-          await fill(picker, extra, options.genrePlaylistSize - tracks.length, options.maxPerArtist, input, bucket),
+          await fill(
+            picker,
+            extra,
+            options.genrePlaylistSize - tracks.length,
+            options.maxPerArtist,
+            input,
+            bucket,
+          ),
         );
       }
       if (!explicit && tracks.length < options.genreMinTracks) {
@@ -238,7 +275,13 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
 
   // Pass-through of the user's ListenBrainz Weekly Exploration.
   if (options.explorationPlaylist) {
-    const tracks = await fill(picker, input.exploration, input.exploration.length, Number.MAX_SAFE_INTEGER, input);
+    const tracks = await fill(
+      picker,
+      input.exploration,
+      input.exploration.length,
+      Number.MAX_SAFE_INTEGER,
+      input,
+    );
     playlists.push({
       ...EXPLORATION,
       comment: 'Your ListenBrainz Weekly Exploration, without tracks you own or have heard',
@@ -250,7 +293,12 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
   const earlierPool = input.previousTracks.filter(
     (track) => !picker.used.has(track.id) && input.accept(track, 'earlier'),
   );
-  const earlier = pickDiverse(earlierPool, (track) => track.artist, options.earlierPicks, options.maxPerArtist);
+  const earlier = pickDiverse(
+    earlierPool,
+    (track) => track.artist,
+    options.earlierPicks,
+    options.maxPerArtist,
+  );
   for (const track of earlier) {
     picker.tracks.set(track.id, track);
   }
@@ -271,5 +319,11 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     spare.slice(0, 1).map((track) => track.id),
   );
 
-  return { playlists, tracks: picker.tracks, genres: chosen, songCount, candidateKeys: picker.candidateKeys };
+  return {
+    playlists,
+    tracks: picker.tracks,
+    genres: chosen,
+    songCount,
+    candidateKeys: picker.candidateKeys,
+  };
 }

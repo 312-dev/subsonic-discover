@@ -43,24 +43,31 @@ interface UserState {
 function userState(ctx: ApiContext): UserState {
   const name = ctx.user.username;
   const starred = new Map(
-    (ctx.db.prepare('SELECT track_id, starred_at FROM stars WHERE username = ?').all(name) as Array<{
-      track_id: string;
-      starred_at: number;
-    }>).map((row) => [row.track_id, row.starred_at]),
+    (
+      ctx.db
+        .prepare('SELECT track_id, starred_at FROM stars WHERE username = ?')
+        .all(name) as Array<{
+        track_id: string;
+        starred_at: number;
+      }>
+    ).map((row) => [row.track_id, row.starred_at]),
   );
   const ratings = new Map(
-    (ctx.db.prepare('SELECT track_id, rating FROM ratings WHERE username = ?').all(name) as Array<{
-      track_id: string;
-      rating: number;
-    }>).map((row) => [row.track_id, row.rating]),
+    (
+      ctx.db.prepare('SELECT track_id, rating FROM ratings WHERE username = ?').all(name) as Array<{
+        track_id: string;
+        rating: number;
+      }>
+    ).map((row) => [row.track_id, row.rating]),
   );
   const plays = new Map(
-    (ctx.db
-      .prepare('SELECT track_id, COUNT(*) AS count, MAX(played_at) AS last FROM plays WHERE username = ? GROUP BY track_id')
-      .all(name) as Array<{ track_id: string; count: number; last: number }>).map((row) => [
-      row.track_id,
-      { count: row.count, last: row.last },
-    ]),
+    (
+      ctx.db
+        .prepare(
+          'SELECT track_id, COUNT(*) AS count, MAX(played_at) AS last FROM plays WHERE username = ? GROUP BY track_id',
+        )
+        .all(name) as Array<{ track_id: string; count: number; last: number }>
+    ).map((row) => [row.track_id, { count: row.count, last: row.last }]),
   );
   return { starred, ratings, plays };
 }
@@ -98,7 +105,9 @@ export function songJson(track: Track, state?: UserState): Payload {
     userRating: rating ?? undefined,
     playCount: plays?.count ?? 0,
     played: plays ? iso(plays.last) : undefined,
-    comment: track.appleUrl ? `30 second preview. Full track: ${track.appleUrl}` : '30 second preview',
+    comment: track.appleUrl
+      ? `30 second preview. Full track: ${track.appleUrl}`
+      : '30 second preview',
     musicBrainzId: track.recordingMbid ?? undefined,
     isrc: track.isrc ? [track.isrc] : [],
     genres: track.genre ? [{ name: track.genre }] : [],
@@ -146,7 +155,10 @@ export function artistJson(artist: ArtistView, state?: UserState): Payload {
   };
 }
 
-function playlistJson(ctx: ApiContext, playlist: { id: string; name: string; comment: string; trackIds: string[] }): Payload {
+function playlistJson(
+  ctx: ApiContext,
+  playlist: { id: string; name: string; comment: string; trackIds: string[] },
+): Payload {
   const changed = iso(ctx.catalog.cycle?.finishedAt ?? Date.now());
   return {
     id: playlist.id,
@@ -212,12 +224,22 @@ function trackInfo(ctx: ApiContext, track: Track): TrackInfo {
   };
 }
 
-function emit(ctx: ApiContext, data: Omit<HookEventData, 'user' | 'timestamp'> & { timestamp?: number }): void {
-  ctx.hooks.emit({ ...data, user: ctx.user.username, timestamp: data.timestamp ?? Math.floor(Date.now() / 1000) });
+function emit(
+  ctx: ApiContext,
+  data: Omit<HookEventData, 'user' | 'timestamp'> & { timestamp?: number },
+): void {
+  ctx.hooks.emit({
+    ...data,
+    user: ctx.user.username,
+    timestamp: data.timestamp ?? Math.floor(Date.now() / 1000),
+  });
 }
 
 function matchingSearch(query: string): (text: string) => boolean {
-  const cleaned = query.replace(/^"+|"+$/g, '').replace(/\*/g, '').trim();
+  const cleaned = query
+    .replace(/^"+|"+$/g, '')
+    .replace(/\*/g, '')
+    .trim();
   const words = normalizeName(cleaned).split(' ').filter(Boolean);
   if (words.length === 0) {
     return () => true;
@@ -231,23 +253,34 @@ function matchingSearch(query: string): (text: string) => boolean {
 function albumList(ctx: ApiContext, state: UserState): AlbumView[] {
   const type = ctx.params.require('type');
   const albums = ctx.catalog.albums;
-  const lastPlay = (album: AlbumView) => Math.max(0, ...album.songs.map((song) => state.plays.get(song.id)?.last ?? 0));
-  const playCount = (album: AlbumView) => album.songs.reduce((sum, song) => sum + (state.plays.get(song.id)?.count ?? 0), 0);
+  const lastPlay = (album: AlbumView) =>
+    Math.max(0, ...album.songs.map((song) => state.plays.get(song.id)?.last ?? 0));
+  const playCount = (album: AlbumView) =>
+    album.songs.reduce((sum, song) => sum + (state.plays.get(song.id)?.count ?? 0), 0);
   switch (type) {
     case 'newest':
       return [...albums].sort((a, b) => b.created - a.created);
     case 'recent':
-      return albums.filter((album) => lastPlay(album) > 0).sort((a, b) => lastPlay(b) - lastPlay(a));
+      return albums
+        .filter((album) => lastPlay(album) > 0)
+        .sort((a, b) => lastPlay(b) - lastPlay(a));
     case 'frequent':
-      return albums.filter((album) => playCount(album) > 0).sort((a, b) => playCount(b) - playCount(a));
+      return albums
+        .filter((album) => playCount(album) > 0)
+        .sort((a, b) => playCount(b) - playCount(a));
     case 'random':
       return shuffle(albums);
     case 'alphabeticalByName':
       return [...albums].sort((a, b) => a.name.localeCompare(b.name));
     case 'alphabeticalByArtist':
-      return [...albums].sort((a, b) => a.artist.localeCompare(b.artist) || a.name.localeCompare(b.name));
+      return [...albums].sort(
+        (a, b) => a.artist.localeCompare(b.artist) || a.name.localeCompare(b.name),
+      );
     case 'starred':
-      return albums.filter((album) => state.starred.has(album.id) || album.songs.some((song) => state.starred.has(song.id)));
+      return albums.filter(
+        (album) =>
+          state.starred.has(album.id) || album.songs.some((song) => state.starred.has(song.id)),
+      );
     case 'highest':
       return albums
         .filter((album) => album.songs.some((song) => state.ratings.has(song.id)))
@@ -258,15 +291,21 @@ function albumList(ctx: ApiContext, state: UserState): AlbumView[] {
         );
     case 'byGenre': {
       const genre = ctx.params.require('genre').toLowerCase();
-      return albums.filter((album) => album.songs.some((song) => song.genre?.toLowerCase() === genre));
+      return albums.filter((album) =>
+        album.songs.some((song) => song.genre?.toLowerCase() === genre),
+      );
     }
     case 'byYear': {
       const from = ctx.params.int('fromYear', 0);
       const to = ctx.params.int('toYear', 9999);
       const low = Math.min(from, to);
       const high = Math.max(from, to);
-      const inRange = albums.filter((album) => album.year !== null && album.year >= low && album.year <= high);
-      return inRange.sort((a, b) => (from <= to ? (a.year ?? 0) - (b.year ?? 0) : (b.year ?? 0) - (a.year ?? 0)));
+      const inRange = albums.filter(
+        (album) => album.year !== null && album.year >= low && album.year <= high,
+      );
+      return inRange.sort((a, b) =>
+        from <= to ? (a.year ?? 0) - (b.year ?? 0) : (b.year ?? 0) - (a.year ?? 0),
+      );
     }
     default:
       throw new SubsonicApiError(ErrorCode.Generic, `Unknown album list type: ${type}`);
@@ -274,24 +313,37 @@ function albumList(ctx: ApiContext, state: UserState): AlbumView[] {
 }
 
 function setStar(ctx: ApiContext, starOn: boolean): Payload {
-  const ids = [...ctx.params.getAll('id'), ...ctx.params.getAll('albumId'), ...ctx.params.getAll('artistId')];
+  const ids = [
+    ...ctx.params.getAll('id'),
+    ...ctx.params.getAll('albumId'),
+    ...ctx.params.getAll('artistId'),
+  ];
   if (ids.length === 0) {
     throw new SubsonicApiError(ErrorCode.MissingParameter, 'Required parameter is missing: id');
   }
   const now = Date.now();
   for (const id of ids) {
     if (starOn) {
-      ctx.db.prepare('INSERT OR IGNORE INTO stars (username, track_id, starred_at) VALUES (?, ?, ?)').run(ctx.user.username, id, now);
+      ctx.db
+        .prepare('INSERT OR IGNORE INTO stars (username, track_id, starred_at) VALUES (?, ?, ?)')
+        .run(ctx.user.username, id, now);
     } else {
-      ctx.db.prepare('DELETE FROM stars WHERE username = ? AND track_id = ?').run(ctx.user.username, id);
+      ctx.db
+        .prepare('DELETE FROM stars WHERE username = ? AND track_id = ?')
+        .run(ctx.user.username, id);
     }
     const song = ctx.catalog.song(id);
     if (song) {
       log.info(starOn ? 'starred' : 'unstarred', { artist: song.artist, title: song.title });
-      emit(ctx, { event: starOn ? 'track.starred' : 'track.unstarred', track: trackInfo(ctx, song) });
+      emit(ctx, {
+        event: starOn ? 'track.starred' : 'track.unstarred',
+        track: trackInfo(ctx, song),
+      });
       if (starOn && ctx.config.loveOnStar && ctx.lb && song.recordingMbid) {
         const mbid = song.recordingMbid;
-        ctx.lb.love(mbid).catch((error: unknown) => log.warn('ListenBrainz love failed', { error }));
+        ctx.lb
+          .love(mbid)
+          .catch((error: unknown) => log.warn('ListenBrainz love failed', { error }));
       }
     }
   }
@@ -307,7 +359,9 @@ function setRating(ctx: ApiContext): Payload {
   }
   const now = Date.now();
   if (rating === 0) {
-    ctx.db.prepare('DELETE FROM ratings WHERE username = ? AND track_id = ?').run(ctx.user.username, id);
+    ctx.db
+      .prepare('DELETE FROM ratings WHERE username = ? AND track_id = ?')
+      .run(ctx.user.username, id);
   } else {
     ctx.db
       .prepare(
@@ -321,11 +375,15 @@ function setRating(ctx: ApiContext): Payload {
     if (rating === 1) {
       // One star means "never suggest this again". It leaves at the next refresh.
       ctx.db
-        .prepare("INSERT OR REPLACE INTO blocklist (match_key, track_id, reason, created_at) VALUES (?, ?, 'rating', ?)")
+        .prepare(
+          "INSERT OR REPLACE INTO blocklist (match_key, track_id, reason, created_at) VALUES (?, ?, 'rating', ?)",
+        )
         .run(song.matchKey, song.id, now);
       log.info('blocked by a one-star rating', { artist: song.artist, title: song.title });
     } else {
-      ctx.db.prepare("DELETE FROM blocklist WHERE match_key = ? AND reason = 'rating'").run(song.matchKey);
+      ctx.db
+        .prepare("DELETE FROM blocklist WHERE match_key = ? AND reason = 'rating'")
+        .run(song.matchKey);
     }
     emit(ctx, { event: 'track.rated', track: trackInfo(ctx, song), rating });
   }
@@ -346,9 +404,15 @@ function scrobble(ctx: ApiContext): Payload {
     }
     const time = Number(times[index]) || Date.now();
     if (submission) {
-      ctx.db.prepare('INSERT INTO plays (username, track_id, played_at) VALUES (?, ?, ?)').run(ctx.user.username, id, time);
+      ctx.db
+        .prepare('INSERT INTO plays (username, track_id, played_at) VALUES (?, ?, ?)')
+        .run(ctx.user.username, id, time);
       addLocalPlay(ctx.db, song.artist, song.title);
-      emit(ctx, { event: 'track.played', track: trackInfo(ctx, song), timestamp: Math.floor(time / 1000) });
+      emit(ctx, {
+        event: 'track.played',
+        track: trackInfo(ctx, song),
+        timestamp: Math.floor(time / 1000),
+      });
     } else {
       emit(ctx, { event: 'track.nowplaying', track: trackInfo(ctx, song) });
     }
@@ -384,7 +448,9 @@ export const handlers: Record<string, Handler> = {
       },
     };
   },
-  getArtists: (ctx) => ({ artists: { ignoredArticles: 'The An A', index: indexOf(ctx, userState(ctx)) } }),
+  getArtists: (ctx) => ({
+    artists: { ignoredArticles: 'The An A', index: indexOf(ctx, userState(ctx)) },
+  }),
 
   getMusicDirectory: (ctx) => {
     const id = ctx.params.require('id');
@@ -395,7 +461,11 @@ export const handlers: Record<string, Handler> = {
         directory: {
           id: artist.id,
           name: artist.name,
-          child: artist.albums.map((album) => ({ ...albumJson(album, state), title: album.name, isDir: true })),
+          child: artist.albums.map((album) => ({
+            ...albumJson(album, state),
+            title: album.name,
+            isDir: true,
+          })),
         },
       };
     }
@@ -419,7 +489,12 @@ export const handlers: Record<string, Handler> = {
       throw new SubsonicApiError(ErrorCode.NotFound, 'Artist not found');
     }
     const state = userState(ctx);
-    return { artist: { ...artistJson(artist, state), album: artist.albums.map((album) => albumJson(album, state)) } };
+    return {
+      artist: {
+        ...artistJson(artist, state),
+        album: artist.albums.map((album) => albumJson(album, state)),
+      },
+    };
   },
   getArtistInfo: () => ({ artistInfo: { similarArtist: [] } }),
   getArtistInfo2: () => ({ artistInfo2: { similarArtist: [] } }),
@@ -430,19 +505,29 @@ export const handlers: Record<string, Handler> = {
       throw new SubsonicApiError(ErrorCode.NotFound, 'Album not found');
     }
     const state = userState(ctx);
-    return { album: { ...albumJson(album, state), song: album.songs.map((song) => songJson(song, state)) } };
+    return {
+      album: { ...albumJson(album, state), song: album.songs.map((song) => songJson(song, state)) },
+    };
   },
   getAlbumInfo: () => ({ albumInfo: {} }),
   getAlbumInfo2: () => ({ albumInfo: {} }),
 
   getAlbumList: (ctx) => {
     const state = userState(ctx);
-    const albums = page(albumList(ctx, state), ctx.params.int('offset', 0), ctx.params.int('size', 10, 0, 500));
+    const albums = page(
+      albumList(ctx, state),
+      ctx.params.int('offset', 0),
+      ctx.params.int('size', 10, 0, 500),
+    );
     return { albumList: { album: albums.map((album) => albumJson(album, state)) } };
   },
   getAlbumList2: (ctx) => {
     const state = userState(ctx);
-    const albums = page(albumList(ctx, state), ctx.params.int('offset', 0), ctx.params.int('size', 10, 0, 500));
+    const albums = page(
+      albumList(ctx, state),
+      ctx.params.int('offset', 0),
+      ctx.params.int('size', 10, 0, 500),
+    );
     return { albumList2: { album: albums.map((album) => albumJson(album, state)) } };
   },
 
@@ -488,7 +573,11 @@ export const handlers: Record<string, Handler> = {
       genres: {
         genre: [...genres.entries()]
           .sort(([a], [b]) => a.localeCompare(b))
-          .map(([value, entry]) => ({ songCount: entry.songs, albumCount: entry.albums.size, value })),
+          .map(([value, entry]) => ({
+            songCount: entry.songs,
+            albumCount: entry.albums.size,
+            value,
+          })),
       },
     };
   },
@@ -574,9 +663,15 @@ export const handlers: Record<string, Handler> = {
 function starredPayload(ctx: ApiContext): Payload {
   const state = userState(ctx);
   return {
-    artist: ctx.catalog.artists.filter((artist) => state.starred.has(artist.id)).map((artist) => artistJson(artist, state)),
-    album: ctx.catalog.albums.filter((album) => state.starred.has(album.id)).map((album) => albumJson(album, state)),
-    song: ctx.catalog.songs.filter((song) => state.starred.has(song.id)).map((song) => songJson(song, state)),
+    artist: ctx.catalog.artists
+      .filter((artist) => state.starred.has(artist.id))
+      .map((artist) => artistJson(artist, state)),
+    album: ctx.catalog.albums
+      .filter((album) => state.starred.has(album.id))
+      .map((album) => albumJson(album, state)),
+    song: ctx.catalog.songs
+      .filter((song) => state.starred.has(song.id))
+      .map((song) => songJson(song, state)),
   };
 }
 
@@ -588,9 +683,11 @@ function similarSongs(ctx: ApiContext): Payload[] {
   const seedSongs =
     ctx.catalog.song(id) !== undefined
       ? [id]
-      : (ctx.catalog.album(id)?.songs ?? ctx.catalog.artist(id)?.albums.flatMap((album) => album.songs) ?? []).map(
-          (song) => song.id,
-        );
+      : (
+          ctx.catalog.album(id)?.songs ??
+          ctx.catalog.artist(id)?.albums.flatMap((album) => album.songs) ??
+          []
+        ).map((song) => song.id);
   const playlist = seedSongs.map((songId) => ctx.catalog.playlistOf(songId)).find(Boolean);
   if (!playlist) {
     return [];
@@ -614,16 +711,24 @@ function search(ctx: ApiContext): Payload {
   const matches = matchingSearch(ctx.params.get('query') ?? '');
   const artists = ctx.catalog.artists.filter((artist) => matches(artist.name));
   const albums = ctx.catalog.albums.filter((album) => matches(`${album.name} ${album.artist}`));
-  const songs = ctx.catalog.songs.filter((song) => matches(`${song.title} ${song.artist} ${song.album}`));
+  const songs = ctx.catalog.songs.filter((song) =>
+    matches(`${song.title} ${song.artist} ${song.album}`),
+  );
   return {
-    artist: page(artists, ctx.params.int('artistOffset', 0), ctx.params.int('artistCount', 20, 0, 10_000)).map((artist) =>
-      artistJson(artist, state),
-    ),
-    album: page(albums, ctx.params.int('albumOffset', 0), ctx.params.int('albumCount', 20, 0, 10_000)).map((album) =>
-      albumJson(album, state),
-    ),
-    song: page(songs, ctx.params.int('songOffset', 0), ctx.params.int('songCount', 20, 0, 10_000)).map((song) =>
-      songJson(song, state),
-    ),
+    artist: page(
+      artists,
+      ctx.params.int('artistOffset', 0),
+      ctx.params.int('artistCount', 20, 0, 10_000),
+    ).map((artist) => artistJson(artist, state)),
+    album: page(
+      albums,
+      ctx.params.int('albumOffset', 0),
+      ctx.params.int('albumCount', 20, 0, 10_000),
+    ).map((album) => albumJson(album, state)),
+    song: page(
+      songs,
+      ctx.params.int('songOffset', 0),
+      ctx.params.int('songCount', 20, 0, 10_000),
+    ).map((song) => songJson(song, state)),
   };
 }

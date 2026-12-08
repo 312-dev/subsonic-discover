@@ -15,9 +15,9 @@ import { isExcludedAppleGenre, topGenre } from '../discovery/genre.ts';
 import { matchKey } from '../discovery/normalize.ts';
 import { logger } from '../log.ts';
 import type { Track } from '../catalog/types.ts';
-import { DeezerClient, parseDeezerTrackId, type DeezerTrack } from './deezer.ts';
-import { ItunesClient, parseAppleMusicUrl, type ItunesTrack } from './itunes.ts';
-import { pickHit, versionMismatch } from './match.ts';
+import { parseDeezerTrackId, type DeezerClient, type DeezerTrack } from './deezer.ts';
+import { parseAppleMusicUrl, type ItunesClient, type ItunesTrack } from './itunes.ts';
+import { artistMatches, pickHit, versionMismatch } from './match.ts';
 
 const log = logger('preview');
 
@@ -155,7 +155,7 @@ export class PreviewResolver {
       }
     }
     for (const [storefront, ids] of byStorefront) {
-      let found: ItunesTrack[] = [];
+      let found: ItunesTrack[];
       try {
         found = await this.itunes.lookup([...ids.keys()], storefront);
       } catch (error) {
@@ -221,7 +221,14 @@ export class PreviewResolver {
       const term = `${candidate.artist} ${candidate.title.replace(/\(.*?\)|\[.*?\]/g, '')}`.trim();
       const hits = await this.itunes.search(term, this.options.country);
       const hit = pickHit(
-        hits.filter((item) => item.previewUrl).map((item) => ({ item, artist: item.artistName, title: item.trackName, album: item.collectionName ?? '' })),
+        hits
+          .filter((item) => item.previewUrl)
+          .map((item) => ({
+            item,
+            artist: item.artistName,
+            title: item.trackName,
+            album: item.collectionName ?? '',
+          })),
         wanted,
       );
       if (hit) {
@@ -256,10 +263,66 @@ export class PreviewResolver {
     const hit = pickHit(
       hits
         .filter((item) => item.preview && item.artist)
-        .map((item) => ({ item, artist: item.artist?.name ?? '', title: item.title, album: item.album?.title ?? '' })),
+        .map((item) => ({
+          item,
+          artist: item.artist?.name ?? '',
+          title: item.title,
+          album: item.album?.title ?? '',
+        })),
       { artist: candidate.artist, title: candidate.title, album: candidate.album },
     );
     return hit ? trackFromDeezer(hit.item) : null;
+  }
+
+  /**
+   * An artist's best-known songs from the iTunes catalogue, already resolved: one search call
+   * returns several playable tracks, which are written to the cache so `resolve` finds them.
+   */
+  async artistTopTracks(artist: string, limit: number, source: string): Promise<Candidate[]> {
+    const hits = await this.itunes.search(
+      artist,
+      this.options.country,
+      Math.max(10, limit * 4),
+      'artistTerm',
+    );
+    const out: Candidate[] = [];
+    const seen = new Set<string>();
+    for (const item of hits) {
+      if (out.length >= limit) {
+        break;
+      }
+      const hit = {
+        artist: item.artistName,
+        title: item.trackName,
+        album: item.collectionName ?? '',
+      };
+      if (
+        !item.previewUrl ||
+        !artistMatches(item.artistName, artist) ||
+        versionMismatch(hit, { artist, title: '' }) !== null
+      ) {
+        continue;
+      }
+      const track = trackFromItunes(item, this.options.country);
+      if (!track || isExcludedAppleGenre(track.genre) || seen.has(track.matchKey)) {
+        continue;
+      }
+      seen.add(track.matchKey);
+      const candidate: Candidate = {
+        artist: item.artistName,
+        title: item.trackName,
+        album: item.collectionName ?? null,
+        recordingMbid: null,
+        isrcs: [],
+        urlRels: [],
+        genre: item.primaryGenreName ?? null,
+        year: track.year,
+        source,
+      };
+      this.writeCache(this.cacheKey(candidate), track);
+      out.push(candidate);
+    }
+    return out;
   }
 
   /**
@@ -268,7 +331,10 @@ export class PreviewResolver {
    */
   async refreshPreviewUrl(track: Track): Promise<string | null> {
     if (track.provider === 'itunes') {
-      const [item] = await this.itunes.lookup([track.providerTrackId], track.storefront ?? this.options.country);
+      const [item] = await this.itunes.lookup(
+        [track.providerTrackId],
+        track.storefront ?? this.options.country,
+      );
       return item?.previewUrl ?? null;
     }
     const item = await this.deezerClient?.track(track.providerTrackId);

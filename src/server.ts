@@ -14,7 +14,9 @@ function configure(): Config {
   try {
     const config = loadConfig();
     if (config.users.length === 0) {
-      throw new ConfigError('no user is configured: set SD_USER and SD_PASSWORD (or "users" in the config file)');
+      throw new ConfigError(
+        'no user is configured: set SD_USER and SD_PASSWORD (or "users" in the config file)',
+      );
     }
     return config;
   } catch (error) {

@@ -443,7 +443,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new ConfigError(`unknown environment variable ${unknown[0]} (check the spelling)`);
   }
 
-  const dataDir = path.resolve(fromEnv.SD_DATA_DIR?.trim() || (existsSync('/data') ? '/data' : 'data'));
+  const dataDir = path.resolve(
+    fromEnv.SD_DATA_DIR?.trim() || (existsSync('/data') ? '/data' : 'data'),
+  );
   const explicitFile = fromEnv.SD_CONFIG_FILE?.trim();
   const configFile = explicitFile ? path.resolve(explicitFile) : path.join(dataDir, 'config.json');
   let file: Record<string, unknown> = {};
@@ -484,9 +486,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new ConfigError('SD_USER and SD_PASSWORD must be set together');
   }
   if (envUser && envPassword) {
-    users.unshift({ username: envUser, password: envPassword, apiKey: read.optional('SD_API_KEY') ?? undefined });
+    users.unshift({
+      username: envUser,
+      password: envPassword,
+      apiKey: read.optional('SD_API_KEY') ?? undefined,
+    });
   } else if (read.optional('SD_API_KEY')) {
-    throw new ConfigError('SD_API_KEY needs SD_USER and SD_PASSWORD (the key logs in as that user)');
+    throw new ConfigError(
+      'SD_API_KEY needs SD_USER and SD_PASSWORD (the key logs in as that user)',
+    );
   }
   const names = new Set<string>();
   for (const user of users) {
@@ -528,13 +536,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const starredUrl = read.url('SD_HOOK_STARRED_URL', null);
   if (starredUrl) {
     hooks.push(
-      parseHook({ name: 'env-starred', events: ['track.starred'], url: starredUrl, preset: 'generic-json' }, 'SD_HOOK_STARRED_URL', 'env-starred'),
+      parseHook(
+        { name: 'env-starred', events: ['track.starred'], url: starredUrl, preset: 'generic-json' },
+        'SD_HOOK_STARRED_URL',
+        'env-starred',
+      ),
     );
   }
   const wishlistUrl = read.url('SD_WISHLIST_URL', null);
   if (wishlistUrl) {
     hooks.push(
-      parseHook({ name: 'env-wishlist', url: wishlistUrl, preset: 'navidrome-wishlist' }, 'SD_WISHLIST_URL', 'env-wishlist'),
+      parseHook(
+        { name: 'env-wishlist', url: wishlistUrl, preset: 'navidrome-wishlist' },
+        'SD_WISHLIST_URL',
+        'env-wishlist',
+      ),
     );
   }
   const hookNames = new Set<string>();
@@ -560,7 +576,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   return {
     host: read.string('SD_HOST', '0.0.0.0'),
-    port: read.int('SD_PORT', 4534, 1, 65535),
+    port: read.int('SD_PORT', 4534, 0, 65535),
     dataDir,
     configFile: usedFile,
     logLevel,
@@ -605,7 +621,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
     endpoints: {
       listenbrainz: read.url('SD_LISTENBRAINZ_API', 'https://api.listenbrainz.org') as string,
-      listenbrainzLabs: read.url('SD_LISTENBRAINZ_LABS_API', 'https://labs.api.listenbrainz.org') as string,
+      listenbrainzLabs: read.url(
+        'SD_LISTENBRAINZ_LABS_API',
+        'https://labs.api.listenbrainz.org',
+      ) as string,
       musicbrainz: read.url('SD_MUSICBRAINZ_API', 'https://musicbrainz.org') as string,
       itunes: read.url('SD_ITUNES_API', 'https://itunes.apple.com') as string,
       deezer: read.url('SD_DEEZER_API', 'https://api.deezer.com') as string,

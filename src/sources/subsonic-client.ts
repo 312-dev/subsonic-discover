@@ -47,7 +47,9 @@ export class SubsonicClient {
 
   async call<T>(method: string, params: Record<string, string | number> = {}): Promise<T> {
     const salt = randomBytes(8).toString('hex');
-    const token = createHash('md5').update(this.password + salt).digest('hex');
+    const token = createHash('md5')
+      .update(this.password + salt)
+      .digest('hex');
     const query = new URLSearchParams({
       u: this.user,
       t: token,

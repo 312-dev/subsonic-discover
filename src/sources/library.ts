@@ -10,7 +10,7 @@
  */
 import { logger } from '../log.ts';
 import { artistVariants, trackKeys } from '../discovery/normalize.ts';
-import { SubsonicClient, type SubsonicSong } from './subsonic-client.ts';
+import type { SubsonicClient, SubsonicSong } from './subsonic-client.ts';
 
 const log = logger('library');
 
@@ -105,7 +105,12 @@ export function addSong(
   const lead = song.albumArtist || song.artist;
   if (lead) {
     const key = artistVariants(lead)[0] ?? lead;
-    const entry = perArtist.get(key) ?? { name: lead, genre: song.genre ?? null, plays: 0, tracks: 0 };
+    const entry = perArtist.get(key) ?? {
+      name: lead,
+      genre: song.genre ?? null,
+      plays: 0,
+      tracks: 0,
+    };
     entry.tracks += 1;
     entry.plays += song.playCount ?? 0;
     entry.genre ??= song.genre ?? null;
@@ -125,7 +130,10 @@ export function neglectedFrom(
 
 export async function buildLibraryIndex(client: SubsonicClient): Promise<LibraryIndex> {
   const index = emptyLibrary();
-  const perArtist = new Map<string, { name: string; genre: string | null; plays: number; tracks: number }>();
+  const perArtist = new Map<
+    string,
+    { name: string; genre: string | null; plays: number; tracks: number }
+  >();
   let query = '';
   let first = await client.songPage(0, PAGE_SIZE, query);
   if (first.length === 0) {

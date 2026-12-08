@@ -14,7 +14,7 @@
  */
 import { logger } from '../log.ts';
 import type { LbArtistStat } from '../sources/listenbrainz-types.ts';
-import { fromMetadata, type Candidate } from './candidates.ts';
+import { candidateBucket, fromMetadata, type Candidate } from './candidates.ts';
 import { bucketOf, hasExcludedGenre, primaryBucket, type Tag } from './genre.ts';
 import { hydrate, pickSimilarArtists, tracksForArtists, type GatherContext } from './sources.ts';
 
@@ -35,12 +35,17 @@ export interface UserGenres {
   fineTags: Map<string, string[]>;
 }
 
-export async function userGenres(ctx: GatherContext, topArtists: LbArtistStat[]): Promise<UserGenres> {
+export async function userGenres(
+  ctx: GatherContext,
+  topArtists: LbArtistStat[],
+): Promise<UserGenres> {
   const artists = topArtists.filter((artist) => artist.artist_mbid).slice(0, GENRE_ARTIST_COUNT);
   let extra: LbArtistStat[] = [];
   if (artists.length < GENRE_ARTIST_COUNT) {
     try {
-      extra = (await ctx.lb.topArtists(ctx.user, 'all_time', GENRE_ARTIST_COUNT)).filter((artist) => artist.artist_mbid);
+      extra = (await ctx.lb.topArtists(ctx.user, 'all_time', GENRE_ARTIST_COUNT)).filter(
+        (artist) => artist.artist_mbid,
+      );
     } catch (error) {
       log.warn('top artists for genres failed', { error });
     }
@@ -64,7 +69,10 @@ export async function userGenres(ctx: GatherContext, topArtists: LbArtistStat[])
       continue;
     }
     weights.set(bucket, (weights.get(bucket) ?? 0) + stat.listen_count);
-    seeds.set(bucket, [...(seeds.get(bucket) ?? []), { mbid: entry.artist_mbid, name: stat.artist_name }]);
+    seeds.set(bucket, [
+      ...(seeds.get(bucket) ?? []),
+      { mbid: entry.artist_mbid, name: stat.artist_name },
+    ]);
     const counts = fine.get(bucket) ?? new Map<string, number>();
     for (const tag of tags) {
       if (bucketOf(tag.tag) === bucket) {
@@ -74,7 +82,9 @@ export async function userGenres(ctx: GatherContext, topArtists: LbArtistStat[])
     fine.set(bucket, counts);
   }
   for (const list of seeds.values()) {
-    list.sort((a, b) => (pool.get(b.mbid)?.listen_count ?? 0) - (pool.get(a.mbid)?.listen_count ?? 0));
+    list.sort(
+      (a, b) => (pool.get(b.mbid)?.listen_count ?? 0) - (pool.get(a.mbid)?.listen_count ?? 0),
+    );
   }
   const ranked = [...weights.entries()]
     .map(([bucket, weight]) => ({ bucket, weight }))
@@ -85,29 +95,46 @@ export async function userGenres(ctx: GatherContext, topArtists: LbArtistStat[])
       [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([tag]) => tag),
     ]),
   );
-  log.info('user genres', { ranked: ranked.slice(0, 8).map((entry) => entry.bucket).join(', ') });
+  log.info('user genres', {
+    ranked: ranked
+      .slice(0, 8)
+      .map((entry) => entry.bucket)
+      .join(', '),
+  });
   return { ranked, seeds, fineTags };
 }
 
 /** Candidates for one bucket beyond what the merged sources hold. */
-export async function expandGenre(ctx: GatherContext, genres: UserGenres, bucket: string): Promise<Candidate[]> {
+export async function expandGenre(
+  ctx: GatherContext,
+  genres: UserGenres,
+  bucket: string,
+): Promise<Candidate[]> {
   const out: Candidate[] = [];
   const seeds = (genres.seeds.get(bucket) ?? []).slice(0, SEEDS_PER_GENRE);
   if (seeds.length > 0) {
     try {
       const seedMbids = seeds.map((seed) => seed.mbid);
-      const similar = pickSimilarArtists(await ctx.lb.similarArtists(seedMbids), seedMbids, ctx.library, EXPANSION_ARTISTS);
+      const similar = pickSimilarArtists(
+        await ctx.lb.similarArtists(seedMbids),
+        seedMbids,
+        ctx.library,
+        EXPANSION_ARTISTS,
+      );
       const tracks = await tracksForArtists(
         ctx,
         similar.map((artist) => ({ mbid: artist.artist_mbid, name: artist.name })),
         `genre:${bucket}`,
       );
-      out.push(...tracks.filter((candidate) => primaryBucket(candidate.tags) === bucket));
+      out.push(...tracks.filter((candidate) => candidateBucket(candidate) === bucket));
     } catch (error) {
       log.warn('similar-artist expansion failed', { bucket, error });
     }
   }
-  const tags = (genres.fineTags.get(bucket) ?? [bucket.toLowerCase()]).slice(0, RADIO_TAGS_PER_GENRE);
+  const tags = (genres.fineTags.get(bucket) ?? [bucket.toLowerCase()]).slice(
+    0,
+    RADIO_TAGS_PER_GENRE,
+  );
   for (const tag of tags) {
     try {
       const radio = await ctx.lb.tagRadio(tag, RADIO_COUNT);
@@ -115,7 +142,11 @@ export async function expandGenre(ctx: GatherContext, genres: UserGenres, bucket
       const metadata = await ctx.lb.recordingMetadata(mbids);
       for (const mbid of mbids) {
         const candidate = fromMetadata(mbid, metadata, `genre:${bucket}`);
-        if (candidate && !hasExcludedGenre(candidate.tags) && primaryBucket(candidate.tags) === bucket) {
+        if (
+          candidate &&
+          !hasExcludedGenre(candidate.tags) &&
+          primaryBucket(candidate.tags) === bucket
+        ) {
           out.push(candidate);
         }
       }
@@ -123,7 +154,10 @@ export async function expandGenre(ctx: GatherContext, genres: UserGenres, bucket
       log.warn('tag radio failed', { bucket, tag, error });
     }
   }
-  const hydrated = await hydrate(ctx, out.filter((candidate) => candidate.urlRels.length === 0));
+  const hydrated = await hydrate(
+    ctx,
+    out.filter((candidate) => candidate.urlRels.length === 0),
+  );
   const byKey = new Map(hydrated.map((candidate) => [candidate.recordingMbid, candidate]));
   const result = out.map((candidate) => byKey.get(candidate.recordingMbid) ?? candidate);
   log.info('genre expanded', { bucket, candidates: result.length });

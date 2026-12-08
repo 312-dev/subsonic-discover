@@ -55,7 +55,10 @@ export function createServices(db: Db, config: Config): Services {
     token: config.listenbrainzToken,
   });
   const mb = new MusicBrainzClient({ api: config.endpoints.musicbrainz });
-  const itunes = new ItunesClient({ api: config.endpoints.itunes, ratePerMinute: config.itunesRatePerMinute });
+  const itunes = new ItunesClient({
+    api: config.endpoints.itunes,
+    ratePerMinute: config.itunesRatePerMinute,
+  });
   const deezer = new DeezerClient({ api: config.endpoints.deezer });
   const resolver = new PreviewResolver(db, itunes, deezer, {
     country: config.itunesCountry,
@@ -118,21 +121,24 @@ export class RefreshJob {
   }
 
   private async run(reason: string): Promise<RefreshStats> {
-    const { db, config, catalog, hooks, services } = this.deps;
+    const { db, catalog, hooks } = this.deps;
     const owner = `${process.pid}-${randomUUID()}`;
     if (!tryLock(db, LOCK, owner, LOCK_TTL_MS)) {
       throw new RefreshBusyError('another refresh is already running');
     }
     // Holding the lock means no other refresh is alive, so any cycle still marked running was
     // interrupted (a restart mid-refresh).
-    db.prepare("UPDATE cycles SET status = 'failed', error = 'interrupted' WHERE status = 'running'").run();
+    db.prepare(
+      "UPDATE cycles SET status = 'failed', error = 'interrupted' WHERE status = 'running'",
+    ).run();
     const renew = setInterval(() => tryLock(db, LOCK, owner, LOCK_TTL_MS), 60_000);
     renew.unref();
     const startedAt = Date.now();
     this.startedAt = startedAt;
     this.lastError = null;
     const cycleId = Number(
-      db.prepare("INSERT INTO cycles (started_at, status) VALUES (?, 'running')").run(startedAt).lastInsertRowid,
+      db.prepare("INSERT INTO cycles (started_at, status) VALUES (?, 'running')").run(startedAt)
+        .lastInsertRowid,
     );
     log.info('refresh started', { reason, cycle: cycleId });
     try {
@@ -157,11 +163,9 @@ export class RefreshJob {
       return stats;
     } catch (error) {
       this.lastError = (error as Error).message;
-      db.prepare("UPDATE cycles SET status = 'failed', finished_at = ?, error = ? WHERE id = ?").run(
-        Date.now(),
-        this.lastError,
-        cycleId,
-      );
+      db.prepare(
+        "UPDATE cycles SET status = 'failed', finished_at = ?, error = ? WHERE id = ?",
+      ).run(Date.now(), this.lastError, cycleId);
       log.error('refresh failed; the previous playlists stay in place', { error });
       throw error;
     } finally {
@@ -191,7 +195,11 @@ export class RefreshJob {
     if (config.libraryUrl && config.libraryUser && config.libraryPassword) {
       try {
         library = await buildLibraryIndex(
-          new SubsonicClient({ url: config.libraryUrl, user: config.libraryUser, password: config.libraryPassword }),
+          new SubsonicClient({
+            url: config.libraryUrl,
+            user: config.libraryUser,
+            password: config.libraryPassword,
+          }),
         );
       } catch (error) {
         warnings.push(`library index failed: ${(error as Error).message}`);
@@ -215,7 +223,15 @@ export class RefreshJob {
 
     // 3. Candidates.
     this.phase = 'candidates';
-    const ctx: GatherContext = { lb: services.lb, mb: services.mb, user, library, warnings };
+    const ctx: GatherContext = {
+      lb: services.lb,
+      mb: services.mb,
+      user,
+      library,
+      warnings,
+      storeTopTracks: (artist, limit, source) =>
+        services.resolver.artistTopTracks(artist, limit, source),
+    };
     const gathered = await gatherCandidates(ctx);
 
     // 4. Filters.
@@ -241,7 +257,9 @@ export class RefreshJob {
     const candidates = gathered.merged.filter((candidate) => keep(candidate, true));
     const exploration = gathered.exploration.filter((candidate) => {
       const key = candidateKey(candidate);
-      return !blocked.has(key) && !(library && isOwned(library, candidate)) && !isHeard(heard, candidate);
+      return (
+        !blocked.has(key) && !(library && isOwned(library, candidate)) && !isHeard(heard, candidate)
+      );
     });
     log.info('candidates filtered', { kept: candidates.length, ...filtered });
 
@@ -259,7 +277,10 @@ export class RefreshJob {
     }
     const previous = latestCycle(db);
     const previousGenres = (previous?.playlists ?? [])
-      .filter((playlist) => playlist.id.startsWith('pl-discover-') && playlist.id !== 'pl-discover-weekly')
+      .filter(
+        (playlist) =>
+          playlist.id.startsWith('pl-discover-') && playlist.id !== 'pl-discover-weekly',
+      )
       .map((playlist) => playlist.name.replace(/^Discover: /, ''))
       .filter((bucket) => genres.ranked.some((entry) => entry.bucket === bucket));
     const previousTracks = (previous?.playlists ?? [])
@@ -268,14 +289,24 @@ export class RefreshJob {
       .map((id) => getTrackById(db, id))
       .filter((track): track is Track => track !== null);
     const starredIds = new Set(
-      (db.prepare('SELECT DISTINCT track_id FROM stars').all() as Array<{ track_id: string }>).map((row) => row.track_id),
+      (db.prepare('SELECT DISTINCT track_id FROM stars').all() as Array<{ track_id: string }>).map(
+        (row) => row.track_id,
+      ),
     );
     // Starred tracks that are now owned leave the catalog with this cycle.
     const ownedStarred = new Set<string>();
     if (library) {
       for (const id of starredIds) {
         const track = getTrackById(db, id);
-        if (track && isOwned(library, { artist: track.artist, title: track.title, recordingMbid: track.recordingMbid, isrcs: [track.isrc] })) {
+        if (
+          track &&
+          isOwned(library, {
+            artist: track.artist,
+            title: track.title,
+            recordingMbid: track.recordingMbid,
+            isrcs: [track.isrc],
+          })
+        ) {
           ownedStarred.add(id);
         }
       }
@@ -296,7 +327,15 @@ export class RefreshJob {
         if (blocked.has(track.matchKey) || isExcludedAppleGenre(track.genre)) {
           return false;
         }
-        if (library && isOwned(library, { artist: track.artist, title: track.title, recordingMbid: track.recordingMbid, isrcs: [track.isrc] })) {
+        if (
+          library &&
+          isOwned(library, {
+            artist: track.artist,
+            title: track.title,
+            recordingMbid: track.recordingMbid,
+            isrcs: [track.isrc],
+          })
+        ) {
           return false;
         }
         if (isHeard(heard, track)) {
@@ -337,7 +376,9 @@ export class RefreshJob {
       candidatesTotal: gathered.merged.length,
       filtered,
       previews: { ...services.resolver.stats },
-      playlists: Object.fromEntries(result.playlists.map((playlist) => [playlist.name, playlist.trackIds.length])),
+      playlists: Object.fromEntries(
+        result.playlists.map((playlist) => [playlist.name, playlist.trackIds.length]),
+      ),
       songCount: result.songCount,
       previousSongCount: catalog.songCount,
       libraryTracks: library?.songCount ?? null,
@@ -355,13 +396,9 @@ export class RefreshJob {
       }
       const newIds = new Set<string>();
       for (const [position, playlist] of result.playlists.entries()) {
-        db.prepare('INSERT INTO playlists (cycle_id, id, name, comment, position) VALUES (?, ?, ?, ?, ?)').run(
-          cycleId,
-          playlist.id,
-          playlist.name,
-          playlist.comment,
-          position,
-        );
+        db.prepare(
+          'INSERT INTO playlists (cycle_id, id, name, comment, position) VALUES (?, ?, ?, ?, ?)',
+        ).run(cycleId, playlist.id, playlist.name, playlist.comment, position);
         const insert = db.prepare(
           'INSERT INTO playlist_entries (cycle_id, playlist_id, position, track_id) VALUES (?, ?, ?, ?)',
         );
@@ -389,12 +426,9 @@ export class RefreshJob {
         db.prepare('DELETE FROM stars WHERE track_id = ?').run(id);
         log.info('un-starred a track that is now in the library', { track: id });
       }
-      db.prepare("UPDATE cycles SET status = 'committed', finished_at = ?, song_count = ?, stats = ? WHERE id = ?").run(
-        finishedAt,
-        result.songCount,
-        JSON.stringify(stats),
-        cycleId,
-      );
+      db.prepare(
+        "UPDATE cycles SET status = 'committed', finished_at = ?, song_count = ?, stats = ? WHERE id = ?",
+      ).run(finishedAt, result.songCount, JSON.stringify(stats), cycleId);
     });
     return stats;
   }

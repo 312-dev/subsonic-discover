@@ -61,12 +61,15 @@ export class Scheduler {
   private arm(): void {
     this.next = nextRun(new Date(), this.day, this.hour);
     const wait = Math.min(MAX_TIMER_MS, this.next.getTime() - Date.now());
-    this.timer = setTimeout(() => {
-      if (this.next && Date.now() >= this.next.getTime() - 1000) {
-        this.onDue();
-      }
-      this.arm();
-    }, Math.max(1000, wait));
+    this.timer = setTimeout(
+      () => {
+        if (this.next && Date.now() >= this.next.getTime() - 1000) {
+          this.onDue();
+        }
+        this.arm();
+      },
+      Math.max(1000, wait),
+    );
     this.timer.unref();
   }
 }

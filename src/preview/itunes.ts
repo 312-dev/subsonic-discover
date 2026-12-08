@@ -89,7 +89,10 @@ export class ItunesClient {
       if (response.status === 403 || response.status === 429) {
         await response.body?.cancel();
         this.pausedUntil = Date.now() + PENALTY_MS;
-        log.warn('rate limited by Apple, pausing', { status: response.status, seconds: PENALTY_MS / 1000 });
+        log.warn('rate limited by Apple, pausing', {
+          status: response.status,
+          seconds: PENALTY_MS / 1000,
+        });
         continue;
       }
       if (response.status >= 500) {
@@ -116,13 +119,24 @@ export class ItunesClient {
       const found = await this.call(
         `/lookup?id=${batch.join(',')}&country=${encodeURIComponent(country)}`,
       );
-      results.push(...found.filter((track) => track.kind === 'song' || track.wrapperType === 'track'));
+      results.push(
+        ...found.filter((track) => track.kind === 'song' || track.wrapperType === 'track'),
+      );
     }
     return results;
   }
 
-  async search(term: string, country: string, limit = 10): Promise<ItunesTrack[]> {
+  /** Song search. `attribute: 'artistTerm'` limits matching to artist names. */
+  async search(
+    term: string,
+    country: string,
+    limit = 10,
+    attribute?: 'artistTerm',
+  ): Promise<ItunesTrack[]> {
     const params = new URLSearchParams({ term, entity: 'song', limit: String(limit), country });
+    if (attribute) {
+      params.set('attribute', attribute);
+    }
     const found = await this.call(`/search?${params.toString()}`);
     return found.filter((track) => track.kind === 'song' || track.wrapperType === 'track');
   }

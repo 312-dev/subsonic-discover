@@ -13,6 +13,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 
 import type { Track } from '../catalog/types.ts';
 import { USER_AGENT } from '../version.ts';
@@ -30,7 +31,11 @@ export interface StreamDeps {
   saveUrl: (track: Track, url: string) => void;
 }
 
-function upstreamRequest(url: string, req: IncomingMessage, signal: AbortSignal): Promise<Response> {
+function upstreamRequest(
+  url: string,
+  req: IncomingMessage,
+  signal: AbortSignal,
+): Promise<Response> {
   const headers: Record<string, string> = { 'User-Agent': USER_AGENT };
   const range = req.headers.range;
   if (typeof range === 'string') {
@@ -87,7 +92,7 @@ export async function relayStream(
       return { status: upstream.status, bytes: 0 };
     }
     let bytes = 0;
-    const source = Readable.fromWeb(upstream.body as import('node:stream/web').ReadableStream<Uint8Array>);
+    const source = Readable.fromWeb(upstream.body as WebReadableStream<Uint8Array>);
     source.on('data', (chunk: Buffer) => {
       bytes += chunk.length;
     });

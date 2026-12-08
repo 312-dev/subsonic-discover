@@ -44,11 +44,15 @@ const stats = await job.start('smoke');
 catalog.reload();
 const minutes = (stats.durationMs / 60000).toFixed(1);
 process.stdout.write(`\nrefresh for ${user} took ${minutes} min\n`);
-process.stdout.write(`candidates: ${stats.candidatesTotal} merged; by source ${JSON.stringify(stats.candidatesBySource)}\n`);
+process.stdout.write(
+  `candidates: ${stats.candidatesTotal} merged; by source ${JSON.stringify(stats.candidatesBySource)}\n`,
+);
 process.stdout.write(`filtered: ${JSON.stringify(stats.filtered)}\n`);
 const { resolved, missed, cached } = stats.previews;
 const rate = resolved + missed > 0 ? Math.round((resolved / (resolved + missed)) * 100) : 0;
-process.stdout.write(`previews: ${resolved} resolved, ${missed} missed (${rate}% hit rate), ${cached} from cache\n`);
+process.stdout.write(
+  `previews: ${resolved} resolved, ${missed} missed (${rate}% hit rate), ${cached} from cache\n`,
+);
 process.stdout.write(`requests: ${JSON.stringify(stats.requests)}\n`);
 if (stats.warnings.length > 0) {
   process.stdout.write(`warnings:\n  ${stats.warnings.join('\n  ')}\n`);
@@ -59,7 +63,9 @@ for (const playlist of catalog.playlists) {
   for (const id of playlist.trackIds) {
     const track = catalog.song(id);
     if (track) {
-      process.stdout.write(`  ${track.artist} - ${track.title}  [${track.genre ?? '?'}; ${track.source}]\n`);
+      process.stdout.write(
+        `  ${track.artist} - ${track.title}  [${track.genre ?? '?'}; ${track.source}]\n`,
+      );
     }
   }
 }

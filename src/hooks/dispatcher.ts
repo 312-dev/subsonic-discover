@@ -108,7 +108,11 @@ export function hookBody(hook: HookConfig, data: HookEventData): unknown {
     return renderTemplate(hook.body, templateVars(data));
   }
   if (hook.preset === 'navidrome-wishlist') {
-    return { artist: data.track?.artist ?? null, title: data.track?.title ?? null, heard_at: data.timestamp };
+    return {
+      artist: data.track?.artist ?? null,
+      title: data.track?.title ?? null,
+      heard_at: data.timestamp,
+    };
   }
   return data;
 }
@@ -135,7 +139,11 @@ export class HookDispatcher {
   private stopped = false;
   private inFlight: Promise<unknown> | null = null;
 
-  constructor(db: Db, hooks: HookConfig[], options: { maxAttempts: number; env?: NodeJS.ProcessEnv }) {
+  constructor(
+    db: Db,
+    hooks: HookConfig[],
+    options: { maxAttempts: number; env?: NodeJS.ProcessEnv },
+  ) {
     this.db = db;
     this.hooks = hooks;
     this.maxAttempts = options.maxAttempts;
@@ -223,7 +231,9 @@ export class HookDispatcher {
     let sent = 0;
     try {
       const due = this.db
-        .prepare("SELECT * FROM deliveries WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY id LIMIT 20")
+        .prepare(
+          "SELECT * FROM deliveries WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY id LIMIT 20",
+        )
         .all(now) as unknown as Delivery[];
       for (const delivery of due) {
         await this.deliver(delivery);
@@ -238,7 +248,9 @@ export class HookDispatcher {
   private update(id: number, fields: Partial<Delivery>): void {
     const keys = Object.keys(fields);
     const sql = `UPDATE deliveries SET ${keys.map((key) => `${key} = ?`).join(', ')}, updated_at = ? WHERE id = ?`;
-    this.db.prepare(sql).run(...(Object.values(fields) as Array<string | number | null>), Date.now(), id);
+    this.db
+      .prepare(sql)
+      .run(...(Object.values(fields) as Array<string | number | null>), Date.now(), id);
   }
 
   private async deliver(delivery: Delivery): Promise<void> {
@@ -282,17 +294,38 @@ export class HookDispatcher {
     }
 
     if (outcome === 'delivered') {
-      this.update(delivery.id, { status: 'delivered', attempts, last_status: status, last_error: null });
+      this.update(delivery.id, {
+        status: 'delivered',
+        attempts,
+        last_status: status,
+        last_error: null,
+      });
       log.info('hook delivered', { hook: hook.name, event: delivery.event, status });
       return;
     }
     if (outcome === 'permanent' || attempts >= this.maxAttempts) {
-      this.update(delivery.id, { status: 'failed', attempts, last_status: status, last_error: error });
-      log.warn('hook delivery failed permanently', { hook: hook.name, event: delivery.event, status, error, attempts });
+      this.update(delivery.id, {
+        status: 'failed',
+        attempts,
+        last_status: status,
+        last_error: error,
+      });
+      log.warn('hook delivery failed permanently', {
+        hook: hook.name,
+        event: delivery.event,
+        status,
+        error,
+        attempts,
+      });
       return;
     }
     const next = Date.now() + backoffMs(attempts);
-    this.update(delivery.id, { attempts, next_attempt_at: next, last_status: status, last_error: error });
+    this.update(delivery.id, {
+      attempts,
+      next_attempt_at: next,
+      last_status: status,
+      last_error: error,
+    });
     log.warn('hook delivery failed, will retry', {
       hook: hook.name,
       event: delivery.event,
@@ -310,11 +343,15 @@ export class HookDispatcher {
         .prepare('SELECT * FROM deliveries WHERE status = ? ORDER BY id DESC LIMIT ?')
         .all(options.status, limit) as unknown as Delivery[];
     }
-    return this.db.prepare('SELECT * FROM deliveries ORDER BY id DESC LIMIT ?').all(limit) as unknown as Delivery[];
+    return this.db
+      .prepare('SELECT * FROM deliveries ORDER BY id DESC LIMIT ?')
+      .all(limit) as unknown as Delivery[];
   }
 
   counts(): Record<string, number> {
-    const rows = this.db.prepare('SELECT status, COUNT(*) AS n FROM deliveries GROUP BY status').all() as Array<{
+    const rows = this.db
+      .prepare('SELECT status, COUNT(*) AS n FROM deliveries GROUP BY status')
+      .all() as Array<{
       status: string;
       n: number;
     }>;
@@ -322,6 +359,9 @@ export class HookDispatcher {
   }
 }
 
-export function listDeliveries(db: Db, options: { status?: string; limit?: number } = {}): Delivery[] {
+export function listDeliveries(
+  db: Db,
+  options: { status?: string; limit?: number } = {},
+): Delivery[] {
   return new HookDispatcher(db, [], { maxAttempts: 1 }).list(options);
 }

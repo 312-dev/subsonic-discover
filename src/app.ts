@@ -18,7 +18,14 @@ import { handlers, type ApiContext } from './subsonic/api.ts';
 import { authenticate, safeEqual } from './subsonic/auth.ts';
 import { CoverService } from './subsonic/cover.ts';
 import { Params } from './subsonic/params.ts';
-import { ErrorCode, errorBody, formatOf, okBody, SubsonicApiError, type Format } from './subsonic/response.ts';
+import {
+  ErrorCode,
+  errorBody,
+  formatOf,
+  okBody,
+  SubsonicApiError,
+  type Format,
+} from './subsonic/response.ts';
 import { relayStream } from './subsonic/stream.ts';
 import { VERSION } from './version.ts';
 import type { WalkOptions } from './sources/listen-index.ts';
@@ -64,7 +71,12 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
-function send(res: ServerResponse, status: number, contentType: string, body: string | Buffer): void {
+function send(
+  res: ServerResponse,
+  status: number,
+  contentType: string,
+  body: string | Buffer,
+): void {
   res.writeHead(status, { 'Content-Type': contentType, 'Content-Length': Buffer.byteLength(body) });
   res.end(body);
 }
@@ -79,7 +91,14 @@ export function createApp(config: Config, options: AppOptions = {}): App {
   catalog.reload();
   const hooks = new HookDispatcher(db, config.hooks, { maxAttempts: config.hookMaxAttempts });
   const services = createServices(db, config);
-  const refresh = new RefreshJob({ db, config, catalog, hooks, services, walkOptions: options.walkOptions });
+  const refresh = new RefreshJob({
+    db,
+    config,
+    catalog,
+    hooks,
+    services,
+    walkOptions: options.walkOptions,
+  });
   const covers = new CoverService({
     cacheDir: path.join(config.dataDir, 'cache', 'covers'),
     cacheMb: config.coverCacheMb,
@@ -94,13 +113,17 @@ export function createApp(config: Config, options: AppOptions = {}): App {
       }
     });
   };
-  const scheduler = new Scheduler(config.refreshDay, config.refreshHour, () => startRefresh('schedule'));
+  const scheduler = new Scheduler(config.refreshDay, config.refreshHour, () =>
+    startRefresh('schedule'),
+  );
 
   const status = () => {
     const cycle = catalog.cycle;
     const listen = config.listenbrainzUser ? readListenState(db, config.listenbrainzUser) : null;
     const lastFailed = db
-      .prepare("SELECT finished_at, error FROM cycles WHERE status = 'failed' ORDER BY id DESC LIMIT 1")
+      .prepare(
+        "SELECT finished_at, error FROM cycles WHERE status = 'failed' ORDER BY id DESC LIMIT 1",
+      )
       .get() as { finished_at: number; error: string } | undefined;
     return {
       version: VERSION,
@@ -110,9 +133,15 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         phase: refresh.phase,
         nextScheduled: scheduler.next?.toISOString() ?? null,
         lastCommitted: cycle ? new Date(cycle.finishedAt).toISOString() : null,
-        lastFailure: lastFailed ? { at: new Date(lastFailed.finished_at).toISOString(), error: lastFailed.error } : null,
+        lastFailure: lastFailed
+          ? { at: new Date(lastFailed.finished_at).toISOString(), error: lastFailed.error }
+          : null,
       },
-      playlists: catalog.playlists.map((playlist) => ({ id: playlist.id, name: playlist.name, songs: playlist.trackIds.length })),
+      playlists: catalog.playlists.map((playlist) => ({
+        id: playlist.id,
+        name: playlist.name,
+        songs: playlist.trackIds.length,
+      })),
       lastRefresh: cycle?.stats ?? null,
       history: listen,
       hooks: { configured: hooks.configured, deliveries: hooks.counts() },
@@ -130,7 +159,9 @@ export function createApp(config: Config, options: AppOptions = {}): App {
 
   async function handleAdmin(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     if (!config.adminToken) {
-      sendJson(res, 404, { error: 'admin endpoints are disabled; set SD_ADMIN_TOKEN to enable them' });
+      sendJson(res, 404, {
+        error: 'admin endpoints are disabled; set SD_ADMIN_TOKEN to enable them',
+      });
       return;
     }
     if (!adminAllowed(req)) {
@@ -179,7 +210,13 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     };
     try {
       const user = authenticate(
-        { u: params.get('u'), p: params.get('p'), t: params.get('t'), s: params.get('s'), apiKey: params.get('apiKey') },
+        {
+          u: params.get('u'),
+          p: params.get('p'),
+          t: params.get('t'),
+          s: params.get('s'),
+          apiKey: params.get('apiKey'),
+        },
         config.users,
       );
       catalog.refreshIfStale();
@@ -192,7 +229,8 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         }
         await relayStream(track, req, res, {
           refreshUrl: (stale) => services.resolver.refreshPreviewUrl(stale),
-          saveUrl: (stale, fresh) => db.prepare('UPDATE tracks SET preview_url = ? WHERE id = ?').run(fresh, stale.id),
+          saveUrl: (stale, fresh) =>
+            db.prepare('UPDATE tracks SET preview_url = ? WHERE id = ?').run(fresh, stale.id),
         });
         return;
       }
@@ -201,8 +239,11 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         return;
       }
       if (method === 'getCoverArt') {
-        const image = await covers.cover(catalog, params.require('id'), params.optionalInt('size'), (id) =>
-          getTrackById(db, id),
+        const image = await covers.cover(
+          catalog,
+          params.require('id'),
+          params.optionalInt('size'),
+          (id) => getTrackById(db, id),
         );
         if (!image) {
           fail(ErrorCode.NotFound, 'Cover art not found', 404);
@@ -268,7 +309,12 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         await handleRest(req, res, url);
         return;
       }
-      send(res, 404, 'text/plain; charset=utf-8', 'subsonic-discover: the Subsonic API is under /rest\n');
+      send(
+        res,
+        404,
+        'text/plain; charset=utf-8',
+        'subsonic-discover: the Subsonic API is under /rest\n',
+      );
     };
     route().catch((error: unknown) => {
       log.error('unhandled request error', { error });
@@ -301,7 +347,9 @@ export function createApp(config: Config, options: AppOptions = {}): App {
             const last = catalog.cycle?.finishedAt ?? 0;
             const due = previousRun(new Date(), config.refreshDay, config.refreshHour).getTime();
             if (!catalog.cycle && config.refreshOnStart) {
-              log.info('no discovery data yet; starting the first refresh in the background (the first history walk takes several minutes)');
+              log.info(
+                'no discovery data yet; starting the first refresh in the background (the first history walk takes several minutes)',
+              );
               startRefresh('first-run');
             } else if (last < due && config.refreshOnStart) {
               log.info('the last scheduled refresh was missed; starting one now');

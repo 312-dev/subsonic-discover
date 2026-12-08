@@ -35,7 +35,8 @@ const VERSION_MARKERS: Array<[name: string, pattern: RegExp]> = [
 ];
 
 /** Live recordings, recognised by how stores label them rather than any use of the word. */
-const LIVE_MARKER = /\(live\b|\[live\b|- live\b|\blive (at|from|in|on|session|version)\b|\bunplugged\b/i;
+const LIVE_MARKER =
+  /\(live\b|\[live\b|- live\b|\blive (at|from|in|on|session|version)\b|\bunplugged\b/i;
 
 /** Why a hit is the wrong version, or null when it is acceptable. */
 export function versionMismatch(hit: StoreHit, wanted: Wanted): string | null {
@@ -94,7 +95,7 @@ export function titleMatches(hitTitle: string, wantedTitle: string): boolean {
   return shared / Math.max(a.size, b.size) >= 0.8;
 }
 
-/** The first acceptable hit, preferring an exact title, or null. */
+/** The first acceptable hit, preferring an identical title, then one equal after suffixes are dropped. */
 export function pickHit<T extends StoreHit>(hits: T[], wanted: Wanted): T | null {
   const acceptable = hits.filter(
     (hit) =>
@@ -102,6 +103,12 @@ export function pickHit<T extends StoreHit>(hits: T[], wanted: Wanted): T | null
       titleMatches(hit.title, wanted.title) &&
       versionMismatch(hit, wanted) === null,
   );
+  const exact = normalizeName(wanted.title);
   const wantedTitle = normalizeTitle(wanted.title);
-  return acceptable.find((hit) => normalizeTitle(hit.title) === wantedTitle) ?? acceptable[0] ?? null;
+  return (
+    acceptable.find((hit) => normalizeName(hit.title) === exact) ??
+    acceptable.find((hit) => normalizeTitle(hit.title) === wantedTitle) ??
+    acceptable[0] ??
+    null
+  );
 }

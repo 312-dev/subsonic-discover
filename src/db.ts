@@ -181,8 +181,7 @@ export function transaction<T>(db: Db, work: () => T): T {
 
 export function getMeta(db: Db, key: string): string | null {
   const row = db.prepare('SELECT value FROM meta WHERE key = ?').get(key) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   return row?.value ?? null;
 }
 
@@ -202,8 +201,7 @@ export function tryLock(db: Db, name: string, owner: string, ttlMs: number): boo
   const now = Date.now();
   return transaction(db, () => {
     const row = db.prepare('SELECT owner, expires_at FROM locks WHERE name = ?').get(name) as
-      | { owner: string; expires_at: number }
-      | undefined;
+      { owner: string; expires_at: number } | undefined;
     if (row && row.expires_at > now && row.owner !== owner) {
       return false;
     }

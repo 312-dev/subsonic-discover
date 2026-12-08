@@ -29,7 +29,7 @@ export function normalizeName(value: string | null | undefined): string {
   }
   return value
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/\(.*?\)|\[.*?\]/g, '')
     .replace(/&/g, ' and ')
@@ -72,14 +72,20 @@ export function normalizeTitle(value: string | null | undefined): string {
 }
 
 /** The dedupe key for a track: normalized lead artist and title. */
-export function matchKey(artist: string | null | undefined, title: string | null | undefined): string {
+export function matchKey(
+  artist: string | null | undefined,
+  title: string | null | undefined,
+): string {
   const variants = artistVariants(artist);
   const lead = variants[variants.length - 1] ?? '';
   return `${lead}|${normalizeTitle(title)}`;
 }
 
 /** Every `artist|title` key a credit could be recorded under, for set lookups. */
-export function trackKeys(artist: string | null | undefined, title: string | null | undefined): string[] {
+export function trackKeys(
+  artist: string | null | undefined,
+  title: string | null | undefined,
+): string[] {
   const normalizedTitle = normalizeTitle(title);
   if (!normalizedTitle) {
     return [];

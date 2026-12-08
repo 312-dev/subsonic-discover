@@ -59,7 +59,5 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 export function isAbortError(error: unknown): boolean {
-  return (
-    error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')
-  );
+  return error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
 }
