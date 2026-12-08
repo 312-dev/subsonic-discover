@@ -115,7 +115,12 @@ test('a refresh builds Discover Weekly, genre playlists and the tail', async () 
     assert.ok((stats.playlists[name] ?? 0) >= 4);
   }
   assert.ok('Weekly Exploration' in stats.playlists);
-  assert.equal(stats.playlists['Earlier picks'], 0);
+  // An empty playlist is never stored or listed.
+  assert.equal(stats.playlists['Earlier picks'], undefined);
+  const listed = await api('getPlaylists');
+  for (const playlist of listed.playlists.playlist) {
+    assert.ok(playlist.songCount > 0, `${playlist.name} is listed with no songs`);
+  }
   assert.equal(stats.libraryTracks, 1);
   assert.ok(stats.previews.resolved > 0);
   // The library answered the empty query, so the quoted form was never needed.
@@ -188,7 +193,8 @@ test('Symfonium first sync walk', async () => {
   const list = playlists.playlists.playlist;
   assert.equal(list[0].name, 'Discover Weekly');
   assert.equal(list[0].id, 'pl-discover-weekly');
-  assert.equal(list[list.length - 1].name, 'Earlier picks');
+  // The first week has no Earlier picks, and an empty playlist is not listed.
+  assert.ok(!list.some((entry: Json) => entry.name === 'Earlier picks'));
   const weekly = await api('getPlaylist', 'id=pl-discover-weekly');
   assert.equal(weekly.playlist.entry.length, 12);
   assert.equal(weekly.playlist.songCount, 12);
@@ -344,6 +350,11 @@ test('rating 1 blocks the song; a second refresh never repeats and changes the s
   assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM blocklist').get()?.n, 1);
   const starredId = app.catalog.songs[2]?.id;
   const playedId = app.catalog.songs[1]?.id;
+  // Album and artist stars are stored too but are not songs; the count must ignore them.
+  const albumOwner = app.catalog.songs[4];
+  assert.ok(albumOwner);
+  await api('star', `albumId=${albumOwner.albumId}&artistId=${albumOwner.artistId}`);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM stars').get()?.n, 3);
 
   const stats = await app.refresh.start('test-2');
   assert.notEqual(stats.songCount, before);
@@ -372,6 +383,32 @@ test('rating 1 blocks the song; a second refresh never repeats and changes the s
     .map((entry) => JSON.parse(entry.body));
   assert.ok(after.length > refreshHook.length);
   assert.ok(after.some((body) => body.event === 'refresh.completed'));
+});
+
+test("star and rate work on last week's tracks that left the catalog", async () => {
+  const gone = app.db
+    .prepare(
+      'SELECT t.id FROM tracks t WHERE t.id NOT IN (SELECT track_id FROM stars) ORDER BY t.id',
+    )
+    .all()
+    .map((row) => String(row.id))
+    .find((id) => !app.catalog.song(id));
+  assert.ok(gone, 'no track outside the current catalog');
+  world.hookBodies.length = 0;
+  await api('star', `id=${gone}`);
+  await app.hooks.runDue();
+  const wishlist = world.hookBodies.filter((entry) => entry.path === '/wishlist/api/want');
+  assert.equal(wishlist.length, 1, 'starring an older track fired no hook');
+
+  // Starring it again changes nothing and fires nothing.
+  world.hookBodies.length = 0;
+  await api('star', `id=${gone}`);
+  await app.hooks.runDue();
+  assert.equal(world.hookBodies.filter((entry) => entry.path === '/wishlist/api/want').length, 0);
+
+  await api('setRating', `id=${gone}&rating=1`);
+  const blocked = app.db.prepare('SELECT track_id FROM blocklist WHERE track_id = ?').get(gone);
+  assert.ok(blocked, 'a one-star rating on an older track did not block it');
 });
 
 test('admin endpoints are off without a token', async () => {

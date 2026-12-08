@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 
 import type { Catalog } from './catalog/store.ts';
-import { getTrackById, latestCycle, upsertTrack } from './catalog/store.ts';
+import { getTrackById, latestCycle, starredSongIds, upsertTrack } from './catalog/store.ts';
 import type { RefreshStats, Track } from './catalog/types.ts';
 import type { Config } from './config.ts';
 import { releaseLock, transaction, tryLock, type Db } from './db.ts';
@@ -316,11 +316,7 @@ export class RefreshJob {
       .flatMap((playlist) => playlist.trackIds)
       .map((id) => getTrackById(db, id))
       .filter((track): track is Track => track !== null);
-    const starredIds = new Set(
-      (db.prepare('SELECT DISTINCT track_id FROM stars').all() as Array<{ track_id: string }>).map(
-        (row) => row.track_id,
-      ),
-    );
+    const starredIds = new Set(starredSongIds(db));
     // Starred tracks that are now owned leave the catalog with this cycle.
     const ownedStarred = new Set<string>();
     if (library) {

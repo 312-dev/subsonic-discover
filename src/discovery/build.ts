@@ -320,7 +320,8 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
   );
 
   return {
-    playlists,
+    // A playlist with no tracks is never published: clients would list it empty.
+    playlists: playlists.filter((playlist) => playlist.trackIds.length > 0),
     tracks: picker.tracks,
     genres: chosen,
     songCount,

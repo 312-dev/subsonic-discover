@@ -47,6 +47,17 @@ test('XML maps scalars to attributes, arrays to repeated elements and value to t
   );
 });
 
+test('JSON carries & and quotes as plain characters; only XML escapes them', () => {
+  const name = 'Discover: R&B and Soul "x" <y>';
+  const json = okBody({ playlist: { name } }, 'json').body;
+  assert.ok(json.includes('Discover: R&B and Soul'));
+  assert.ok(!json.includes('&amp;'));
+  assert.equal(JSON.parse(json)['subsonic-response'].playlist.name, name);
+  const xml = okBody({ playlist: { name } }, 'xml').body;
+  assert.ok(xml.includes('R&amp;B'));
+  assert.equal(find(parseXml(xml), 'playlist')[0]?.attrs.name, name);
+});
+
 test('errors are well formed in both formats', () => {
   const xml = parseXml(errorBody(40, 'Wrong username or password', 'xml').body);
   assert.equal(xml.attrs.status, 'failed');

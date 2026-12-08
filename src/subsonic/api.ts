@@ -5,7 +5,7 @@
  * router serializes it as JSON or XML. Binary methods (`stream`, `getCoverArt`) live in their
  * own modules. Previews are read-only: playlist edits are refused with code 50.
  */
-import type { AlbumView, ArtistView, Catalog } from '../catalog/store.ts';
+import { getTrackById, type AlbumView, type ArtistView, type Catalog } from '../catalog/store.ts';
 import type { Track } from '../catalog/types.ts';
 import type { Config, UserConfig } from '../config.ts';
 import type { Db } from '../db.ts';
@@ -312,6 +312,15 @@ function albumList(ctx: ApiContext, state: UserState): AlbumView[] {
   }
 }
 
+/**
+ * A song by id: the current catalog first, then any track offered in an earlier week. Clients
+ * keep showing last week's playlists until they sync, and `stream` still plays those tracks,
+ * so stars, ratings and scrobbles on them must count too.
+ */
+function anySong(ctx: ApiContext, id: string): Track | undefined {
+  return ctx.catalog.song(id) ?? getTrackById(ctx.db, id) ?? undefined;
+}
+
 function setStar(ctx: ApiContext, starOn: boolean): Payload {
   const ids = [
     ...ctx.params.getAll('id'),
@@ -323,16 +332,15 @@ function setStar(ctx: ApiContext, starOn: boolean): Payload {
   }
   const now = Date.now();
   for (const id of ids) {
-    if (starOn) {
-      ctx.db
-        .prepare('INSERT OR IGNORE INTO stars (username, track_id, starred_at) VALUES (?, ?, ?)')
-        .run(ctx.user.username, id, now);
-    } else {
-      ctx.db
-        .prepare('DELETE FROM stars WHERE username = ? AND track_id = ?')
-        .run(ctx.user.username, id);
-    }
-    const song = ctx.catalog.song(id);
+    const changed = starOn
+      ? ctx.db
+          .prepare('INSERT OR IGNORE INTO stars (username, track_id, starred_at) VALUES (?, ?, ?)')
+          .run(ctx.user.username, id, now).changes
+      : ctx.db
+          .prepare('DELETE FROM stars WHERE username = ? AND track_id = ?')
+          .run(ctx.user.username, id).changes;
+    // Starring a starred track (or unstarring an unstarred one) is a no-op and fires nothing.
+    const song = Number(changed) > 0 ? anySong(ctx, id) : undefined;
     if (song) {
       log.info(starOn ? 'starred' : 'unstarred', { artist: song.artist, title: song.title });
       emit(ctx, {
@@ -370,7 +378,7 @@ function setRating(ctx: ApiContext): Payload {
       )
       .run(ctx.user.username, id, rating, now);
   }
-  const song = ctx.catalog.song(id);
+  const song = anySong(ctx, id);
   if (song) {
     if (rating === 1) {
       // One star means "never suggest this again". It leaves at the next refresh.
@@ -398,7 +406,7 @@ function scrobble(ctx: ApiContext): Payload {
   const times = ctx.params.getAll('time');
   const submission = ctx.params.bool('submission', true);
   for (const [index, id] of ids.entries()) {
-    const song = ctx.catalog.song(id);
+    const song = anySong(ctx, id);
     if (!song) {
       continue;
     }

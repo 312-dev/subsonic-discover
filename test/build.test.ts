@@ -219,7 +219,7 @@ test('genre playlists in auto mode need the minimum and use expansion when short
   assert.deepEqual(expanded, ['Rock', 'Jazz']);
 });
 
-test('genre playlists in list mode are published even when short, with stable ids', async () => {
+test('genre playlists in list mode are published even when short, with stable ids; empty ones are not', async () => {
   const result = await buildPlaylists(
     input({
       candidates: [candidate('H1', '1', 'hip hop')],
@@ -233,11 +233,7 @@ test('genre playlists in list mode are published even when short, with stable id
   );
   assert.deepEqual(
     result.playlists.map((playlist) => [playlist.id, playlist.name, playlist.trackIds.length]),
-    [
-      ['pl-discover-weekly', 'Discover Weekly', 0],
-      ['pl-discover-hip-hop', 'Discover: Hip Hop', 1],
-      ['pl-discover-classical', 'Discover: Classical', 0],
-      ['pl-earlier-picks', 'Earlier picks', 0],
-    ],
+    // Empty playlists (Discover Weekly with size 0, Classical, Earlier picks) are left out.
+    [['pl-discover-hip-hop', 'Discover: Hip Hop', 1]],
   );
 });

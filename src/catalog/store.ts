@@ -158,6 +158,20 @@ export function latestCycle(db: Db): Cycle | null {
   };
 }
 
+/**
+ * Starred ids that are songs. `stars` also holds album and artist ids, which are not songs and
+ * must not be counted; the served catalog and the refresh's song-count rule both use this.
+ */
+export function starredSongIds(db: Db): string[] {
+  return (
+    db
+      .prepare(
+        'SELECT DISTINCT s.track_id FROM stars s JOIN tracks t ON t.id = s.track_id ORDER BY s.track_id',
+      )
+      .all() as Array<{ track_id: string }>
+  ).map((row) => row.track_id);
+}
+
 export class Catalog {
   private readonly db: Db;
   cycle: Cycle | null = null;
@@ -190,13 +204,10 @@ export class Catalog {
         }
       }
     }
-    const starred = this.db
-      .prepare('SELECT DISTINCT track_id FROM stars ORDER BY track_id')
-      .all() as Array<{ track_id: string }>;
-    for (const row of starred) {
-      if (!seen.has(row.track_id)) {
-        seen.add(row.track_id);
-        ids.push(row.track_id);
+    for (const id of starredSongIds(this.db)) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
       }
     }
     const songs: Track[] = [];
@@ -233,7 +244,8 @@ export class Catalog {
       artists.set(album.artistId, artist);
     }
     this.cycle = cycle;
-    this.playlists = cycle?.playlists ?? [];
+    // A stored cycle may include a playlist with no entries; clients would list it empty.
+    this.playlists = (cycle?.playlists ?? []).filter((playlist) => playlist.trackIds.length > 0);
     this.songs = songs;
     this.byId = new Map(songs.map((song) => [song.id, song]));
     this.albums = [...albums.values()];
