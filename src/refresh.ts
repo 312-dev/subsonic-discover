@@ -13,6 +13,7 @@
  * refreshes (server and CLI) from running at once.
  */
 import { randomUUID } from 'node:crypto';
+import { hostname } from 'node:os';
 
 import type { Catalog } from './catalog/store.ts';
 import { getTrackById, latestCycle, upsertTrack } from './catalog/store.ts';
@@ -39,6 +40,33 @@ const log = logger('refresh');
 
 const LOCK = 'refresh';
 const LOCK_TTL_MS = 5 * 60 * 1000;
+
+/** Lock owners are `host:pid:uuid`, so a holder on this host can be checked for liveness. */
+function lockOwner(): string {
+  return `${hostname()}:${process.pid}:${randomUUID()}`;
+}
+
+/**
+ * True when the holder ran on this host and has exited: its pid is gone, or the pid is this
+ * process's own (a container restarted with the same pid 1 under a new owner id).
+ */
+export function lockHolderDead(holder: string): boolean {
+  const [host, pidText] = holder.split(':');
+  const pid = Number(pidText);
+  if (host !== hostname() || !Number.isInteger(pid) || pid <= 0) {
+    return false;
+  }
+  if (pid === process.pid) {
+    return true;
+  }
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    // EPERM means the pid exists but belongs to someone else.
+    return (error as NodeJS.ErrnoException).code === 'ESRCH';
+  }
+}
 
 export interface Services {
   lb: ListenBrainzClient;
@@ -122,8 +150,8 @@ export class RefreshJob {
 
   private async run(reason: string): Promise<RefreshStats> {
     const { db, catalog, hooks } = this.deps;
-    const owner = `${process.pid}-${randomUUID()}`;
-    if (!tryLock(db, LOCK, owner, LOCK_TTL_MS)) {
+    const owner = lockOwner();
+    if (!tryLock(db, LOCK, owner, LOCK_TTL_MS, lockHolderDead)) {
       throw new RefreshBusyError('another refresh is already running');
     }
     // Holding the lock means no other refresh is alive, so any cycle still marked running was

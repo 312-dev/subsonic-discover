@@ -195,14 +195,21 @@ export function setMeta(db: Db, key: string, value: string): void {
  * Takes a named lock shared by every process using this database, or returns false.
  *
  * The lock expires on its own so a crashed process cannot hold it for ever; the holder renews
- * it while it works.
+ * it while it works. `isDead` lets the caller take over sooner from a holder it knows has
+ * exited.
  */
-export function tryLock(db: Db, name: string, owner: string, ttlMs: number): boolean {
+export function tryLock(
+  db: Db,
+  name: string,
+  owner: string,
+  ttlMs: number,
+  isDead: (holder: string) => boolean = () => false,
+): boolean {
   const now = Date.now();
   return transaction(db, () => {
     const row = db.prepare('SELECT owner, expires_at FROM locks WHERE name = ?').get(name) as
       { owner: string; expires_at: number } | undefined;
-    if (row && row.expires_at > now && row.owner !== owner) {
+    if (row && row.expires_at > now && row.owner !== owner && !isDead(row.owner)) {
       return false;
     }
     db.prepare(
