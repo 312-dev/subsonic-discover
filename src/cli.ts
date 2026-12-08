@@ -14,7 +14,7 @@
  */
 import { Catalog, latestCycle } from './catalog/store.ts';
 import { ConfigError, loadConfig } from './config.ts';
-import { openDb } from './db.ts';
+import { checkDataDir, openDb } from './db.ts';
 import { HookDispatcher, listDeliveries } from './hooks/dispatcher.ts';
 import { setLogLevel } from './log.ts';
 import { createServices, RefreshBusyError, RefreshJob } from './refresh.ts';
@@ -69,6 +69,15 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
 
+  try {
+    checkDataDir(config.dataDir);
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      process.stderr.write(`configuration error: ${error.message}\n`);
+      return 2;
+    }
+    throw error;
+  }
   const db = openDb(config.dataDir);
   try {
     if (command === 'refresh') {

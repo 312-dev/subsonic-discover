@@ -5,8 +5,10 @@
  * use it at the same time. The schema is versioned with `PRAGMA user_version` and migrated
  * forward on open; see docs/ARCHITECTURE.md for what each table holds.
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+
+import { ConfigError } from './config.ts';
 import { DatabaseSync } from 'node:sqlite';
 
 export type Db = DatabaseSync;
@@ -143,6 +145,29 @@ const MIGRATIONS: string[] = [
   );
   `,
 ];
+
+/**
+ * Creates the data directory if needed and proves this process can write to it. A Docker bind
+ * mount created by the daemon belongs to root, and the image runs as uid 1000, so this is the
+ * usual first-run failure; the message says how to fix it.
+ */
+export function checkDataDir(dataDir: string): void {
+  const uid = process.getuid?.() ?? 'unknown';
+  const gid = process.getgid?.() ?? 'unknown';
+  try {
+    mkdirSync(dataDir, { recursive: true });
+    const probe = path.join(dataDir, `.write-test-${process.pid}`);
+    writeFileSync(probe, '');
+    unlinkSync(probe);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? (error as Error).message;
+    throw new ConfigError(
+      `the data directory ${dataDir} is not writable by uid ${uid} (gid ${gid}): ${code}. ` +
+        `For a bind mount, give it to that user on the host, for example ` +
+        `"sudo chown -R ${uid}:${gid} ./data", or use a named Docker volume.`,
+    );
+  }
+}
 
 export function openDb(dataDir: string | ':memory:'): Db {
   let file = ':memory:';

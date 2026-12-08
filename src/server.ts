@@ -5,6 +5,7 @@
  */
 import { createApp } from './app.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
+import { checkDataDir } from './db.ts';
 import { logger, setLogLevel } from './log.ts';
 import { VERSION } from './version.ts';
 
@@ -18,6 +19,7 @@ function configure(): Config {
         'no user is configured: set SD_USER and SD_PASSWORD (or "users" in the config file)',
       );
     }
+    checkDataDir(config.dataDir);
     return config;
   } catch (error) {
     if (error instanceof ConfigError) {

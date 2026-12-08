@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
 import { ConfigError, ENV_VARS, loadConfig } from '../src/config.ts';
-import { openDb, tryLock } from '../src/db.ts';
+import { checkDataDir, openDb, tryLock } from '../src/db.ts';
 import { lockHolderDead, lockOwner, processIdentity, renewLock } from '../src/refresh.ts';
 import { USER_AGENT, VERSION } from '../src/version.ts';
 
@@ -138,4 +138,24 @@ test('a run whose lock renewal fails is aborted', () => {
   renewLock(db, mine, controller);
   assert.equal(controller.signal.aborted, true);
   db.close();
+});
+
+test('a data directory the process cannot write is a clear start-up error', () => {
+  const locked = path.join(dir, 'locked');
+  mkdirSync(locked, { mode: 0o555 });
+  chmodSync(locked, 0o555);
+  try {
+    assert.throws(
+      () => checkDataDir(locked),
+      (error: Error) =>
+        error instanceof ConfigError &&
+        error.message.includes(locked) &&
+        error.message.includes(`uid ${process.getuid?.()}`) &&
+        /chown/.test(error.message),
+    );
+    // A writable one passes, and a missing one is created.
+    checkDataDir(path.join(dir, 'fresh', 'nested'));
+  } finally {
+    chmodSync(locked, 0o755);
+  }
 });

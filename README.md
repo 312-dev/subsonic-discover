@@ -50,11 +50,20 @@ starring one can add it to a wishlist through a webhook.
 ```sh
 docker run -d --name subsonic-discover \
   -p 4534:4534 \
-  -v "$PWD/data:/data" \
+  -v subsonic-discover-data:/data \
   -e SD_USER=listener \
   -e SD_PASSWORD=change-me \
   -e SD_LISTENBRAINZ_USER=your-listenbrainz-name \
   ghcr.io/312-dev/subsonic-discover:latest
+```
+
+The container runs as uid 1000. The named volume above is created with the right owner. To
+keep the data in a host folder instead, create the folder and hand it to that user first,
+otherwise the server stops with "the data directory /data is not writable by uid 1000":
+
+```sh
+mkdir -p data && sudo chown -R 1000:1000 data
+docker run ... -v "$PWD/data:/data" ...
 ```
 
 Or copy [`docker-compose.example.yml`](docker-compose.example.yml) to `docker-compose.yml`, fill
@@ -305,6 +314,7 @@ Deezer fallback is subject to Deezer's API terms.
 | Symptom                                            | Check                                                                                                                                    |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Client cannot connect or log in                    | Each API call logs one line at `info`, for example `http: getPlaylists status=200 ms=3 code=40`; `code=40` is a wrong password.          |
+| Container restarts with "not writable by uid 1000" | A host folder mounted at `/data` belongs to root. Run `sudo chown -R 1000:1000 <folder>` or use a named volume.                          |
 | Empty library after setup                          | The first refresh is still running: `docker logs subsonic-discover`.                                                                     |
 | `SD_LISTENBRAINZ_USER is not set`                  | Set it; refreshes need a ListenBrainz user.                                                                                              |
 | Server exits at start with "configuration error"   | The message names the key; `node dist/cli.js check-config` repeats the check.                                                            |
