@@ -1,6 +1,5 @@
 dist
 node_modules
 coverage
-docs/prototype
 package-lock.json
 LICENSE
