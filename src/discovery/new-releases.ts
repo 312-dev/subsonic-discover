@@ -92,6 +92,7 @@ export async function newReleaseCandidates(
         firstReleaseYear: Number(release.release_date.slice(0, 4)) || null,
         source: 'new-releases',
         releaseDate: release.release_date,
+        exactVersion: true,
         artistListens: release.confidence ?? 0,
       });
     }

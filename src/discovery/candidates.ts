@@ -41,6 +41,11 @@ export interface Candidate {
   firstReleaseYear?: number | null;
   /** A new release's date (YYYY-MM-DD), for the New Releases playlist. */
   releaseDate?: string;
+  /**
+   * The title names the one version wanted ("Dogs (early version rough mix)", a new release),
+   * so a store track without that version's words is not a stand-in for it.
+   */
+  exactVersion?: boolean;
   /** The user's listen count for the artist, for the New Releases playlist. */
   artistListens?: number;
   /** Which source lane produced this, e.g. "recommendations" or "weekly-jams". */

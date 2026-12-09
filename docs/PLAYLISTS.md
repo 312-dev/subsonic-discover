@@ -181,7 +181,10 @@ count; live, compilation, remix and demo releases do not. A remaster or annivers
 that MusicBrainz files as a new release with new recordings cannot be told from new music; a
 track whose recording first came out before the window is left out. Tracks are taken from each
 release's MusicBrainz track list, the title track first, then in track order. The newest
-releases come first, then the artists you listen to most. Blocked, owned, heard and
+releases come first, then the artists you listen to most. A track named as a version ("Dogs
+(early version rough mix)", "Jiyara (extended mix)") is matched only to a store track with
+that version's words in its title; when the store has only the original or the album cut, the
+track is left out rather than previewed as a different recording. Blocked, owned, heard and
 already-offered tracks are skipped as everywhere else. Fewer than `size` is fine; with none,
 the playlist is left out that week.
 

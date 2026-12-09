@@ -17,6 +17,35 @@ export interface Wanted {
   artist: string;
   title: string;
   album?: string | null;
+  /** The hit must carry the words of the title's version ("extended mix"), see `versionWords`. */
+  exactVersion?: boolean;
+}
+
+function words(value: string): string[] {
+  return value
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+/**
+ * The words naming a title's version: those in brackets and after a " - ", leaving out a
+ * featured-artist credit. "Dogs (early version rough mix)" gives early, version, rough, mix;
+ * "Song (feat. X)" gives none.
+ */
+export function versionWords(title: string): string[] {
+  const parts = [...title.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)].map(
+    (match) => match[1] ?? match[2] ?? '',
+  );
+  const dash = /\s-\s(.+)$/.exec(title.replace(/\(([^)]*)\)|\[([^\]]*)\]/g, ''));
+  if (dash?.[1]) {
+    parts.push(dash[1]);
+  }
+  return [
+    ...new Set(
+      parts.filter((part) => !/^\s*(feat\.?|ft\.?|featuring|with)\b/i.test(part)).flatMap(words),
+    ),
+  ];
 }
 
 /** Words that mark a different version, when the requested title does not contain them. */
@@ -97,12 +126,16 @@ export function titleMatches(hitTitle: string, wantedTitle: string): boolean {
 
 /** The first acceptable hit, preferring an identical title, then one equal after suffixes are dropped. */
 export function pickHit<T extends StoreHit>(hits: T[], wanted: Wanted): T | null {
-  const acceptable = hits.filter(
-    (hit) =>
+  const version = wanted.exactVersion ? versionWords(wanted.title) : [];
+  const acceptable = hits.filter((hit) => {
+    const hitWords = new Set(words(hit.title));
+    return (
       artistMatches(hit.artist, wanted.artist) &&
       titleMatches(hit.title, wanted.title) &&
-      versionMismatch(hit, wanted) === null,
-  );
+      versionMismatch(hit, wanted) === null &&
+      version.every((word) => hitWords.has(word))
+    );
+  });
   const exact = normalizeName(wanted.title);
   const wantedTitle = normalizeTitle(wanted.title);
   return (

@@ -17,7 +17,7 @@ import { logger } from '../log.ts';
 import type { Track } from '../catalog/types.ts';
 import { parseDeezerTrackId, type DeezerClient, type DeezerTrack } from './deezer.ts';
 import { parseAppleMusicUrl, type ItunesClient, type ItunesTrack } from './itunes.ts';
-import { artistMatches, pickHit, versionMismatch } from './match.ts';
+import { artistMatches, pickHit, versionMismatch, versionWords } from './match.ts';
 
 const log = logger('preview');
 
@@ -111,8 +111,14 @@ export class PreviewResolver {
     this.options = options;
   }
 
+  /**
+   * The match key, which leaves out a title's version; a candidate that wants one exact version
+   * adds its words, so the plain recording cached under the same name is not reused for it.
+   */
   private cacheKey(candidate: Candidate): string {
-    return `v1:${matchKey(candidate.artist, candidate.title)}`;
+    const version = candidate.exactVersion ? versionWords(candidate.title) : [];
+    const exact = version.length > 0 ? `|version:${version.join(' ')}` : '';
+    return `v1:${matchKey(candidate.artist, candidate.title)}${exact}`;
   }
 
   /** The release year of a candidate's cached preview, or null; never asks the store. */
@@ -214,7 +220,12 @@ export class PreviewResolver {
   }
 
   private async lookupUncached(candidate: Candidate): Promise<CachedTrack | null> {
-    const wanted = { artist: candidate.artist, title: candidate.title, album: candidate.album };
+    const wanted = {
+      artist: candidate.artist,
+      title: candidate.title,
+      album: candidate.album,
+      exactVersion: candidate.exactVersion === true,
+    };
     try {
       for (const rel of candidate.urlRels) {
         const parsed = parseAppleMusicUrl(rel.url);
@@ -227,7 +238,12 @@ export class PreviewResolver {
           return track;
         }
       }
-      const term = `${candidate.artist} ${candidate.title.replace(/\(.*?\)|\[.*?\]/g, '')}`.trim();
+      // Brackets usually hold a remaster note that stores spell differently, so they are left
+      // out of the search, unless the version in them is the one wanted.
+      const title = candidate.exactVersion
+        ? candidate.title.replace(/[()[\]]/g, ' ')
+        : candidate.title.replace(/\(.*?\)|\[.*?\]/g, '');
+      const term = `${candidate.artist} ${title}`.replace(/\s+/g, ' ').trim();
       const hits = await this.itunes.search(term, this.options.country);
       const hit = pickHit(
         hits
@@ -278,7 +294,12 @@ export class PreviewResolver {
           title: item.title,
           album: item.album?.title ?? '',
         })),
-      { artist: candidate.artist, title: candidate.title, album: candidate.album },
+      {
+        artist: candidate.artist,
+        title: candidate.title,
+        album: candidate.album,
+        exactVersion: candidate.exactVersion === true,
+      },
     );
     return hit ? trackFromDeezer(hit.item) : null;
   }
