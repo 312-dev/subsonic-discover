@@ -42,6 +42,7 @@ import {
   type Candidate,
 } from './candidates.ts';
 import { hasExcludedGenre } from './genre.ts';
+import type { Vocabulary } from './vocabulary.ts';
 import { artistVariants, normalizeName } from './normalize.ts';
 
 const log = logger('sources');
@@ -60,6 +61,8 @@ const TRACKS_PER_ARTIST = 3;
 
 export interface GatherContext {
   lb: ListenBrainzClient;
+  /** The genre definitions; the shipped ones when not given. */
+  vocabulary?: Vocabulary;
   mb: MusicBrainzClient;
   user: string;
   library: LibraryIndex | null;

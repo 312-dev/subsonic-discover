@@ -16,6 +16,7 @@ import { logger } from '../log.ts';
 import type { LbArtistStat } from '../sources/listenbrainz-types.ts';
 import { candidateBucket, fromMetadata, type Candidate } from './candidates.ts';
 import { bucketOf, hasExcludedGenre, primaryBucket, type Tag } from './genre.ts';
+import { defaultVocabulary } from './vocabulary.ts';
 import { hydrate, pickSimilarArtists, tracksForArtists, type GatherContext } from './sources.ts';
 
 const log = logger('genres');
@@ -64,7 +65,7 @@ export async function userGenres(
       continue;
     }
     const tags: Tag[] = (entry.tag?.artist ?? []).filter((tag) => tag.genre_mbid);
-    const bucket = primaryBucket({ artist: tags });
+    const bucket = primaryBucket({ artist: tags }, null, null, ctx.vocabulary);
     if (!bucket) {
       continue;
     }
@@ -75,7 +76,7 @@ export async function userGenres(
     ]);
     const counts = fine.get(bucket) ?? new Map<string, number>();
     for (const tag of tags) {
-      if (bucketOf(tag.tag) === bucket) {
+      if (bucketOf(tag.tag, ctx.vocabulary) === bucket) {
         counts.set(tag.tag, (counts.get(tag.tag) ?? 0) + stat.listen_count);
       }
     }
@@ -126,12 +127,17 @@ export async function expandGenre(
         similar.map((artist) => ({ mbid: artist.artist_mbid, name: artist.name })),
         `genre:${bucket}`,
       );
-      out.push(...tracks.filter((candidate) => candidateBucket(candidate) === bucket));
+      out.push(
+        ...tracks.filter((candidate) => candidateBucket(candidate, ctx.vocabulary) === bucket),
+      );
     } catch (error) {
       log.warn('similar-artist expansion failed', { bucket, error });
     }
   }
-  const tags = (genres.fineTags.get(bucket) ?? [bucket.toLowerCase()]).slice(
+  // Without the user's own tags for the bucket, its definition's first plain tag is asked for.
+  const definition = (ctx.vocabulary ?? defaultVocabulary()).byName(bucket);
+  const plain = definition?.tags.find((tag) => !tag.startsWith('/'));
+  const tags = (genres.fineTags.get(bucket) ?? [plain ?? bucket.toLowerCase()]).slice(
     0,
     RADIO_TAGS_PER_GENRE,
   );
@@ -145,7 +151,7 @@ export async function expandGenre(
         if (
           candidate &&
           !hasExcludedGenre(candidate.tags) &&
-          primaryBucket(candidate.tags, null, candidate.year) === bucket
+          primaryBucket(candidate.tags, null, candidate.year, ctx.vocabulary) === bucket
         ) {
           out.push(candidate);
         }

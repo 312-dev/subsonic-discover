@@ -428,6 +428,7 @@ export class RefreshJob {
     signal.throwIfAborted();
     this.phase = 'candidates';
     const ctx: GatherContext = {
+      vocabulary: config.vocabulary,
       lb: services.lb,
       mb: services.mb,
       user,
@@ -562,6 +563,7 @@ export class RefreshJob {
         return true;
       },
       cachedYear: (candidate) => services.resolver.cachedYear(candidate),
+      vocabulary: config.vocabulary,
       expandGenre: async (bucket) => {
         const extra = await expandGenre(ctx, genres, bucket);
         const kept = extra.filter((candidate) => keep(candidate, false));

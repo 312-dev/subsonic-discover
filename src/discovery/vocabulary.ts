@@ -243,3 +243,51 @@ export function defaultVocabulary(): Vocabulary {
   shippedVocabulary ??= new Vocabulary(defaultDefinitions());
   return shippedVocabulary;
 }
+
+/**
+ * The shipped definitions with a user's on top. An entry named like an existing definition
+ * replaces it where it stands; a new one goes last, the lowest precedence. Either moves when
+ * it names a place: `"before": "Indie"` or `"after": "Rock"`.
+ */
+export function mergeDefinitions(
+  base: GenreDefinition[],
+  user: unknown,
+  where: string,
+): GenreDefinition[] {
+  if (!Array.isArray(user)) {
+    throw new VocabularyError(`${where} must be a list of genre definitions`);
+  }
+  const merged = [...base];
+  const find = (name: string) =>
+    merged.findIndex((definition) => definition.name.toLowerCase() === name.toLowerCase());
+  user.forEach((entry, index) => {
+    const definition = parseDefinition(entry, `${where}[${index}]`);
+    const record = entry as Record<string, unknown>;
+    const label = `genre definition "${definition.name}"`;
+    if (record.before !== undefined && record.after !== undefined) {
+      throw new VocabularyError(`${label}: give either "before" or "after", not both`);
+    }
+    const anchor = (record.before ?? record.after) as unknown;
+    if (anchor !== undefined && typeof anchor !== 'string') {
+      throw new VocabularyError(`${label}: "before" and "after" name a definition`);
+    }
+    const existing = find(definition.name);
+    if (anchor === undefined) {
+      if (existing >= 0) {
+        merged[existing] = definition;
+      } else {
+        merged.push(definition);
+      }
+      return;
+    }
+    if (existing >= 0) {
+      merged.splice(existing, 1);
+    }
+    const at = find(anchor);
+    if (at < 0) {
+      throw new VocabularyError(`${label}: "${anchor}" is not a definition`);
+    }
+    merged.splice(record.before !== undefined ? at : at + 1, 0, definition);
+  });
+  return merged;
+}

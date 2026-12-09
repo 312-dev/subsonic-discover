@@ -13,6 +13,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { isLogLevel, type LogLevel } from './log.ts';
+import {
+  defaultDefinitions,
+  defaultVocabulary,
+  mergeDefinitions,
+  Vocabulary,
+  VocabularyError,
+} from './discovery/vocabulary.ts';
 
 export class ConfigError extends Error {
   override name = 'ConfigError';
@@ -97,6 +104,8 @@ export interface Config {
   maxPerArtist: number;
   genreMode: 'auto' | 'list' | 'off';
   genres: string[];
+  /** The genre definitions: the shipped ones with the config file's `genreDefinitions`. */
+  vocabulary: Vocabulary;
   genreCount: number;
   genreMinTracks: number;
   genrePlaylistSize: number;
@@ -187,7 +196,7 @@ type Source = Partial<Record<EnvName, string>>;
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-const FILE_KEYS = new Set(['users', 'genres', 'hooks', 'settings', 'covers']);
+const FILE_KEYS = new Set(['users', 'genres', 'genreDefinitions', 'hooks', 'settings', 'covers']);
 const HOOK_KEYS = new Set([
   'name',
   'events',
@@ -507,6 +516,22 @@ function parseDay(value: string | undefined): number | 'daily' {
  * Takes the environment as a parameter so tests can build configs without touching
  * `process.env`.
  */
+/** The shipped genre definitions with the config file's on top; problems are config errors. */
+function parseVocabulary(value: unknown): Vocabulary {
+  try {
+    const definitions =
+      value === undefined
+        ? defaultDefinitions()
+        : mergeDefinitions(defaultDefinitions(), value, 'genreDefinitions');
+    return value === undefined ? defaultVocabulary() : new Vocabulary(definitions);
+  } catch (error) {
+    if (error instanceof VocabularyError) {
+      throw new ConfigError(error.message);
+    }
+    throw error;
+  }
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const fromEnv: Source = {};
   for (const key of ENV_VARS) {
@@ -590,6 +615,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
 
   const genres = parseGenres(file.genres);
+  const vocabulary = parseVocabulary(file.genreDefinitions);
   const genreModeRaw = read.string('SD_GENRE_MODE', genres.length > 0 ? 'list' : 'auto');
   if (genreModeRaw !== 'auto' && genreModeRaw !== 'list' && genreModeRaw !== 'off') {
     throw new ConfigError(`SD_GENRE_MODE must be auto, list or off, got "${genreModeRaw}"`);
@@ -679,6 +705,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxPerArtist: read.int('SD_MAX_PER_ARTIST', 2, 1, 50),
     genreMode: genreModeRaw,
     genres,
+    vocabulary,
     genreCount: read.int('SD_GENRE_PLAYLISTS', 4, 0, 20),
     genreMinTracks: read.int('SD_GENRE_MIN_TRACKS', 15, 1, 500),
     genrePlaylistSize: read.int('SD_GENRE_PLAYLIST_SIZE', 20, 1, 500),

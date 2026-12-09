@@ -12,6 +12,7 @@ import {
 } from '../src/discovery/build.ts';
 import type { Candidate } from '../src/discovery/candidates.ts';
 import { matchKey } from '../src/discovery/normalize.ts';
+import { defaultDefinitions, mergeDefinitions, Vocabulary } from '../src/discovery/vocabulary.ts';
 
 const candidate = (artist: string, title: string, genre?: string): Candidate => ({
   artist,
@@ -284,4 +285,23 @@ test("the era rule uses the store's original year when ListenBrainz names a reis
   // A cache miss leaves the ListenBrainz year, and so the bucket, as it was.
   const miss = await eraPlaylists(() => null);
   assert.deepEqual([miss.classic, miss.pop], [0, 3]);
+});
+
+test('a genre playlist uses the configured vocabulary, user definitions included', async () => {
+  const vocabulary = new Vocabulary(
+    mergeDefinitions(
+      defaultDefinitions(),
+      [{ name: 'Shoegaze', tags: ['shoegaze'], before: 'Indie' }],
+      'g',
+    ),
+  );
+  const candidates = ['A', 'B', 'C'].map((artist) => candidate(artist, '1', 'shoegaze'));
+  const result = await buildPlaylists(
+    input({
+      candidates,
+      vocabulary,
+      options: { ...input().options, playlistSize: 0, genreMode: 'list', genres: ['Shoegaze'] },
+    }),
+  );
+  assert.equal(result.playlists.find((p) => p.id === 'pl-discover-shoegaze')?.trackIds.length, 3);
 });

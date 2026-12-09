@@ -341,6 +341,8 @@ Classical, Reggae, Latin, Soundtrack and World. A track goes to the bucket of it
 MusicBrainz genre; "rock" alone sides with Hard Rock or Classic Rock when the track has either,
 "pop rock" counts as Pop, and a pop record from 1989 or earlier that is also tagged "soft rock"
 or similar goes to Classic Rock (dated by the earliest of the ListenBrainz and store years).
+The buckets are data (`genres/default.json`); `genreDefinitions` in the config file adds,
+replaces or reorders them. See [docs/PLAYLISTS.md](docs/PLAYLISTS.md).
 
 ### Admin endpoints
 

@@ -13,6 +13,7 @@
 import type { Playlist, Track } from '../catalog/types.ts';
 import { candidateKey, pickDiverse, type Candidate } from './candidates.ts';
 import { findBucket, primaryBucket } from './genre.ts';
+import type { Vocabulary } from './vocabulary.ts';
 
 export const DISCOVER_WEEKLY = { id: 'pl-discover-weekly', name: 'Discover Weekly' };
 export const EXPLORATION = { id: 'pl-weekly-exploration', name: 'Weekly Exploration' };
@@ -68,6 +69,8 @@ export interface BuildInput {
    * store's year is used when it is earlier (see `bucketFor`).
    */
   cachedYear?: (candidate: Candidate) => number | null;
+  /** The genre definitions; the shipped ones when not given. */
+  vocabulary?: Vocabulary;
   options: BuildOptions;
 }
 
@@ -98,7 +101,7 @@ function bucketFor(candidate: Candidate, input: BuildInput, track?: Track): stri
     (year): year is number => typeof year === 'number' && year > 0,
   );
   const year = years.length > 0 ? Math.min(...years) : null;
-  return primaryBucket(candidate.tags, candidate.genre ?? track?.genre, year);
+  return primaryBucket(candidate.tags, candidate.genre ?? track?.genre, year, input.vocabulary);
 }
 
 /**
@@ -242,7 +245,7 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
   if (options.genreMode !== 'off') {
     const explicit = options.genreMode === 'list';
     const order = explicit
-      ? options.genres.map((genre) => findBucket(genre) ?? genre)
+      ? options.genres.map((genre) => findBucket(genre, input.vocabulary) ?? genre)
       : [...new Set([...input.previousGenres, ...input.rankedGenres])];
     const limit = explicit ? order.length : options.genreCount;
     for (const bucket of order) {

@@ -3,6 +3,7 @@
  * and the merge that interleaves sources into one ranked list.
  */
 import { primaryBucket, type TagScopes } from './genre.ts';
+import type { Vocabulary } from './vocabulary.ts';
 import { matchKey, normalizeName } from './normalize.ts';
 import type {
   LbPlaylistTrack,
@@ -54,8 +55,9 @@ export function recordingMbidFromIdentifier(
 /** The genre bucket of a candidate: its curated tags and year, else its store genre. */
 export function candidateBucket(
   candidate: Pick<Candidate, 'tags' | 'genre' | 'year'>,
+  vocabulary?: Vocabulary,
 ): string | null {
-  return primaryBucket(candidate.tags, candidate.genre, candidate.year);
+  return primaryBucket(candidate.tags, candidate.genre, candidate.year, vocabulary);
 }
 
 export function candidateKey(candidate: Pick<Candidate, 'artist' | 'title'>): string {

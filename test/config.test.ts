@@ -159,3 +159,55 @@ test('a data directory the process cannot write is a clear start-up error', () =
     chmodSync(locked, 0o755);
   }
 });
+
+function withFile(content: unknown): ReturnType<typeof loadConfig> {
+  const file = path.join(dir, `genres-${Math.random().toString(36).slice(2)}.json`);
+  writeFileSync(file, JSON.stringify(content));
+  return loadConfig({ ...base, SD_CONFIG_FILE: file });
+}
+
+test('genre definitions in the config file add, override and place definitions', async () => {
+  const { bucketOf } = await import('../src/discovery/genre.ts');
+  const config = withFile({
+    genreDefinitions: [
+      // A new definition placed ahead of Indie, so shoegaze leaves Indie.
+      { name: 'Shoegaze', tags: ['shoegaze', 'dream pop'], before: 'Indie' },
+      // An existing one, replaced where it stands.
+      { name: 'Indie', tags: ['indie', 'jangle pop'] },
+      // A new one with no place: lowest precedence.
+      { name: 'City Pop', tags: ['city pop'] },
+    ],
+  });
+  const names = config.vocabulary.names;
+  assert.equal(names.indexOf('Shoegaze') + 1, names.indexOf('Indie'));
+  assert.equal(names.at(-1), 'City Pop');
+  assert.equal(names.length, 21);
+  assert.equal(bucketOf('shoegaze', config.vocabulary), 'Shoegaze');
+  assert.equal(bucketOf('dream pop', config.vocabulary), 'Shoegaze');
+  assert.equal(bucketOf('twee pop', config.vocabulary), 'Pop', 'the override dropped "twee"');
+  // "city pop" matches Pop's "pop" first: precedence decides, and a later definition loses.
+  assert.equal(bucketOf('city pop', config.vocabulary), 'Pop');
+  // Without a config file the shipped vocabulary is used.
+  assert.equal(loadConfig(base).vocabulary.names.length, 19);
+});
+
+test('a bad genre definition is a config error naming it', () => {
+  const refuse = (genreDefinitions: unknown, pattern: RegExp) => {
+    const file = path.join(dir, `bad-genres-${Math.random().toString(36).slice(2)}.json`);
+    writeFileSync(file, JSON.stringify({ genreDefinitions }));
+    assert.match(error({ SD_CONFIG_FILE: file }), pattern);
+  };
+  refuse(
+    [{ name: 'Chill', tags: ['/[/'] }],
+    /genre definition "Chill": "\/\[\/" is not a valid pattern/,
+  );
+  refuse(
+    [{ name: 'Chill', tags: ['ambient'], before: 'Nowhere' }],
+    /"Chill".*"Nowhere" is not a definition/,
+  );
+  refuse(
+    [{ name: 'Chill', tags: ['ambient'], before: 'Pop', after: 'Rock' }],
+    /"Chill".*either "before" or "after"/,
+  );
+  refuse({ name: 'Chill' }, /genreDefinitions must be a list/);
+});
