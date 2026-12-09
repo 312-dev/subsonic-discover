@@ -10,12 +10,16 @@
  *
  * or the user's top genres, each its own playlist: { "auto": "topGenres", "count": 4 }.
  *
+ * Any entry may reset on its own day: "refresh": { "day": "fri", "hour": 5 } ("hour" is
+ * optional); without it the playlist follows SD_REFRESH_DAY and SD_REFRESH_HOUR.
+ *
  * The name defaults to "Discover: <Genre>" for one genre, and the id to "pl-" and the name
  * in lower case with dashes, so "Discover: Hip Hop" is "pl-discover-hip-hop", the id clients
  * have pinned. Size and minimum default to SD_GENRE_PLAYLIST_SIZE and SD_GENRE_MIN_TRACKS.
  */
 import { genrePlaylistId, genrePlaylistName, type GenrePlaylistSpec } from './build.ts';
 import { findBucket } from './genre.ts';
+import { parseScheduleDay } from '../scheduler.ts';
 import type { Vocabulary } from './vocabulary.ts';
 
 /** A playlist definition problem; the message names the entry. */
@@ -38,7 +42,39 @@ const KEYS = new Set([
   'shared',
   'seeds',
   'tagRadio',
+  'refresh',
 ]);
+
+/** `"refresh": { "day": "fri", "hour": 5 }`, the hour optional; undefined when not given. */
+function parseRefresh(
+  value: unknown,
+  label: string,
+): { day: number | 'daily'; hour: number | null } | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const record = value as Record<string, unknown> | null;
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    throw new PlaylistSpecError(`${label}: "refresh" must be { "day": "fri", "hour": 5 }`);
+  }
+  for (const key of Object.keys(record)) {
+    if (key !== 'day' && key !== 'hour') {
+      throw new PlaylistSpecError(`${label}: "refresh.${key}" is not a setting`);
+    }
+  }
+  const day = typeof record.day === 'string' ? parseScheduleDay(record.day) : null;
+  if (day === null) {
+    throw new PlaylistSpecError(`${label}: "refresh.day" must be a weekday (mon..sun) or "daily"`);
+  }
+  const hour = record.hour;
+  if (
+    hour !== undefined &&
+    (typeof hour !== 'number' || !Number.isInteger(hour) || hour < 0 || hour > 23)
+  ) {
+    throw new PlaylistSpecError(`${label}: "refresh.hour" must be a whole number from 0 to 23`);
+  }
+  return { day, hour: (hour as number | undefined) ?? null };
+}
 
 export interface PlaylistDefaults {
   size: number;
@@ -125,7 +161,7 @@ function parseEntry(
       throw new PlaylistSpecError(`${where}: "auto" must be "topGenres"`);
     }
     for (const key of Object.keys(record)) {
-      if (!['auto', 'count', 'size', 'minTracks'].includes(key)) {
+      if (!['auto', 'count', 'size', 'minTracks', 'refresh'].includes(key)) {
         throw new PlaylistSpecError(`${where}: "${key}" is not a setting of an "auto" entry`);
       }
     }
@@ -134,6 +170,7 @@ function parseEntry(
       count: count(record.count, where, 'count', 4, 1),
       size: count(record.size, where, 'size', defaults.size, 1),
       minTracks: count(record.minTracks, where, 'minTracks', defaults.minTracks, 0),
+      ...withRefresh(parseRefresh(record.refresh, where)),
     };
   }
   for (const key of Object.keys(record)) {
@@ -207,7 +244,14 @@ function parseEntry(
     color: (record.color as string | undefined) ?? null,
     seeds: count(record.seeds, label, 'seeds', 5, 0),
     tagRadio: record.tagRadio !== false,
+    ...withRefresh(parseRefresh(record.refresh, label)),
   };
+}
+
+function withRefresh(refresh: { day: number | 'daily'; hour: number | null } | undefined): {
+  refresh?: { day: number | 'daily'; hour: number | null };
+} {
+  return refresh ? { refresh } : {};
 }
 
 /**
@@ -220,7 +264,7 @@ function parseNewReleases(
   defaults: PlaylistDefaults,
 ): GenrePlaylistSpec {
   for (const key of Object.keys(record)) {
-    if (!['newReleases', 'name', 'id', 'minTracks', 'color'].includes(key)) {
+    if (!['newReleases', 'name', 'id', 'minTracks', 'color', 'refresh'].includes(key)) {
       throw new PlaylistSpecError(`${where}: "${key}" is not a setting of a "newReleases" entry`);
     }
   }
@@ -262,6 +306,7 @@ function parseNewReleases(
     minListens: count(s.minListens, label, 'newReleases.minListens', 1, 0),
     minTracks: count(record.minTracks, label, 'minTracks', 1, 0),
     color: (record.color as string | undefined) ?? null,
+    ...withRefresh(parseRefresh(record.refresh, label)),
   };
 }
 

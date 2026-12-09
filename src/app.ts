@@ -15,11 +15,22 @@ import {
   createServices,
   heldLock,
   isRetryable,
+  lastScheduleRun,
   RefreshBusyError,
   RefreshJob,
   type Services,
 } from './refresh.ts';
-import { Backoff, previousRun, REFRESH_RETRY_MS, Scheduler, WALK_RETRY_MS } from './scheduler.ts';
+import {
+  Backoff,
+  formatSchedule,
+  nextRun,
+  previousRun,
+  REFRESH_RETRY_MS,
+  ScheduleSet,
+  scheduleKey,
+  WALK_RETRY_MS,
+} from './scheduler.ts';
+import { scheduleGroups, scheduleOfPlaylist, type RefreshScope } from './discovery/schedules.ts';
 import { removeOwned } from './owned-sweep.ts';
 import { buildLibraryIndex } from './sources/library.ts';
 import { readListenState } from './sources/listen-index.ts';
@@ -58,7 +69,7 @@ export interface App {
   hooks: HookDispatcher;
   refresh: RefreshJob;
   services: Services;
-  scheduler: Scheduler;
+  scheduler: ScheduleSet;
   /** Starts a refresh; a failure from an outage schedules a retry. Settles when it ends. */
   startRefresh(reason: string): Promise<void>;
   /** Reads the library now and removes bought tracks from the playlists; returns their ids. */
@@ -116,12 +127,20 @@ function sendJson(res: ServerResponse, status: number, value: unknown): void {
   send(res, status, 'application/json; charset=utf-8', JSON.stringify(value, null, 2));
 }
 
+const iso = (at: number): string | null => (at > 0 ? new Date(at).toISOString() : null);
+
+/** A playlist's next reset on its schedule. */
+function nextReset(id: string, config: Config): string {
+  const schedule = scheduleOfPlaylist(id, config);
+  return nextRun(new Date(), schedule.day, schedule.hour).toISOString();
+}
+
 function statusOf(parts: {
   db: Db;
   config: Config;
   catalog: Catalog;
   refresh: RefreshJob;
-  scheduler: Scheduler;
+  scheduler: ScheduleSet;
   hooks: HookDispatcher;
   retry: Backoff;
   walkRetry: Backoff;
@@ -145,6 +164,13 @@ function statusOf(parts: {
       running: refresh.running,
       phase: refresh.phase,
       nextScheduled: scheduler.next?.toISOString() ?? null,
+      /** Each schedule in use, its playlists' next reset and when it last ran. */
+      schedules: scheduler.schedules.map((schedule) => ({
+        schedule: formatSchedule(schedule),
+        key: scheduleKey(schedule),
+        next: nextRun(new Date(), schedule.day, schedule.hour).toISOString(),
+        lastRun: iso(lastScheduleRun(db, scheduleKey(schedule))),
+      })),
       lastCommitted: cycle ? new Date(cycle.finishedAt).toISOString() : null,
       lastFailure: lastFailed
         ? { at: new Date(lastFailed.finished_at).toISOString(), error: lastFailed.error }
@@ -158,6 +184,9 @@ function statusOf(parts: {
       id: playlist.id,
       name: playlist.name,
       songs: playlist.trackIds.length,
+      /** When it was last rebuilt and when it next resets, on its own schedule. */
+      lastReset: iso(playlist.builtAt ?? cycle?.finishedAt ?? 0),
+      nextReset: nextReset(playlist.id, config),
       /** Where its tracks came from: pool, personal, tag radio, new releases. */
       from: cycle?.stats?.provenance?.[playlist.name] ?? null,
     })),
@@ -215,13 +244,17 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     templates: new TemplateStore(path.join(config.dataDir, 'templates')),
   });
 
-  const retryTask = () => void startRefresh('retry');
-  // A retry that would land after the next scheduled refresh is left to that refresh.
-  const retry = new Backoff(
-    options.retryDelaysMs ?? REFRESH_RETRY_MS,
-    retryTask,
-    () => scheduler.next,
-  );
+  const retryTask = () => void startRefresh('retry', retryScope);
+  // A retry that would land after the next scheduled run of the playlists that failed is
+  // left to that run; a run of another schedule does not rebuild them.
+  const retryLimit = (): Date | null => {
+    const keys = keysOf(retryScope);
+    const nexts = scheduleGroups(config)
+      .filter((schedule) => keys.includes(scheduleKey(schedule)))
+      .map((schedule) => nextRun(new Date(), schedule.day, schedule.hour).getTime());
+    return nexts.length > 0 ? new Date(Math.max(...nexts)) : scheduler.next;
+  };
+  const retry = new Backoff(options.retryDelaysMs ?? REFRESH_RETRY_MS, retryTask, retryLimit);
   const walkRetry = new Backoff(options.walkRetryDelaysMs ?? WALK_RETRY_MS, () => {
     refresh.resumeWalk().then(
       (done) => {
@@ -252,8 +285,10 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     }
   };
 
-  const startRefresh = (reason: string): Promise<void> =>
-    refresh.start(reason).then(
+  /** The scope of the refresh a retry repeats: the last one that failed. */
+  let retryScope: RefreshScope = { kind: 'all' };
+  const startRefresh = (reason: string, scope: RefreshScope = { kind: 'all' }): Promise<void> =>
+    refresh.start(reason, scope).then(
       () => {
         if (retry.attempt > 0) {
           log.info('refresh succeeded after an earlier failure; retries stopped');
@@ -263,7 +298,7 @@ export function createApp(config: Config, options: AppOptions = {}): App {
       },
       (error: unknown) => {
         if (error instanceof RefreshBusyError) {
-          const at = waitForLock(reason, error.until);
+          const at = waitForLock(reason, error.until, scope);
           log.info(`refresh waits for another process's lock; trying again at ${at.toISOString()}`);
           return;
         }
@@ -272,6 +307,7 @@ export function createApp(config: Config, options: AppOptions = {}): App {
           retry.succeeded();
           return;
         }
+        retryScope = scope;
         const at = retry.failed((error as Error).message);
         if (at) {
           log.warn(
@@ -279,18 +315,25 @@ export function createApp(config: Config, options: AppOptions = {}): App {
           );
         } else {
           log.warn(
-            `refresh failed; the next scheduled refresh (${scheduler.next?.toISOString()}) will try again`,
+            `refresh failed; the next scheduled run of these playlists (${retryLimit()?.toISOString()}) will try again`,
           );
         }
       },
     );
+  /** The schedule keys a scope rebuilds in full; for named playlists, none. */
+  const keysOf = (scope: RefreshScope): string[] =>
+    scope.kind === 'all'
+      ? scheduleGroups(config).map(scheduleKey)
+      : scope.kind === 'schedules'
+        ? scope.keys
+        : [];
   /**
    * A refresh blocked by another process's lock runs again once that lock expires. A holder
    * that is still working renews its lock, and the attempt then waits again. If the holder
-   * committed a cycle meanwhile, that cycle is this week's and the attempt is dropped.
+   * rebuilt the same schedules meanwhile, the attempt is dropped.
    */
   let lockTimer: NodeJS.Timeout | null = null;
-  const waitForLock = (reason: string, until: number): Date => {
+  const waitForLock = (reason: string, until: number, scope: RefreshScope): Date => {
     const blockedAt = Date.now();
     const at = new Date(Math.max(until, blockedAt) + LOCK_GRACE_MS);
     if (lockTimer) {
@@ -298,31 +341,40 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     }
     lockTimer = setTimeout(() => {
       lockTimer = null;
-      const committed = latestCycle(db)?.finishedAt ?? 0;
-      if (committed >= blockedAt) {
-        log.info(
-          `refresh not needed: another process committed one at ${new Date(committed).toISOString()}`,
-        );
+      const keys = keysOf(scope);
+      const done =
+        keys.length > 0
+          ? keys.every((key) => lastScheduleRun(db, key) >= blockedAt)
+          : (latestCycle(db)?.finishedAt ?? 0) >= blockedAt;
+      if (done) {
+        log.info('refresh not needed: another process rebuilt the same playlists meanwhile');
         catalog.reload();
         return;
       }
-      void startRefresh(reason);
+      void startRefresh(reason, scope);
     }, at.getTime() - Date.now());
     lockTimer.unref();
     return at;
   };
-  const scheduler = new Scheduler(
-    config.refreshDay,
-    config.refreshHour,
-    () => void startRefresh('schedule'),
-  );
+  const scheduler = new ScheduleSet(scheduleGroups(config), (schedule) => {
+    void startRefresh('schedule', { kind: 'schedules', keys: [scheduleKey(schedule)] });
+  });
 
-  /** Decides whether to refresh at start, acts on it, and returns the decision for the log. */
+  /**
+   * Decides whether to refresh at start, acts on it, and returns the decision for the log.
+   * Each schedule is checked on its own: one whose last run is older than its most recent
+   * scheduled time was missed, and only the missed schedules' playlists are rebuilt.
+   */
   const startupRefresh = (): string => {
     const next = scheduler.next?.toISOString() ?? 'not scheduled';
-    const last = catalog.cycle?.finishedAt ?? 0;
-    const due = previousRun(new Date(), config.refreshDay, config.refreshHour).getTime();
-    if (catalog.cycle && last >= due) {
+    const now = new Date((options.now ?? Date.now)());
+    const missed = scheduleGroups(config).filter(
+      (schedule) =>
+        lastScheduleRun(db, scheduleKey(schedule)) <
+        previousRun(now, schedule.day, schedule.hour).getTime(),
+    );
+    if (catalog.cycle && missed.length === 0) {
+      const last = catalog.cycle.finishedAt;
       return `skipped because the catalog is current (last refresh ${new Date(last).toISOString()}; next ${next})`;
     }
     if (!config.refreshOnStart) {
@@ -331,19 +383,25 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     if (!config.listenbrainzUser) {
       return 'skipped because SD_LISTENBRAINZ_USER is not set';
     }
+    const scope: RefreshScope = catalog.cycle
+      ? { kind: 'schedules', keys: missed.map(scheduleKey) }
+      : { kind: 'all' };
     const [reason, why] = catalog.cycle
-      ? ['missed-schedule', 'the last scheduled refresh was missed']
+      ? [
+          'missed-schedule',
+          `the last scheduled refresh was missed for ${missed.map(formatSchedule).join(', ')}`,
+        ]
       : ['first-run', 'no discovery data yet; the first history walk takes several minutes'];
     const lock = heldLock(db);
     if (lock) {
-      const at = waitForLock(reason, lock.expiresAt);
+      const at = waitForLock(reason, lock.expiresAt, scope);
       return (
         `scheduled for ${at.toISOString()} because another process holds the refresh lock ` +
         `until ${new Date(lock.expiresAt).toISOString()} (${why}; a container removed ` +
         `mid-refresh leaves its lock behind)`
       );
     }
-    void startRefresh(reason);
+    void startRefresh(reason, scope);
     return `started (${why})`;
   };
 

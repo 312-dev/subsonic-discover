@@ -23,6 +23,10 @@ First release.
   password, token and API key auth.
 - Stream relay with Range support and one re-lookup of expired preview links.
 - New Releases playlist type: the last week's releases from artists you listen to.
+- Per-playlist reset days: `"refresh": { "day": "fri", "hour": 5 }` in a playlist definition;
+  a run rebuilds only the playlists due and keeps the rest as served, start-up catches up each
+  missed schedule on its own, `refresh --playlist ID` and `--schedule DAY`, each playlist's
+  last and next reset in `status`, and a description that ends with when it resets.
 - Genres as data: `genres/default.json`, extended or replaced by `genreDefinitions` in
   `config.json`, and `classify` to see which genre a record lands in and why.
 - Candidate lanes sized from the places the playlists ask for, with `SD_RECOMMENDATIONS`,

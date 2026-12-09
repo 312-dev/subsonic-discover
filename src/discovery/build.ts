@@ -19,6 +19,7 @@ import {
   type Candidate,
 } from './candidates.ts';
 import { primaryBucket, strongestTagIn, type YearEvidence } from './genre.ts';
+import { AUTO_UNIT, unitOf, unitOfPlaylist } from './schedules.ts';
 import type { Vocabulary } from './vocabulary.ts';
 
 export const DISCOVER_WEEKLY = { id: 'pl-discover-weekly', name: 'Discover Weekly' };
@@ -41,7 +42,7 @@ export function genrePlaylistName(bucket: string): string {
  * `genre` entry is one playlist of one or more genre buckets; an `auto` entry stands for the
  * user's top `count` genres, each its own playlist, skipping genres a `genre` entry covers.
  */
-export type GenrePlaylistSpec =
+export type GenrePlaylistSpec = (
   | {
       kind: 'genre';
       id: string;
@@ -74,7 +75,14 @@ export type GenrePlaylistSpec =
       minListens: number;
       minTracks: number;
       color: string | null;
-    };
+    }
+) & {
+  /**
+   * When this playlist resets, if not on the global schedule (`SD_REFRESH_DAY`): a weekday or
+   * "daily", and an hour (null: `SD_REFRESH_HOUR`).
+   */
+  refresh?: { day: number | 'daily'; hour: number | null } | null;
+};
 
 export interface BuildOptions {
   playlistSize: number;
@@ -123,6 +131,13 @@ export interface BuildInput {
    * "personal: not accepted"), for the refresh log.
    */
   passedOver?: Map<string, number>;
+  /**
+   * The units to rebuild (see schedules.ts); all when not given. The others keep their
+   * playlists from `carried` as they are, and their tracks are not offered again elsewhere.
+   */
+  rebuild?: Set<string>;
+  /** The served playlists of the previous cycle and their tracks, for units not rebuilt. */
+  carried?: { playlists: Playlist[]; tracks: Map<string, Track> };
   options: BuildOptions;
 }
 
@@ -138,6 +153,8 @@ export interface BuildResult {
   poolAfterWeekly: Record<string, { candidates: number; tags: Record<string, number> }>;
   /** Track id to the key of the candidate it was resolved from, for the never-repeat table. */
   candidateKeys: Map<string, string>;
+  /** The ids of the playlists built this run; the rest were carried over unchanged. */
+  rebuilt: Set<string>;
 }
 
 interface Picker {
@@ -334,13 +351,17 @@ export function catalogSize(playlists: Playlist[], pinnedIds: Set<string>): numb
  * that swaps thirty tracks for thirty others keeps the count, so the client would never see
  * the new playlists. When the count would be unchanged this removes one track that appears
  * only in Earlier picks; failing that it adds one spare earlier track; failing that it drops
- * the last unique track of Discover Weekly. Returns the final count.
+ * the last unique track of the first playlist that has more than one. Only playlists this run
+ * rebuilt (`mutable`) are changed; carried ones stay as they were served. Returns the final
+ * count, which can stay equal when no rebuilt playlist has a track to spare.
  */
 export function ensureCountChanges(
   playlists: Playlist[],
   pinnedIds: Set<string>,
   previousCount: number,
   spareEarlier: string[],
+  /** The playlists that may change: those rebuilt this run (all when not given). */
+  mutable: (id: string) => boolean = () => true,
 ): number {
   let count = catalogSize(playlists, pinnedIds);
   if (count !== previousCount || previousCount === 0) {
@@ -354,7 +375,9 @@ export function ensureCountChanges(
   }
   const removable = (id: string) => occurrences.get(id) === 1 && !pinnedIds.has(id);
 
-  const earlier = playlists.find((playlist) => playlist.id === EARLIER_PICKS.id);
+  const earlier = playlists.find(
+    (playlist) => playlist.id === EARLIER_PICKS.id && mutable(playlist.id),
+  );
   if (earlier) {
     const index = earlier.trackIds.findLastIndex(removable);
     if (index !== -1) {
@@ -367,7 +390,11 @@ export function ensureCountChanges(
       return catalogSize(playlists, pinnedIds);
     }
   }
-  for (const playlist of playlists) {
+  // A playlist is not emptied for this: that would unpublish it. A run that rebuilt only
+  // one-track playlists leaves the count as it is.
+  for (const playlist of playlists.filter(
+    (entry) => mutable(entry.id) && entry.trackIds.length > 1,
+  )) {
     const index = playlist.trackIds.findLastIndex(removable);
     if (index !== -1) {
       playlist.trackIds.splice(index, 1);
@@ -387,15 +414,59 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     candidateKeys: new Map(),
   };
   const playlists: Playlist[] = [];
+  const settings = {
+    refreshDay: 1 as number | 'daily',
+    refreshHour: 0,
+    genrePlaylists: options.genrePlaylists,
+    explorationPlaylist: options.explorationPlaylist,
+  };
+  const rebuilds = (unit: string) => !input.rebuild || input.rebuild.has(unit);
+  const rebuilt = new Set<string>();
+  // Playlists not rebuilt stay as they are, and their tracks are taken: no other playlist
+  // repeats a track that is still served.
+  const carriedOf = (unit: string) =>
+    (input.carried?.playlists ?? []).filter(
+      (playlist) => unitOfPlaylist(playlist.id, settings) === unit,
+    );
+  for (const playlist of input.carried?.playlists ?? []) {
+    const unit = unitOfPlaylist(playlist.id, settings);
+    if (unit === null || rebuilds(unit)) {
+      continue;
+    }
+    for (const id of playlist.trackIds) {
+      const track = input.carried?.tracks.get(id);
+      picker.used.add(id);
+      if (track) {
+        picker.usedKeys.add(`track:${track.matchKey}`);
+        picker.tracks.set(id, track);
+      }
+    }
+  }
+  const keep = (unit: string): boolean => {
+    if (rebuilds(unit)) {
+      return false;
+    }
+    playlists.push(...carriedOf(unit).map((playlist) => ({ ...playlist })));
+    return true;
+  };
 
   // Discover Weekly.
-  const weekly = await fill(
-    picker,
-    input.candidates,
-    options.playlistSize,
-    options.maxPerArtist,
-    input,
-  );
+  if (!keep(DISCOVER_WEEKLY.id)) {
+    const weekly = await fill(
+      picker,
+      input.candidates,
+      options.playlistSize,
+      options.maxPerArtist,
+      input,
+    );
+    playlists.push({
+      ...DISCOVER_WEEKLY,
+      comment:
+        '30 second previews of tracks you do not own, picked from your ListenBrainz listening',
+      trackIds: weekly.map((track) => track.id),
+    });
+    rebuilt.add(DISCOVER_WEEKLY.id);
+  }
   const poolAfterWeekly: BuildResult['poolAfterWeekly'] = {};
   for (const candidate of input.candidates) {
     const bucket = picker.usedKeys.has(candidateKey(candidate))
@@ -408,12 +479,6 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
       entry.tags[tag] = (entry.tags[tag] ?? 0) + 1;
     }
   }
-  playlists.push({
-    ...DISCOVER_WEEKLY,
-    comment: '30 second previews of tracks you do not own, picked from your ListenBrainz listening',
-    trackIds: weekly.map((track) => track.id),
-  });
-
   // Genre playlists, in definition order. An "auto" entry becomes one playlist per top genre
   // that no fixed entry covers, previous weeks' genres first so pinned rows survive.
   const fixed = new Set(
@@ -422,6 +487,17 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
   /** The buckets of the genre playlists built, in order. */
   const chosen: string[] = [];
   for (const spec of options.genrePlaylists) {
+    if (keep(unitOf(spec))) {
+      if (spec.kind === 'genre') {
+        chosen.push(...spec.genres.filter((genre) => !chosen.includes(genre)));
+      }
+      if (spec.kind === 'auto') {
+        chosen.push(
+          ...carriedOf(AUTO_UNIT).map((playlist) => playlist.name.replace(/^Discover: /, '')),
+        );
+      }
+      continue;
+    }
     if (spec.kind === 'newReleases') {
       const tracks = await fill(picker, input.newReleases ?? [], spec.size, spec.perArtist, input);
       if (tracks.length >= spec.minTracks) {
@@ -431,6 +507,7 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
           comment: `30 second previews: new releases of the last ${spec.days} days from artists you listen to`,
           trackIds: tracks.map((track) => track.id),
         });
+        rebuilt.add(spec.id);
       } else {
         for (const track of tracks) {
           picker.used.delete(track.id);
@@ -443,6 +520,7 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
       const playlist = await makeGenrePlaylist(spec, picker, input);
       if (playlist) {
         playlists.push(playlist);
+        rebuilt.add(playlist.id);
         chosen.push(...spec.genres.filter((genre) => !chosen.includes(genre)));
       }
       continue;
@@ -474,6 +552,7 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
       );
       if (playlist) {
         playlists.push(playlist);
+        rebuilt.add(playlist.id);
         chosen.push(bucket);
         made += 1;
       }
@@ -481,7 +560,7 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
   }
 
   // Pass-through of the user's ListenBrainz Weekly Exploration.
-  if (options.explorationPlaylist) {
+  if (options.explorationPlaylist && !keep(EXPLORATION.id)) {
     const tracks = await fill(
       picker,
       input.exploration,
@@ -494,29 +573,34 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
       comment: 'Your ListenBrainz Weekly Exploration, without tracks you own or have heard',
       trackIds: tracks.map((track) => track.id),
     });
+    rebuilt.add(EXPLORATION.id);
   }
 
   // Earlier picks: last cycle's tracks that are still worth offering.
-  const earlierPool = input.previousTracks.filter(
-    (track) => !picker.used.has(track.id) && input.accept(track, 'earlier'),
-  );
-  const earlier = pickDiverse(
-    earlierPool,
-    (track) => track.artist,
-    options.earlierPicks,
-    options.maxPerArtist,
-  );
-  for (const track of earlier) {
-    picker.tracks.set(track.id, track);
-  }
-  playlists.push({
-    ...EARLIER_PICKS,
-    comment: 'Tracks from the previous refresh',
-    trackIds: earlier.map((track) => track.id),
-  });
-  const spare = earlierPool.filter((track) => !earlier.includes(track));
-  for (const track of spare.slice(0, 1)) {
-    picker.tracks.set(track.id, track);
+  let spare: Track[] = [];
+  if (!keep(EARLIER_PICKS.id)) {
+    const earlierPool = input.previousTracks.filter(
+      (track) => !picker.used.has(track.id) && input.accept(track, 'earlier'),
+    );
+    const earlier = pickDiverse(
+      earlierPool,
+      (track) => track.artist,
+      options.earlierPicks,
+      options.maxPerArtist,
+    );
+    for (const track of earlier) {
+      picker.tracks.set(track.id, track);
+    }
+    playlists.push({
+      ...EARLIER_PICKS,
+      comment: 'Tracks from the previous refresh',
+      trackIds: earlier.map((track) => track.id),
+    });
+    spare = earlierPool.filter((track) => !earlier.includes(track));
+    for (const track of spare.slice(0, 1)) {
+      picker.tracks.set(track.id, track);
+    }
+    rebuilt.add(EARLIER_PICKS.id);
   }
 
   const songCount = ensureCountChanges(
@@ -524,6 +608,7 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     input.pinnedIds,
     input.previousSongCount,
     spare.slice(0, 1).map((track) => track.id),
+    (id) => rebuilt.has(id),
   );
 
   return {
@@ -534,5 +619,6 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     songCount,
     candidateKeys: picker.candidateKeys,
     poolAfterWeekly,
+    rebuilt,
   };
 }

@@ -36,6 +36,8 @@ export interface Playlist {
   name: string;
   comment: string;
   trackIds: string[];
+  /** When the playlist was last rebuilt; null in cycles from before per-playlist schedules. */
+  builtAt?: number | null;
 }
 
 /** One committed refresh: its playlists, in display order. */
@@ -61,6 +63,13 @@ export interface RefreshStats {
    * radio for the genre) and `new releases`.
    */
   provenance?: Record<string, Record<string, number>>;
+  /**
+   * The schedules this run rebuilt in full (`scheduleKey`, such as "fri-05"), and the
+   * playlists it rebuilt; the rest were carried over. Missing in runs that rebuilt everything
+   * before per-playlist schedules.
+   */
+  schedules?: string[];
+  rebuilt?: string[];
   songCount: number;
   previousSongCount: number;
   libraryTracks: number | null;

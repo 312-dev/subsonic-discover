@@ -12,6 +12,9 @@ albums and artists derived from the current playlists, and the playlists themsel
 - **Albums and artists** are built from those songs, so most albums hold one or two tracks.
 - **Playlists** are read-only and owned by the logged-in user. Their ids never change:
   `pl-discover-weekly`, `pl-discover-<genre>`, `pl-weekly-exploration`, `pl-earlier-picks`.
+  Each playlist's `comment` (in `getPlaylists` and `getPlaylist`) says what it is and ends
+  with when it resets, such as "Updates every Friday.". The API defines `comment` as the
+  playlist's description; where a client shows it, if at all, is up to the client.
 - **Cover art** for songs, albums and artists carries the preview badge unless
   `SD_BADGE=false`. Playlist covers are drawn from a cover template (see
   [COVERS.md](COVERS.md)); with `SD_COVER_TEMPLATE=none` they are a 2x2 mosaic with the badge.

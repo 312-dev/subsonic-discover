@@ -213,7 +213,10 @@ test('a refresh waiting on a lock is dropped when the holder commits a cycle fir
     )
     .run(Date.now() - 1000, Date.now());
   await until(
-    () => logged.some((line) => /refresh not needed: another process committed one/.test(line)),
+    () =>
+      logged.some((line) =>
+        /refresh not needed: another process rebuilt the same playlists/.test(line),
+      ),
     'the waiting refresh to be dropped',
   );
   assert.ok(!logged.some((line) => /refresh started/.test(line)), logged.join('\n'));

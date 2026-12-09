@@ -144,8 +144,15 @@ export function latestCycle(db: Db): Cycle | null {
     return null;
   }
   const playlists = db
-    .prepare('SELECT id, name, comment FROM playlists WHERE cycle_id = ? ORDER BY position')
-    .all(row.id) as Array<{ id: string; name: string; comment: string | null }>;
+    .prepare(
+      'SELECT id, name, comment, built_at FROM playlists WHERE cycle_id = ? ORDER BY position',
+    )
+    .all(row.id) as Array<{
+    id: string;
+    name: string;
+    comment: string | null;
+    built_at: number | null;
+  }>;
   const entries = db
     .prepare(
       'SELECT playlist_id, track_id FROM playlist_entries WHERE cycle_id = ? ORDER BY playlist_id, position',
@@ -167,6 +174,7 @@ export function latestCycle(db: Db): Cycle | null {
       name: playlist.name,
       comment: playlist.comment ?? '',
       trackIds: byPlaylist.get(playlist.id) ?? [],
+      builtAt: playlist.built_at ?? row.finished_at,
     })),
   };
 }

@@ -168,6 +168,11 @@ const MIGRATIONS: string[] = [
     checked_at INTEGER NOT NULL
   );
   `,
+  // When each playlist was last rebuilt: a run rebuilds only the playlists whose schedule is
+  // due and copies the others into its cycle unchanged.
+  `
+  ALTER TABLE playlists ADD COLUMN built_at INTEGER;
+  `,
 ];
 
 /**

@@ -1,6 +1,53 @@
 /**
- * When the weekly (or daily) refresh runs, in the server's local time zone (`TZ`).
+ * When refreshes run, in the server's local time zone (`TZ`). Each playlist has a schedule, a
+ * weekday (or every day) and an hour; playlists that share one are rebuilt by the same run.
  */
+
+/** A weekday (0 = Sunday) or every day, and the hour, local time. */
+export interface RefreshSchedule {
+  day: number | 'daily';
+  hour: number;
+}
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/**
+ * A weekday name or its first three letters (any case), 0-6 (0 is Sunday) or "daily"; null
+ * when the value is none of these.
+ */
+export function parseScheduleDay(value: string): number | 'daily' | null {
+  const lowered = value.trim().toLowerCase();
+  if (lowered === 'daily') {
+    return 'daily';
+  }
+  if (/^[0-6]$/.test(lowered)) {
+    return Number(lowered);
+  }
+  const index = DAY_NAMES.findIndex(
+    (name) => lowered.length >= 3 && name.toLowerCase().startsWith(lowered),
+  );
+  return index === -1 ? null : index;
+}
+
+/** A stable name for a schedule, such as "fri-05" or "daily-05", for stats and the CLI. */
+export function scheduleKey(schedule: RefreshSchedule): string {
+  const day =
+    schedule.day === 'daily' ? 'daily' : (DAY_NAMES[schedule.day] ?? '').slice(0, 3).toLowerCase();
+  return `${day}-${String(schedule.hour).padStart(2, '0')}`;
+}
+
+/** The schedule in a sentence for a playlist's description: "Updates every Friday." */
+export function describeSchedule(schedule: RefreshSchedule): string {
+  return schedule.day === 'daily'
+    ? 'Updates daily.'
+    : `Updates every ${DAY_NAMES[schedule.day] ?? 'week'}.`;
+}
+
+/** "Fri 05:00" or "daily 05:00", for logs and `check-config`. */
+export function formatSchedule(schedule: RefreshSchedule): string {
+  const day = schedule.day === 'daily' ? 'daily' : (DAY_NAMES[schedule.day] ?? '').slice(0, 3);
+  return `${day} ${String(schedule.hour).padStart(2, '0')}:00`;
+}
 
 /**
  * The next run strictly after `from`: the given weekday (0 = Sunday) or every day, at
@@ -71,6 +118,37 @@ export class Scheduler {
       Math.max(1000, wait),
     );
     this.timer.unref();
+  }
+}
+
+/** One timer per schedule; `onDue` gets the schedule that came due. */
+export class ScheduleSet {
+  readonly schedules: RefreshSchedule[];
+  private readonly timers: Scheduler[];
+
+  constructor(schedules: RefreshSchedule[], onDue: (schedule: RefreshSchedule) => void) {
+    this.schedules = schedules;
+    this.timers = schedules.map(
+      (schedule) => new Scheduler(schedule.day, schedule.hour, () => onDue(schedule)),
+    );
+  }
+
+  start(): void {
+    for (const timer of this.timers) {
+      timer.start();
+    }
+  }
+
+  stop(): void {
+    for (const timer of this.timers) {
+      timer.stop();
+    }
+  }
+
+  /** The next run of any schedule, once started. */
+  get next(): Date | null {
+    const times = this.timers.map((timer) => timer.next).filter((at): at is Date => at !== null);
+    return times.length > 0 ? new Date(Math.min(...times.map((at) => at.getTime()))) : null;
   }
 }
 

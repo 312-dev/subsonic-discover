@@ -128,6 +128,28 @@ test('song-count rule: with no earlier tracks at all Discover Weekly loses its l
   assert.deepEqual(playlists[0]?.trackIds, ['a', 'b']);
 });
 
+test('song-count rule: only rebuilt playlists change, and none is emptied for it', () => {
+  // A Friday run rebuilt only the one-track new releases list; the rest were carried over.
+  const playlists = [
+    pl('pl-discover-weekly', ['a', 'b', 'c']),
+    pl('pl-release-radar', ['n']),
+    pl(EARLIER_PICKS.id, ['x', 'y']),
+  ];
+  const count = ensureCountChanges(playlists, new Set(), 6, [], (id) => id === 'pl-release-radar');
+  assert.equal(count, 6);
+  assert.deepEqual(
+    playlists.map((playlist) => playlist.trackIds),
+    [['a', 'b', 'c'], ['n'], ['x', 'y']],
+  );
+  // With two tracks the rebuilt list gives one up.
+  const two = [pl('pl-discover-weekly', ['a']), pl('pl-release-radar', ['n', 'm'])];
+  assert.equal(
+    ensureCountChanges(two, new Set(), 3, [], (id) => id === 'pl-release-radar'),
+    2,
+  );
+  assert.deepEqual(two[1]?.trackIds, ['n']);
+});
+
 test('song-count rule: a count that already differs is left alone', () => {
   const playlists = [pl('pl-discover-weekly', ['a', 'b']), pl(EARLIER_PICKS.id, ['x'])];
   assert.equal(ensureCountChanges(playlists, new Set(), 10, []), 3);

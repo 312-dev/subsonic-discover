@@ -83,8 +83,17 @@ export interface FakeWorld {
   /** Requests whose path matches `slowMatch` are answered after `slowMs` milliseconds. */
   slowMs: number;
   slowMatch: RegExp;
+  /**
+   * The user's fresh releases. A release's MBID is `releaseMbid(a)`; its one track is
+   * recording (a, 1), first released on the release date. For an artist from 1 to 10 no
+   * other lane offers that recording.
+   */
+  freshReleases: Array<{ artist: number; date: string }>;
   close(): Promise<void>;
 }
+
+/** The MBID of artist `a`'s new release in `freshReleases`. */
+export const releaseMbid = (a: number) => uuid(900_000 + a);
 
 const json = (res: ServerResponse, value: unknown, status = 200) => {
   const body = JSON.stringify(value);
@@ -155,6 +164,7 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     url: '',
     server: undefined as unknown as Server,
     requests: [],
+    freshReleases: [],
     abortedAudio: 0,
     hookBodies: [],
     wishlistStatus: [],
@@ -326,7 +336,23 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
       return json(res, { payload: [{ user_name: 'peer', similarity: 0.2 }] });
     }
     if (p === '/1/user/tester/fresh_releases') {
-      return json(res, { payload: { releases: [] } });
+      return json(res, {
+        payload: {
+          releases: world.freshReleases.map(({ artist, date }) => ({
+            artist_credit_name: artistName(artist),
+            artist_mbids: [artistMbid(artist)],
+            caa_id: null,
+            caa_release_mbid: null,
+            confidence: 50,
+            release_date: date,
+            release_group_mbid: uuid(950_000 + artist),
+            release_group_primary_type: 'Single',
+            release_group_secondary_type: null,
+            release_mbid: releaseMbid(artist),
+            release_name: trackTitle(artist, 1),
+          })),
+        },
+      });
     }
     if (p === '/1/metadata/recording/') {
       const out: Record<string, unknown> = {};
@@ -419,7 +445,27 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
       return json(res, { relations: [] });
     }
     if (p.startsWith('/ws/2/release/')) {
-      return json(res, { media: [] });
+      const release = world.freshReleases.find(({ artist }) =>
+        p.startsWith(`/ws/2/release/${releaseMbid(artist)}`),
+      );
+      return json(res, {
+        media: release
+          ? [
+              {
+                tracks: [
+                  {
+                    position: 1,
+                    title: trackTitle(release.artist, 1),
+                    recording: {
+                      id: recordingMbid(release.artist, 1),
+                      'first-release-date': release.date,
+                    },
+                  },
+                ],
+              },
+            ]
+          : [],
+      });
     }
 
     // iTunes Search API.

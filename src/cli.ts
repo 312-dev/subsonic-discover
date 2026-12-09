@@ -37,6 +37,15 @@ import { PREVIEW_SECONDS } from './subsonic/api.ts';
 import { CoverService } from './subsonic/cover.ts';
 import { upstreamHosts } from './upstream.ts';
 import { createServices, RefreshBusyError, RefreshJob } from './refresh.ts';
+import {
+  AUTO_UNIT,
+  scheduleGroups,
+  scheduleOfPlaylist,
+  unitOfPlaylist,
+  units,
+  type RefreshScope,
+} from './discovery/schedules.ts';
+import { formatSchedule, nextRun, parseScheduleDay, scheduleKey } from './scheduler.ts';
 import { readListenState } from './sources/listen-index.ts';
 import { ListenBrainzClient } from './sources/listenbrainz.ts';
 import { MusicBrainzClient } from './sources/musicbrainz.ts';
@@ -47,7 +56,9 @@ const USAGE = `subsonic-discover ${VERSION}
 usage: subsonic-discover <command>
 
 commands:
-  refresh                         run a discovery refresh now
+  refresh [--playlist ID]... [--schedule DAY]
+                                  rebuild every playlist now, or only the named playlists
+                                  or the playlists on one schedule (e.g. fri or fri-05)
   status                          show the last refresh and playlists
   deliveries [--failed] [--limit N]
                                   list recent hook deliveries
@@ -64,6 +75,63 @@ commands:
       --out FILE                  .png or .jpg (default cover-<playlist>-<template>.png)
       --sample                    use generated sample art instead of the catalog
 `;
+
+/** Each schedule and the playlists on it, for `check-config`. */
+function describeSchedules(config: Config): string {
+  return scheduleGroups(config)
+    .map((schedule) => {
+      const names = units(config)
+        .filter((entry) => scheduleKey(entry.schedule) === scheduleKey(schedule))
+        .map((entry) => (entry.unit === AUTO_UNIT ? 'top genres' : entry.unit));
+      return `${formatSchedule(schedule)} (${names.join(', ')})`;
+    })
+    .join('; ');
+}
+
+/** `refresh`'s options as a scope: --playlist ID (repeatable) or --schedule DAY[-HH]. */
+function refreshScope(args: string[], config: Config): RefreshScope {
+  const ids: string[] = [];
+  let schedule: string | null = null;
+  for (let index = 0; index < args.length; index += 1) {
+    const value = args[index + 1];
+    if (args[index] === '--playlist' && value) {
+      ids.push(value);
+      index += 1;
+    } else if (args[index] === '--schedule' && value) {
+      schedule = value;
+      index += 1;
+    } else {
+      throw new Error(`refresh: unknown option "${args[index]}"\n${USAGE}`);
+    }
+  }
+  if (ids.length > 0 && schedule) {
+    throw new Error('refresh: give --playlist or --schedule, not both');
+  }
+  if (ids.length > 0) {
+    for (const id of ids) {
+      if (unitOfPlaylist(id, config) === null) {
+        throw new Error(`refresh: no playlist "${id}" is configured`);
+      }
+    }
+    return { kind: 'playlists', ids };
+  }
+  if (schedule) {
+    const [dayText, hourText] = schedule.split('-');
+    const day = parseScheduleDay(dayText ?? '');
+    const keys = scheduleGroups(config)
+      .filter(
+        (group) => group.day === day && (hourText === undefined || group.hour === Number(hourText)),
+      )
+      .map(scheduleKey);
+    if (keys.length === 0) {
+      throw new Error(
+        `refresh: no playlist resets on "${schedule}"; the schedules are ${describeSchedules(config)}`,
+      );
+    }
+    return { kind: 'schedules', keys };
+  }
+  return { kind: 'all' };
+}
 
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -92,7 +160,7 @@ async function main(argv: string[]): Promise<number> {
         `  users:             ${config.users.map((user) => user.username).join(', ') || 'none (the API will refuse every request)'}`,
         `  ListenBrainz user: ${config.listenbrainzUser ?? 'not set'}`,
         `  library server:    ${config.libraryUrl ?? 'not set'}`,
-        `  refresh:           ${config.refreshDay === 'daily' ? 'daily' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][config.refreshDay]} at ${config.refreshHour}:00`,
+        `  refresh:           ${describeSchedules(config)}`,
         `  genre playlists:   ${describePlaylists(config.genrePlaylists)}`,
         `  cover template:    ${describeTemplate(config.covers.template, new TemplateStore(path.join(config.dataDir, 'templates')))}`,
         `  hooks:             ${config.hooks.map((hook) => `${hook.name} -> ${hook.events.join('/')}`).join('; ') || 'none'}`,
@@ -134,8 +202,15 @@ async function main(argv: string[]): Promise<number> {
         hooks,
         services: createServices(db, config),
       });
+      let scope: RefreshScope;
       try {
-        const stats = await job.start('cli');
+        scope = refreshScope(rest, config);
+      } catch (error) {
+        process.stderr.write(`${(error as Error).message}\n`);
+        return 2;
+      }
+      try {
+        const stats = await job.start('cli', scope);
         process.stdout.write(`refresh committed in ${Math.round(stats.durationMs / 1000)} s\n`);
         for (const [name, count] of Object.entries(stats.playlists)) {
           process.stdout.write(`  ${name}: ${count}\n`);
@@ -166,6 +241,11 @@ async function main(argv: string[]): Promise<number> {
           cycle?.playlists.map((playlist) => ({
             name: playlist.name,
             songs: playlist.trackIds.length,
+            lastReset: new Date(playlist.builtAt ?? cycle.finishedAt).toISOString(),
+            nextReset: (() => {
+              const schedule = scheduleOfPlaylist(playlist.id, config);
+              return nextRun(new Date(), schedule.day, schedule.hour).toISOString();
+            })(),
             from: cycle.stats?.provenance?.[playlist.name] ?? null,
           })) ?? [],
         stats: cycle?.stats ?? null,

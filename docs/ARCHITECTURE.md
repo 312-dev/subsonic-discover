@@ -29,7 +29,7 @@ and deliver hook events.
 | `src/app.ts`       | HTTP server: `/rest/*`, `/admin/*`, `/healthz`; wires everything together.      |
 | `src/db.ts`        | SQLite schema, migrations, transactions, the cross-process lock.                |
 | `src/refresh.ts`   | The refresh job: one run at a time, from history sync to commit.                |
-| `src/scheduler.ts` | Next and previous scheduled run times; the timer.                               |
+| `src/scheduler.ts` | Next and previous scheduled run times; one timer per schedule.                  |
 | `src/sources/`     | ListenBrainz, MusicBrainz and Subsonic clients; the library and listen indexes. |
 | `src/discovery/`   | Candidate gathering, normalisation, genre buckets, playlist building.           |
 | `src/preview/`     | iTunes and Deezer clients, version matching, the cached resolver.               |
@@ -38,6 +38,16 @@ and deliver hook events.
 | `src/hooks/`       | Templates and the outbox dispatcher.                                            |
 
 ## The refresh
+
+Each playlist has a schedule: its definition's `refresh`, else `SD_REFRESH_DAY` and
+`SD_REFRESH_HOUR` (`src/discovery/schedules.ts`). A scheduled run rebuilds the playlists of
+the schedule that came due; `refresh` and `/admin/refresh` rebuild everything unless told
+otherwise. Every run still writes a whole cycle: playlists it does not rebuild are copied in
+unchanged with their `built_at`, their tracks are taken before anything is filled (no track is
+in two served playlists), and they are not offered again. The lanes, genre ranking and year
+lookups run only when a playlist that uses them is due. The cycle's stats record the
+schedules it covered (`schedules`) and the playlists it rebuilt (`rebuilt`); start-up
+catch-up compares each schedule's last run with its most recent scheduled time.
 
 1. **Lock.** A row in `locks` makes the refresh exclusive across the server and the CLI. The
    owner string names the host, boot id, pid namespace, pid and a random per-process instance
@@ -87,7 +97,8 @@ and deliver hook events.
    picks. Artist caps apply per playlist; no track appears in two playlists unless a genre
    playlist is defined as `shared`; a playlist that ends up empty is not published.
 9. **Song count.** If the total number of songs equals last week's, one track is removed from
-   Earlier picks (or added, or removed from the first playlist that can spare one). See below.
+   Earlier picks (or added, or removed from the first playlist that can spare one). Only
+   playlists this run rebuilt change, and none is emptied for it. See below.
 10. **Commit.** Tracks, playlists, entries, offered keys and cycle stats are written in one
     transaction. The API keeps serving the previous cycle until then, and reloads afterwards.
 
@@ -214,7 +225,7 @@ failed rows. See
 | ---------------------------------------- | ------------------------------------------------------- |
 | `tracks`                                 | every track ever offered, with preview URL and metadata |
 | `cycles`                                 | one row per refresh: status, timing, stats              |
-| `playlists`, `playlist_entries`          | the playlists of each cycle                             |
+| `playlists`, `playlist_entries`          | the playlists of each cycle, and when each was built    |
 | `offered`                                | match keys and when first offered (not repeated later)  |
 | `heard`, `listen_state`                  | the listen index and the walk position                  |
 | `plays`, `stars`, `ratings`, `blocklist` | user actions                                            |

@@ -20,6 +20,7 @@ import {
   Vocabulary,
   VocabularyError,
 } from './discovery/vocabulary.ts';
+import { parseScheduleDay } from './scheduler.ts';
 import type { GenrePlaylistSpec } from './discovery/build.ts';
 import {
   legacyGenrePlaylists,
@@ -221,8 +222,6 @@ export const ENV_VARS = [
 
 type EnvName = (typeof ENV_VARS)[number];
 type Source = Partial<Record<EnvName, string>>;
-
-const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 const FILE_KEYS = new Set([
   'users',
@@ -535,16 +534,9 @@ function parseDay(value: string | undefined): number | 'daily' {
   if (value === undefined) {
     return 1;
   }
-  const lowered = value.toLowerCase();
-  if (lowered === 'daily') {
-    return 'daily';
-  }
-  const index = DAYS.indexOf(lowered.slice(0, 3));
-  if (index !== -1 && DAYS[index] !== undefined && lowered.length >= 3) {
-    return index;
-  }
-  if (/^[0-6]$/.test(lowered)) {
-    return Number(lowered);
+  const day = parseScheduleDay(value);
+  if (day !== null) {
+    return day;
   }
   throw new ConfigError(
     `SD_REFRESH_DAY must be a weekday (mon..sun), 0-6 (0 is Sunday) or "daily", got "${value}"`,

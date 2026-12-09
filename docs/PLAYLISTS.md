@@ -135,6 +135,7 @@ playlist of one or more genres, or your top genres:
 | `shared`    | `false`                                  | May repeat tracks that earlier genre playlists hold.                                                 |
 | `seeds`     | `5`                                      | Seeds for each personal lane that widens it: your most played recordings and artists in its genres.  |
 | `tagRadio`  | `true`                                   | Whether ListenBrainz tag radio may fill what the personal lanes leave.                               |
+| `refresh`   | the global schedule                      | When it resets: `{ "day": "fri", "hour": 5 }`, `hour` optional. See [Reset days](#reset-days).       |
 
 `{ "auto": "topGenres", "count": 4 }` stands for your `count` most-listened genres, each its own
 playlist, skipping genres a fixed entry already covers; `size` and `minTracks` work as above.
@@ -172,6 +173,7 @@ before it starts, several genres without a name.
 | `newReleases.minListens` | `1`                               | Your listens for the artist needed.                    |
 | `name`, `id`             | `New Releases`, `pl-new-releases` | As for other playlists.                                |
 | `minTracks`, `color`     | `1`, palette                      | As for other playlists.                                |
+| `refresh`                | the global schedule               | When it resets, as for other playlists.                |
 
 The releases come from ListenBrainz's fresh releases for your user: one request covers every
 artist you have played, and it reports your listen count for each. ListenBrainz lists only
@@ -195,6 +197,52 @@ the playlist is left out that week.
 ```
 
 `classify` does not apply: a new release is chosen by date and artist, not genre.
+
+Release data arrives late. On Wednesday 2026-12-09 ListenBrainz listed 88 releases for the
+coming Friday, while the two Fridays before had 988 and 993 by then: most of a Friday's
+releases are entered in MusicBrainz in the days after. With `days: 7`, a list that resets on
+Friday covers Saturday to Friday, so a release from the previous Friday entered after that
+reset is never offered. `days: 8` takes in the previous Friday as well; what was already
+offered then is not offered again (see "Reset days").
+
+### Reset days
+
+Every playlist resets on the global schedule, `SD_REFRESH_DAY` at `SD_REFRESH_HOUR` (Monday
+05:00 by default), unless its definition has its own:
+
+```json
+{
+  "name": "Release Radar",
+  "id": "pl-release-radar",
+  "newReleases": {},
+  "refresh": { "day": "fri" }
+}
+```
+
+`day` is `mon`..`sun` (or the full name) or `daily`; `hour` is 0 to 23 and defaults to
+`SD_REFRESH_HOUR`. An `auto` entry's `refresh` applies to all the top-genre playlists it makes.
+Discover Weekly, Weekly Exploration and Earlier picks always follow the global schedule.
+
+Each playlist's description ends with when it resets, from its schedule as configured now:
+"Updates every Friday.", "Updates every Monday." or "Updates daily.".
+
+A scheduled run rebuilds the playlists due that day and leaves the others exactly as they
+were, still served. It gathers only what those playlists need: a run for a new releases list
+alone does not read the discovery lanes. Across schedules:
+
+- **No repeats while served.** A track in a playlist that is not rebuilt is not put in any
+  other playlist, so a Friday list and the Monday lists never share a track.
+- **The offer window is one rule for all.** A track first offered more than
+  `SD_OFFER_WINDOW_DAYS` (6) days ago is not offered again in any playlist; one offered more
+  recently may be, so rebuilding a list within its week gives the same week. A track offered
+  in Monday's lists can reach Friday's list only if no served list holds it.
+- **Earlier picks** draws from the playlists of the run before, as always.
+- **Missed runs** are caught up on start one schedule at a time (`SD_REFRESH_ON_START`): a
+  missed Friday rebuilds the Friday playlists only.
+- **By hand:** `node dist/cli.js refresh` rebuilds everything; `--playlist pl-release-radar`
+  one playlist (a top-genre playlist's id rebuilds all of them); `--schedule fri` the
+  playlists on that schedule. `status` and `/admin/status` show each playlist's last and next
+  reset.
 
 ### The older settings
 
@@ -298,8 +346,8 @@ $ node dist/cli.js classify --mbid 57151267-3479-4173-96d2-01761c0761b8
 
 ## An example setup
 
-Seven genre playlists, in this order, at the default size and minimum, then new releases
-renamed:
+Seven genre playlists, in this order, at the default size and minimum, on the global
+schedule (Monday 05:00), then new releases renamed and reset on Friday:
 
 ```json
 {
@@ -311,7 +359,12 @@ renamed:
     { "genre": "R&B and Soul" },
     { "genre": "Folk" },
     { "genre": "Hip Hop" },
-    { "name": "Release Radar", "id": "pl-release-radar", "newReleases": {} }
+    {
+      "name": "Release Radar",
+      "id": "pl-release-radar",
+      "newReleases": {},
+      "refresh": { "day": "fri" }
+    }
   ]
 }
 ```

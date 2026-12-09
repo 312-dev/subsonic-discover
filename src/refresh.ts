@@ -21,17 +21,27 @@ import { getTrackById, latestCycle, starredSongIds, upsertTrack } from './catalo
 import type { RefreshStats, Track } from './catalog/types.ts';
 import type { Config } from './config.ts';
 import { releaseLock, transaction, tryLock, type Db } from './db.ts';
-import { buildPlaylists, EARLIER_PICKS } from './discovery/build.ts';
+import { buildPlaylists, DISCOVER_WEEKLY, EARLIER_PICKS, EXPLORATION } from './discovery/build.ts';
 import { candidateKey, provenanceOf, type Candidate } from './discovery/candidates.ts';
 import { artistVariants } from './discovery/normalize.ts';
 import { expandGenre, userGenres, type UserGenres } from './discovery/genres.ts';
 import { hasHolidayTag, isExcludedAppleGenre, isHolidayAppleGenre } from './discovery/genre.ts';
+import {
+  covers,
+  describeScope,
+  mergeScopes,
+  schedulesCovered,
+  unitOf,
+  unitsInScope,
+  type RefreshScope,
+} from './discovery/schedules.ts';
 import {
   confirmYears,
   gatherCandidates,
   hydrate,
   laneDepth,
   type GatherContext,
+  type Gathered,
 } from './discovery/sources.ts';
 import { eligibleReleases, newReleaseCandidates } from './discovery/new-releases.ts';
 import type { HookDispatcher } from './hooks/dispatcher.ts';
@@ -272,6 +282,23 @@ async function firstReleaseYears(
   return years;
 }
 
+/**
+ * When a schedule's playlists were last rebuilt: the newest committed cycle that covered it,
+ * or one from before per-playlist schedules (which rebuilt everything); 0 when none.
+ */
+export function lastScheduleRun(db: Db, key: string): number {
+  const rows = db
+    .prepare("SELECT finished_at, stats FROM cycles WHERE status = 'committed' ORDER BY id DESC")
+    .iterate() as Iterable<{ finished_at: number; stats: string | null }>;
+  for (const row of rows) {
+    const stats = row.stats ? (JSON.parse(row.stats) as RefreshStats) : null;
+    if (!stats?.schedules || stats.schedules.includes(key)) {
+      return row.finished_at;
+    }
+  }
+  return 0;
+}
+
 export class RefreshJob {
   private readonly deps: RefreshDeps;
   private current: Promise<RefreshStats> | null = null;
@@ -282,6 +309,9 @@ export class RefreshJob {
   /** Whether the last run's history walk failed (the walk resumes separately). */
   walkFailed = false;
   private walking: Promise<void> | null = null;
+  private currentScope: RefreshScope = { kind: 'all' };
+  private queued: Promise<RefreshStats> | null = null;
+  private queuedScope: RefreshScope | null = null;
 
   constructor(deps: RefreshDeps) {
     this.deps = deps;
@@ -292,17 +322,31 @@ export class RefreshJob {
   }
 
   /**
-   * Starts a refresh, or returns the one already running in this process. Throws
-   * `RefreshBusyError` when another process holds the lock.
+   * Starts a refresh of `scope` (everything by default). While one runs in this process, a
+   * request it already covers gets that run; any other waits and runs next, merged with other
+   * waiting requests. Throws `RefreshBusyError` when another process holds the lock.
    */
-  start(reason: string): Promise<RefreshStats> {
+  start(reason: string, scope: RefreshScope = { kind: 'all' }): Promise<RefreshStats> {
     if (this.current) {
-      return this.current;
+      if (covers(this.currentScope, scope)) {
+        return this.current;
+      }
+      this.queuedScope = this.queuedScope ? mergeScopes(this.queuedScope, scope) : scope;
+      this.queued ??= this.current
+        .catch(() => undefined)
+        .then(() => {
+          const next = this.queuedScope ?? scope;
+          this.queued = null;
+          this.queuedScope = null;
+          return this.start(reason, next);
+        });
+      return this.queued;
     }
+    this.currentScope = scope;
     // A history walk resuming on its own holds the lock; the refresh waits for it.
     const walk = this.walking ?? Promise.resolve();
     const run = walk
-      .then(() => this.run(reason))
+      .then(() => this.run(reason, scope))
       .finally(() => {
         this.current = null;
         this.phase = 'idle';
@@ -311,7 +355,7 @@ export class RefreshJob {
     return run;
   }
 
-  private async run(reason: string): Promise<RefreshStats> {
+  private async run(reason: string, scope: RefreshScope): Promise<RefreshStats> {
     const { db, catalog, hooks } = this.deps;
     const owner = lockOwner(processIdentity());
     if (!tryLock(db, LOCK, owner, LOCK_TTL_MS, lockHolderDead)) {
@@ -335,9 +379,9 @@ export class RefreshJob {
       db.prepare("INSERT INTO cycles (started_at, status) VALUES (?, 'running')").run(startedAt)
         .lastInsertRowid,
     );
-    log.info('refresh started', { reason, cycle: cycleId });
+    log.info('refresh started', { reason, cycle: cycleId, scope: describeScope(scope) });
     try {
-      const stats = await this.execute(cycleId, startedAt, owner, controller.signal);
+      const stats = await this.execute(cycleId, startedAt, owner, controller.signal, scope);
       catalog.reload();
       hooks.emit({
         event: 'refresh.completed',
@@ -463,8 +507,20 @@ export class RefreshJob {
     startedAt: number,
     owner: string,
     signal: AbortSignal,
+    scope: RefreshScope = { kind: 'all' },
   ): Promise<RefreshStats> {
     const { db, config, catalog, services } = this.deps;
+    // Only what the due playlists need is gathered: a run for new releases alone skips the
+    // discovery lanes.
+    const rebuild = unitsInScope(scope, config);
+    const rebuildsGenres = config.genrePlaylists.some(
+      (spec) => spec.kind !== 'newReleases' && rebuild.has(unitOf(spec)),
+    );
+    const needsPool = rebuild.has(DISCOVER_WEEKLY.id) || rebuildsGenres;
+    const needsGather = needsPool || rebuild.has(EXPLORATION.id);
+    const needsNew = config.genrePlaylists.some(
+      (spec) => spec.kind === 'newReleases' && rebuild.has(spec.id),
+    );
     const user = config.listenbrainzUser;
     if (!user) {
       throw new RefreshFinalError(
@@ -539,13 +595,15 @@ export class RefreshJob {
     // Pool depth follows the places the playlists ask for: Discover Weekly and the genre
     // playlists (new releases and Weekly Exploration have sources of their own).
     const slots =
-      config.playlistSize +
-      config.genrePlaylists.reduce(
-        (sum, spec) =>
-          sum +
-          (spec.kind === 'genre' ? spec.size : spec.kind === 'auto' ? spec.size * spec.count : 0),
-        0,
-      );
+      (rebuild.has(DISCOVER_WEEKLY.id) ? config.playlistSize : 0) +
+      config.genrePlaylists
+        .filter((spec) => rebuild.has(unitOf(spec)))
+        .reduce(
+          (sum, spec) =>
+            sum +
+            (spec.kind === 'genre' ? spec.size : spec.kind === 'auto' ? spec.size * spec.count : 0),
+          0,
+        );
     const depth = laneDepth(slots, config.laneDepth);
     log.info('lane depth', { slots, ...depth });
     const ctx: GatherContext = {
@@ -561,7 +619,15 @@ export class RefreshJob {
         services.resolver.artistTopTracks(artist, limit, source),
     };
     const warningsBefore = warnings.length;
-    const gathered = await gatherCandidates(ctx);
+    const gathered: Gathered = needsGather
+      ? await gatherCandidates(ctx)
+      : {
+          merged: [],
+          lanes: {},
+          exploration: [],
+          topArtistsAllTime: [],
+          artistMbidByName: new Map(),
+        };
     const sourceFailures = warnings.length - warningsBefore;
 
     // 4. Filters.
@@ -612,7 +678,9 @@ export class RefreshJob {
     this.phase = 'previews';
     let genres: UserGenres = { ranked: [], seeds: new Map(), fineTags: new Map() };
     // The ranking orders "auto" entries; its seeds and tags also widen every genre playlist.
-    if (config.genrePlaylists.some((spec) => spec.kind === 'auto')) {
+    if (!rebuildsGenres) {
+      // No genre playlist is due: no ranking needed.
+    } else if (config.genrePlaylists.some((spec) => spec.kind === 'auto')) {
       try {
         genres = await userGenres(ctx, gathered.topArtistsAllTime);
       } catch (error) {
@@ -655,7 +723,14 @@ export class RefreshJob {
     }
     const pinnedIds = new Set([...starredIds].filter((id) => !ownedStarred.has(id)));
 
-    const newReleases = await this.newReleases(ctx, library);
+    const newReleases = needsNew ? await this.newReleases(ctx, library) : [];
+    const carriedTracks = new Map<string, Track>();
+    for (const id of (previous?.playlists ?? []).flatMap((playlist) => playlist.trackIds)) {
+      const track = getTrackById(db, id);
+      if (track) {
+        carriedTracks.set(id, track);
+      }
+    }
     const passedOver = new Map<string, number>();
     await services.resolver.prefetch([...candidates.slice(0, 600), ...exploration, ...newReleases]);
     const result = await buildPlaylists({
@@ -697,6 +772,8 @@ export class RefreshJob {
       },
       cachedYear: (candidate) => services.resolver.cachedYear(candidate),
       passedOver,
+      rebuild,
+      carried: { playlists: previous?.playlists ?? [], tracks: carriedTracks },
       vocabulary: config.vocabulary,
       expandGenre: async (bucket, options) => {
         const extra = await expandGenre(ctx, genres, bucket, options);
@@ -721,6 +798,11 @@ export class RefreshJob {
       },
     });
     log.info('candidates passed over while filling', Object.fromEntries(passedOver));
+    if (result.songCount === catalog.songCount && catalog.songCount > 0) {
+      log.warn(
+        'the song count is unchanged (the playlists rebuilt had no track to spare), so clients that compare it will not resync',
+      );
+    }
     for (const [bucket, pool] of Object.entries(result.poolAfterWeekly)) {
       const tags = Object.entries(pool.tags)
         .sort((a, b) => b[1] - a[1])
@@ -732,7 +814,9 @@ export class RefreshJob {
     // A week with no new track keeps the previous playlists: they are worth more than an
     // empty catalog. When sources failed (an outage) the refresh is worth retrying soon; when
     // every source answered, it is not.
-    const fresh = result.playlists.filter((playlist) => playlist.id !== EARLIER_PICKS.id);
+    const fresh = result.playlists.filter(
+      (playlist) => playlist.id !== EARLIER_PICKS.id && result.rebuilt.has(playlist.id),
+    );
     if (fresh.every((playlist) => playlist.trackIds.length === 0)) {
       const reasons = warnings.length > 0 ? `: ${warnings.slice(0, 3).join('; ')}` : '';
       const message = `no new tracks were found, so the previous playlists stay in place${reasons}`;
@@ -756,6 +840,9 @@ export class RefreshJob {
       ),
       provenance: Object.fromEntries(
         result.playlists.map((playlist) => {
+          if (!result.rebuilt.has(playlist.id)) {
+            return [playlist.name, previous?.stats?.provenance?.[playlist.name] ?? {}];
+          }
           const counts: Record<string, number> = {};
           for (const id of playlist.trackIds) {
             const where = provenanceOf(result.tracks.get(id)?.source);
@@ -764,6 +851,8 @@ export class RefreshJob {
           return [playlist.name, counts];
         }),
       ),
+      schedules: schedulesCovered(scope, config),
+      rebuilt: [...result.rebuilt],
       songCount: result.songCount,
       previousSongCount: catalog.songCount,
       libraryTracks: library?.songCount ?? null,
@@ -787,15 +876,24 @@ export class RefreshJob {
       }
       const newIds = new Set<string>();
       for (const [position, playlist] of result.playlists.entries()) {
+        const fresh = result.rebuilt.has(playlist.id);
         db.prepare(
-          'INSERT INTO playlists (cycle_id, id, name, comment, position) VALUES (?, ?, ?, ?, ?)',
-        ).run(cycleId, playlist.id, playlist.name, playlist.comment, position);
+          'INSERT INTO playlists (cycle_id, id, name, comment, position, built_at) VALUES (?, ?, ?, ?, ?, ?)',
+        ).run(
+          cycleId,
+          playlist.id,
+          playlist.name,
+          playlist.comment,
+          position,
+          fresh ? finishedAt : (playlist.builtAt ?? previous?.finishedAt ?? finishedAt),
+        );
         const insert = db.prepare(
           'INSERT INTO playlist_entries (cycle_id, playlist_id, position, track_id) VALUES (?, ?, ?, ?)',
         );
         for (const [index, trackId] of playlist.trackIds.entries()) {
           insert.run(cycleId, playlist.id, index, trackId);
-          if (playlist.id !== 'pl-earlier-picks') {
+          // Carried playlists were offered when they were built.
+          if (fresh && playlist.id !== 'pl-earlier-picks') {
             newIds.add(trackId);
           }
         }

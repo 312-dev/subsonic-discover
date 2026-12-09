@@ -9,9 +9,11 @@ import { getTrackById, type AlbumView, type ArtistView, type Catalog } from '../
 import type { Track } from '../catalog/types.ts';
 import type { Config, UserConfig } from '../config.ts';
 import type { Db } from '../db.ts';
+import { scheduleOfPlaylist } from '../discovery/schedules.ts';
 import { normalizeName } from '../discovery/normalize.ts';
 import type { HookDispatcher, HookEventData, TrackInfo } from '../hooks/dispatcher.ts';
 import { logger } from '../log.ts';
+import { describeSchedule } from '../scheduler.ts';
 import { playlistChangedAt } from '../owned-sweep.ts';
 import { addLocalPlay } from '../sources/listen-index.ts';
 import type { ListenBrainzClient } from '../sources/listenbrainz.ts';
@@ -158,6 +160,15 @@ export function artistJson(artist: ArtistView, state?: UserState): Payload {
   };
 }
 
+/**
+ * A playlist's description: what it is, then when it resets, from its schedule as configured
+ * now ("Updates every Friday."), so a change of schedule shows without a rebuild.
+ */
+export function playlistComment(playlist: { id: string; comment: string }, config: Config): string {
+  const when = describeSchedule(scheduleOfPlaylist(playlist.id, config));
+  return playlist.comment ? `${playlist.comment.replace(/\.?$/, '.')} ${when}` : when;
+}
+
 function playlistJson(
   ctx: ApiContext,
   playlist: { id: string; name: string; comment: string; trackIds: string[] },
@@ -169,7 +180,7 @@ function playlistJson(
   return {
     id: playlist.id,
     name: playlist.name,
-    comment: playlist.comment,
+    comment: playlistComment(playlist, ctx.config),
     owner: ctx.user.username,
     public: true,
     songCount: playlist.trackIds.length,
