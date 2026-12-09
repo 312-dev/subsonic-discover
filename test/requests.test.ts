@@ -106,6 +106,17 @@ test('getCoverArt lines include the requested id and size, also on a 404', async
   assert.match(plain ?? '', /size=default/);
 });
 
+test('scrobble lines include the song id and whether it was a submission', async () => {
+  lines.length = 0;
+  await fetch(`${base}/rest/scrobble?id=tr-1001&submission=false&u=alice&p=sesame`);
+  await fetch(`${base}/rest/scrobble?id=tr-1001&u=alice&p=sesame`);
+  await waitFor(() => lines.filter((line) => /\bscrobble\b/.test(line)).length >= 2);
+  const [now, played] = lines.filter((line) => / INFO .*\bscrobble\b/.test(line));
+  assert.match(now ?? '', /id=tr-1001/);
+  assert.match(now ?? '', /submission=false/);
+  assert.match(played ?? '', /submission=true/);
+});
+
 function post(
   query: string,
   body: Buffer,

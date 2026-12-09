@@ -158,6 +158,24 @@ function statusOf(parts: {
   };
 }
 
+/**
+ * Extra fields on a request's log line: which cover a client asked for and how large, so
+ * missing covers can be traced, and which song a scrobble names and whether it is a play
+ * (`submission=true`) or a now-playing report, so play reports can be timed.
+ */
+function detailOf(
+  method: string,
+  get: (name: string) => string | undefined,
+): Record<string, string | undefined> {
+  if (method === 'getCoverArt') {
+    return { id: get('id'), size: get('size') ?? 'default' };
+  }
+  if (method === 'scrobble') {
+    return { id: get('id'), submission: get('submission') ?? 'true' };
+  }
+  return {};
+}
+
 export function createApp(config: Config, options: AppOptions = {}): App {
   const db = options.db ?? openDb(config.dataDir);
   const catalog = new Catalog(db);
@@ -375,7 +393,8 @@ export function createApp(config: Config, options: AppOptions = {}): App {
       user?: string;
       code?: number;
       bytes?: number;
-      cover?: { id: string | undefined; size: string };
+      /** Request details worth logging for some methods (see `detailOf`). */
+      detail?: Record<string, string | undefined>;
     } = {};
     res.on('close', () => {
       log.info(method, {
@@ -385,12 +404,7 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         bytes: entry.bytes,
         user: entry.user,
         // Which cover a client asked for, and how large, so missing covers can be traced.
-        ...(method === 'getCoverArt'
-          ? (entry.cover ?? {
-              id: values.get('id') ?? undefined,
-              size: values.get('size') ?? 'default',
-            })
-          : {}),
+        ...(entry.detail ?? detailOf(method, (name) => values.get(name) ?? undefined)),
       });
     });
     let bodyRead = req.method !== 'POST';
@@ -463,11 +477,8 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         fail(ErrorCode.NotAuthorized, 'Previews are stream-only and cannot be downloaded');
         return;
       }
+      entry.detail = detailOf(method, (name) => params.get(name));
       if (method === 'getCoverArt') {
-        entry.cover = {
-          id: params.get('id'),
-          size: params.get('size') ?? 'default',
-        };
         const image = await covers.cover(
           catalog,
           params.require('id'),
