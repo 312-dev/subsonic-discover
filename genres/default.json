@@ -1,0 +1,194 @@
+[
+  {
+    "name": "Hard Rock",
+    "tags": [
+      "hard rock",
+      "post-grunge",
+      "/^grunge$/",
+      "alternative metal",
+      "nu metal",
+      "stoner rock"
+    ],
+    "parent": "Rock"
+  },
+  {
+    "name": "Classic Rock",
+    "tags": [
+      "classic rock",
+      "soft rock",
+      "yacht rock",
+      "glam rock",
+      "arena rock",
+      "aor",
+      "rock and roll",
+      "rock & roll",
+      "blues rock",
+      "blues-rock",
+      "southern rock",
+      "heartland rock",
+      "/^progressive rock$/",
+      "prog-rock/art rock",
+      "/^art rock$/",
+      "symphonic rock",
+      "psychedelic rock",
+      "roots rock"
+    ],
+    "parent": "Rock",
+    "claims": [
+      {
+        "from": "Pop",
+        "whenTagged": "self",
+        "yearBefore": 1990
+      }
+    ]
+  },
+  {
+    "name": "Metal",
+    "tags": ["/metal/", "grindcore", "djent", "deathcore", "sludge"]
+  },
+  {
+    "name": "Punk",
+    "tags": ["/punk/", "hardcore", "emo", "screamo", "oi"]
+  },
+  {
+    "name": "Hip Hop",
+    "tags": ["/hip[ -]?hop/", "rap", "trap", "drill", "grime", "boom bap"]
+  },
+  {
+    "name": "Electronic",
+    "tags": [
+      "/electro/",
+      "/techno/",
+      "/house/",
+      "/trance/",
+      "/edm/",
+      "dubstep",
+      "drum and bass",
+      "jungle",
+      "idm",
+      "/synth/",
+      "ambient",
+      "downtempo",
+      "breakbeat",
+      "uk garage",
+      "2-step",
+      "chillwave",
+      "/dance/",
+      "/club/",
+      "bass music",
+      "vaporwave",
+      "trip hop"
+    ]
+  },
+  {
+    "name": "R&B and Soul",
+    "tags": ["r&b", "/soul/", "/funk/", "motown", "new jack swing", "quiet storm", "disco"],
+    "except": ["pop soul"]
+  },
+  {
+    "name": "Jazz",
+    "tags": ["/jazz/", "bebop", "/swing/", "big band", "bossa nova"]
+  },
+  {
+    "name": "Blues",
+    "tags": ["blues"]
+  },
+  {
+    "name": "Country",
+    "tags": ["/country/", "bluegrass", "honky tonk", "americana"]
+  },
+  {
+    "name": "Folk",
+    "tags": ["/folk/", "/singer.?songwriter/", "/acoustic/"]
+  },
+  {
+    "name": "Classical",
+    "tags": [
+      "/classical/",
+      "baroque",
+      "romantic era",
+      "/opera/",
+      "orchestral",
+      "chamber music",
+      "/symphon/",
+      "choral",
+      "minimalism",
+      "contemporary classical"
+    ]
+  },
+  {
+    "name": "Reggae",
+    "tags": ["/reggae/", "dancehall", "rocksteady", "ska", "dub"]
+  },
+  {
+    "name": "Latin",
+    "tags": [
+      "/latin/",
+      "reggaeton",
+      "salsa",
+      "/cumbia/",
+      "bachata",
+      "/merengue/",
+      "/tango/",
+      "bolero",
+      "/samba/",
+      "mpb",
+      "sertanejo",
+      "/corrido/",
+      "/regional mexican/",
+      "/banda/"
+    ]
+  },
+  {
+    "name": "Soundtrack",
+    "tags": ["soundtrack", "/score/", "video game music", "musical", "show tunes"]
+  },
+  {
+    "name": "Indie",
+    "tags": [
+      "/indie/",
+      "shoegaze",
+      "dream pop",
+      "lo-fi",
+      "bedroom pop",
+      "jangle",
+      "twee",
+      "post-punk revival"
+    ]
+  },
+  {
+    "name": "Rock",
+    "tags": [
+      "/rock/",
+      "britpop",
+      "psychedelic",
+      "garage",
+      "alternative",
+      "new wave",
+      "post-punk",
+      "krautrock",
+      "/prog/"
+    ],
+    "except": ["pop rock"]
+  },
+  {
+    "name": "Pop",
+    "tags": ["/pop/", "/schlager/", "easy listening", "adult contemporary"]
+  },
+  {
+    "name": "World",
+    "tags": [
+      "/afrobeat/",
+      "/afro/",
+      "highlife",
+      "k-pop",
+      "j-pop",
+      "/world/",
+      "celtic",
+      "flamenco",
+      "fado",
+      "qawwali",
+      "bhangra"
+    ]
+  }
+]

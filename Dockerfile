@@ -32,6 +32,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY templates ./templates
+COPY genres ./genres
 USER node
 VOLUME ["/data"]
 EXPOSE 4534
