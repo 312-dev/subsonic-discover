@@ -92,7 +92,10 @@ export function fromMetadata(
   if (!entry?.recording?.name || !entry.artist?.name) {
     return null;
   }
-  const year = entry.release?.year ?? Number(entry.recording.first_release_date?.slice(0, 4));
+  // The release ListenBrainz names is often a later compilation or reissue; the recording's
+  // first release date, when known, is the year the song came out.
+  const year =
+    Number(entry.recording.first_release_date?.slice(0, 4)) || (entry.release?.year ?? NaN);
   return {
     artist: entry.artist.name,
     title: entry.recording.name,

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { fromMetadata } from '../src/discovery/candidates.ts';
+import type { LbRecordingMetadata } from '../src/sources/listenbrainz-types.ts';
+
 import {
   hasHolidayTag,
   isHolidayAppleGenre,
@@ -197,4 +200,20 @@ test('pop rock votes for Pop', () => {
   assert.equal(bucketFor('Bastille', 'Fake It'), 'Pop');
   assert.equal(bucketFor('The Script'), 'Pop');
   assert.equal(bucketFor('Queen'), 'Classic Rock');
+});
+
+test("a record's year is its first release, not the reissue ListenBrainz names", () => {
+  // Andy Gibb, "I Just Want to Be Your Everything": first released 1977, shown on a 2013 set.
+  const candidate = fromMetadata(
+    'dec5fe3b-793d-4f0e-8467-2c59f2c8d06c',
+    {
+      'dec5fe3b-793d-4f0e-8467-2c59f2c8d06c': {
+        artist: { name: 'Andy Gibb' },
+        recording: { name: 'I Just Want to Be Your Everything', first_release_date: '1977-01-01' },
+        release: { name: 'Flowing Rivers', year: 2013 },
+      },
+    } as unknown as LbRecordingMetadata,
+    'similar-recordings',
+  );
+  assert.equal(candidate?.year, 1977);
 });
