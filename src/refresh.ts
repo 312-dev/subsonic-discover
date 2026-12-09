@@ -705,7 +705,8 @@ export class RefreshJob {
           list.filter((candidate) => candidate.source.startsWith(prefix)).length;
         log.info('genre expansion kept after heard, owned and offered', {
           bucket,
-          personal: `${bySource(kept, 'genre-artists:')}/${bySource(extra, 'genre-artists:')}`,
+          recordings: `${bySource(kept, 'genre-recordings:')}/${bySource(extra, 'genre-recordings:')}`,
+          artists: `${bySource(kept, 'genre-artists:')}/${bySource(extra, 'genre-artists:')}`,
           radio: `${bySource(kept, 'genre-radio:')}/${bySource(extra, 'genre-radio:')}`,
         });
         await services.resolver.prefetch(kept);
