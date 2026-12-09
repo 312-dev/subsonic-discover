@@ -721,6 +721,13 @@ export class RefreshJob {
       },
     });
     log.info('candidates passed over while filling', Object.fromEntries(passedOver));
+    for (const [bucket, pool] of Object.entries(result.poolAfterWeekly)) {
+      const tags = Object.entries(pool.tags)
+        .sort((a, b) => b[1] - a[1])
+        .map(([tag, n]) => `${tag} ${n}`)
+        .join(', ');
+      log.info('pool after Discover Weekly', { bucket, candidates: pool.candidates, tags });
+    }
 
     // A week with no new track keeps the previous playlists: they are worth more than an
     // empty catalog. When sources failed (an outage) the refresh is worth retrying soon; when

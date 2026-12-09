@@ -18,7 +18,7 @@ import {
   provenanceOf,
   type Candidate,
 } from './candidates.ts';
-import { primaryBucket, type YearEvidence } from './genre.ts';
+import { primaryBucket, strongestTagIn, type YearEvidence } from './genre.ts';
 import type { Vocabulary } from './vocabulary.ts';
 
 export const DISCOVER_WEEKLY = { id: 'pl-discover-weekly', name: 'Discover Weekly' };
@@ -131,6 +131,11 @@ export interface BuildResult {
   tracks: Map<string, Track>;
   genres: string[];
   songCount: number;
+  /**
+   * The pool left after Discover Weekly, by bucket: how many candidates and their strongest
+   * tag in it, the headroom behind each genre playlist (for the refresh log).
+   */
+  poolAfterWeekly: Record<string, { candidates: number; tags: Record<string, number> }>;
   /** Track id to the key of the candidate it was resolved from, for the never-repeat table. */
   candidateKeys: Map<string, string>;
 }
@@ -391,6 +396,18 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     options.maxPerArtist,
     input,
   );
+  const poolAfterWeekly: BuildResult['poolAfterWeekly'] = {};
+  for (const candidate of input.candidates) {
+    const bucket = picker.usedKeys.has(candidateKey(candidate))
+      ? null
+      : bucketFor(candidate, input);
+    if (bucket) {
+      const entry = (poolAfterWeekly[bucket] ??= { candidates: 0, tags: {} });
+      entry.candidates += 1;
+      const tag = strongestTagIn(candidate.tags, bucket, input.vocabulary) ?? '(store genre)';
+      entry.tags[tag] = (entry.tags[tag] ?? 0) + 1;
+    }
+  }
   playlists.push({
     ...DISCOVER_WEEKLY,
     comment: '30 second previews of tracks you do not own, picked from your ListenBrainz listening',
@@ -516,5 +533,6 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     genres: chosen,
     songCount,
     candidateKeys: picker.candidateKeys,
+    poolAfterWeekly,
   };
 }

@@ -242,6 +242,34 @@ export function bucketVotes(
   return votes;
 }
 
+/**
+ * The tag that gives a bucket its vote on a record: the curated tag of that bucket (or the
+ * parent's bare name, which sides with it) with the most points, or null.
+ */
+export function strongestTagIn(
+  tags: TagScopes | undefined,
+  bucket: string,
+  vocabulary: Vocabulary = defaultVocabulary(),
+): string | null {
+  let best: { tag: string; points: number } | null = null;
+  for (const scope of ['recording', 'release_group', 'artist'] as const) {
+    for (const tag of tags?.[scope] ?? []) {
+      const definition = tag.genre_mbid ? vocabulary.definitionFor(tag.tag) : null;
+      const sides =
+        definition?.broadTag === tag.tag.trim().toLowerCase() &&
+        vocabulary.byName(bucket)?.parent?.toLowerCase() === definition.name.toLowerCase();
+      if (!definition || (definition.name !== bucket && !sides)) {
+        continue;
+      }
+      const points = SCOPE_WEIGHT[scope] * Math.max(1, tag.count);
+      if (!best || points > best.points) {
+        best = { tag: tag.tag.trim().toLowerCase(), points };
+      }
+    }
+  }
+  return best?.tag ?? null;
+}
+
 /** True when any tag is a curated genre, bucketed or not. */
 function hasCuratedGenre(tags: TagScopes | undefined): boolean {
   return ['recording', 'release_group', 'artist'].some((scope) =>

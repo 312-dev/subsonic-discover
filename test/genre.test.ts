@@ -14,6 +14,7 @@ import {
   genreLabel,
   hasExcludedGenre,
   primaryBucket,
+  strongestTagIn,
   topGenre,
   type TagScopes,
 } from '../src/discovery/genre.ts';
@@ -311,4 +312,12 @@ test('a claim\'s "minShare" is checked and needs "whenTagged"', () => {
   assert.throws(() => claim({ minShare: 0.1 }), /whenTagged/);
   assert.equal(claim({ whenTagged: 'self' })?.minShare, 0.05);
   assert.equal(claim({ whenTagged: 'self', minShare: 0 })?.minShare, 0);
+});
+
+test("a bucket's strongest tag on a record, a parent's bare name siding with its child", () => {
+  // Chevelle, "Saferwaters": alternative rock 3 on the release group (6 points) against
+  // alternative metal 5 on the artist (5).
+  assert.equal(strongestTagIn(byMbid('f1840b90').tags, 'Rock'), 'alternative rock');
+  assert.equal(strongestTagIn(byMbid('f1840b90').tags, 'Hard Rock'), 'alternative metal');
+  assert.equal(strongestTagIn(byMbid('f1840b90').tags, 'Pop'), null);
 });
