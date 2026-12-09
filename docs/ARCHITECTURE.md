@@ -43,8 +43,11 @@ and deliver hook events.
    owner string names the host, boot id, pid namespace, pid and a random per-process instance
    id. The holder renews it every 30 seconds and it expires after two minutes. A holder is
    replaced early only when it provably exited: same host, boot and pid namespace, another
-   pid, and that pid is gone. A run that fails to renew is aborted, and the commit checks the
-   lock inside its transaction. A cycle left `running` by a crash is marked failed.
+   pid, and that pid is gone. A lock from another host (a container removed mid-refresh; the
+   next one has a new host name) cannot be proved dead, so a refresh it blocks tries again a
+   second after the lock expires, and again after each renewal while the holder is alive. A
+   run that fails to renew is aborted, and the commit checks the lock inside its transaction.
+   A cycle left `running` by a crash is marked failed.
 2. **Library index** (optional). Pages through `search3` with an empty query on your server and
    keeps sets of recording MBIDs, ISRCs and normalised `artist|title` keys.
 3. **Listen index.** First run: walks the whole ListenBrainz history backwards, 20 pages per
@@ -69,6 +72,10 @@ and deliver hook events.
    Earlier picks (or added, or removed from the first playlist that can spare one). See below.
 10. **Commit.** Tracks, playlists, entries, offered keys and cycle stats are written in one
     transaction. The API keeps serving the previous cycle until then, and reloads afterwards.
+
+At start the server logs one `start-up refresh:` line with its decision: `started` (no catalog
+yet, or the last scheduled run was missed), `scheduled for <time>` (blocked by a lock from
+another host), or `skipped because <reason>`.
 
 ### Failed refreshes
 

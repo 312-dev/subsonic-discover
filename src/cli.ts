@@ -130,7 +130,11 @@ async function main(argv: string[]): Promise<number> {
         return 0;
       } catch (error) {
         if (error instanceof RefreshBusyError) {
-          process.stderr.write('a refresh is already running (in the server or another command)\n');
+          const until = new Date(error.until).toISOString();
+          process.stderr.write(
+            `a refresh is already running (in the server or another command); if that process ` +
+              `is gone (a removed container), its lock expires at ${until}\n`,
+          );
           return 3;
         }
         process.stderr.write(`refresh failed: ${(error as Error).message}\n`);

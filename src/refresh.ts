@@ -165,8 +165,29 @@ export interface RefreshDeps {
   walkOptions?: WalkOptions;
 }
 
+/** Another process holds the refresh lock; `until` is when that lock expires. */
 export class RefreshBusyError extends Error {
   override name = 'RefreshBusyError';
+  until: number;
+
+  constructor(message: string, until: number) {
+    super(message);
+    this.until = until;
+  }
+}
+
+/**
+ * The refresh lock when another process holds it and might still be alive. A holder on
+ * another host (a container removed with `docker rm -f` leaves its lock behind, and the next
+ * container has a new host name) cannot be proved dead, so its lock counts until it expires.
+ */
+export function heldLock(db: Db): { holder: string; expiresAt: number } | null {
+  const row = db.prepare('SELECT owner, expires_at FROM locks WHERE name = ?').get(LOCK) as
+    { owner: string; expires_at: number } | undefined;
+  if (!row || row.expires_at <= Date.now() || lockHolderDead(row.owner)) {
+    return null;
+  }
+  return { holder: row.owner, expiresAt: row.expires_at };
 }
 
 /**
@@ -232,7 +253,10 @@ export class RefreshJob {
     const { db, catalog, hooks } = this.deps;
     const owner = lockOwner(processIdentity());
     if (!tryLock(db, LOCK, owner, LOCK_TTL_MS, lockHolderDead)) {
-      throw new RefreshBusyError('another refresh is already running');
+      throw new RefreshBusyError(
+        'another process is running a refresh',
+        heldLock(db)?.expiresAt ?? Date.now(),
+      );
     }
     // Holding the lock means no other refresh is alive, so any cycle still marked running was
     // interrupted (a restart mid-refresh).

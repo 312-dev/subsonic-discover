@@ -1,7 +1,8 @@
 /**
  * Upstream outages during a refresh: an HTML bot-check page served with status 200 instead of
  * JSON, a refresh that fails because its sources failed (retried on a timer), and a history
- * walk that fails while everything else works (resumed on a timer).
+ * walk that fails while everything else works (resumed on a timer). Also the start-up decision
+ * on a data volume left behind by a container that was killed mid-refresh.
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { after, before, test } from 'node:test';
 
 import { createApp, type App } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
+import { openDb } from '../src/db.ts';
 import { retryTimings } from '../src/http.ts';
 import { setLogSink } from '../src/log.ts';
 import { startFakeWorld, worldEnv, type FakeWorld } from './helpers/fake-world.ts';
@@ -39,14 +41,20 @@ after(async () => {
   }
 });
 
-async function newApp(): Promise<App> {
-  const dataDir = mkdtempSync(path.join(tmpdir(), 'sd-outage-'));
+async function newApp(
+  options: { background?: boolean; env?: Record<string, string>; dataDir?: string } = {},
+): Promise<App> {
+  const dataDir = options.dataDir ?? mkdtempSync(path.join(tmpdir(), 'sd-outage-'));
   dirs.push(dataDir);
   const config = loadConfig(
-    worldEnv(world, dataDir, { SD_PLAYLIST_SIZE: '12', SD_GENRE_PLAYLISTS: '0' }),
+    worldEnv(world, dataDir, {
+      SD_PLAYLIST_SIZE: '12',
+      SD_GENRE_PLAYLISTS: '0',
+      ...options.env,
+    }),
   );
   const app = createApp(config, {
-    background: false,
+    background: options.background ?? false,
     walkOptions: { pauseMs: 0, failurePauseMs: 0 },
     retryDelaysMs: [150, 150],
     walkRetryDelaysMs: [150],
@@ -124,10 +132,85 @@ test('a failed history walk keeps the refresh and resumes the walk later', async
     assert.equal(app.catalog.cycle?.id, cycle, 'resuming the walk does not refresh');
     assert.ok(
       (app.status().history?.complete ?? false) === true,
-      JSON.stringify(app.status().history),
+      `${JSON.stringify(app.status().history)}\n${logged.join('\n')}`,
     );
   } finally {
     world.htmlPages = 0;
     world.htmlMatch = /^\/(1|ws\/2)\/|\/json$/;
   }
+});
+
+/** A data volume after one failed refresh and one killed in another container mid-walk. */
+function abandonedVolume(lockMs: number): string {
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'sd-outage-'));
+  const db = openDb(dataDir);
+  const now = Date.now();
+  db.prepare(
+    "INSERT INTO cycles (started_at, finished_at, status, error) VALUES (?, ?, 'failed', 'html page')",
+  ).run(now - 600_000, now - 500_000);
+  db.prepare("INSERT INTO cycles (started_at, status) VALUES (?, 'running')").run(now - 90_000);
+  // Node is PID 1 in both containers; only the host name tells them apart.
+  db.prepare('INSERT INTO locks (name, owner, expires_at) VALUES (?, ?, ?)').run(
+    'refresh',
+    'gone-container|boot|pid:[4026532]|1|instance|run',
+    now + lockMs,
+  );
+  db.close();
+  return dataDir;
+}
+
+test('an empty catalog behind a lock from a killed container schedules the refresh for its expiry', async () => {
+  world.htmlPages = 0;
+  logged.length = 0;
+  const app = await newApp({
+    background: true,
+    env: { SD_REFRESH_ON_START: 'true' },
+    dataDir: abandonedVolume(400),
+  });
+  const decision = logged.filter((line) => /start-up refresh/.test(line));
+  assert.equal(decision.length, 1, JSON.stringify(logged));
+  assert.match(
+    decision[0] ?? '',
+    /start-up refresh: scheduled for \d{4}-\d\d-\d\dT[\d:.]+Z because another process holds the refresh lock/,
+  );
+  await until(() => Boolean(app.catalog.cycle), 'the scheduled first refresh to commit');
+});
+
+test('start-up logs one line: started, or skipped with the reason', async () => {
+  world.htmlPages = 0;
+  logged.length = 0;
+  const fresh = await newApp({ background: true, env: { SD_REFRESH_ON_START: 'true' } });
+  assert.deepEqual(
+    logged
+      .filter((line) => /start-up refresh/.test(line))
+      .map((line) => line.replace(/^.*start-up/, 'start-up')),
+    [
+      'start-up refresh: started (no discovery data yet; the first history walk takes several minutes)',
+    ],
+  );
+  await until(() => Boolean(fresh.catalog.cycle), 'the first refresh to commit');
+
+  logged.length = 0;
+  await newApp({ background: true, env: { SD_REFRESH_ON_START: 'false' } });
+  const off = logged.filter((line) => /start-up refresh/.test(line));
+  assert.equal(off.length, 1);
+  assert.match(off[0] ?? '', /start-up refresh: skipped because SD_REFRESH_ON_START is false/);
+});
+
+test('a refresh waiting on a lock is dropped when the holder commits a cycle first', async () => {
+  world.htmlPages = 0;
+  logged.length = 0;
+  const dataDir = abandonedVolume(500);
+  const app = await newApp({ background: true, env: { SD_REFRESH_ON_START: 'true' }, dataDir });
+  // The other process finishes its refresh before its lock expires.
+  app.db
+    .prepare(
+      "INSERT INTO cycles (started_at, finished_at, status, song_count) VALUES (?, ?, 'committed', 0)",
+    )
+    .run(Date.now() - 1000, Date.now());
+  await until(
+    () => logged.some((line) => /refresh not needed: another process committed one/.test(line)),
+    'the waiting refresh to be dropped',
+  );
+  assert.ok(!logged.some((line) => /refresh started/.test(line)), logged.join('\n'));
 });

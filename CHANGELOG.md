@@ -21,7 +21,8 @@ First release.
 - Subsonic API 1.16.1 with OpenSubsonic `formPost` and `apiKeyAuthentication`; JSON and XML;
   password, token and API key auth.
 - Stream relay with Range support and one re-lookup of expired preview links.
-- Cover art with a PREVIEW badge, cached on disk.
+- Cover art with a PREVIEW badge, cached on disk, also for album and artist ids from earlier
+  weeks.
 - Playlist covers from SVG templates: `duotone` (default), `sleeve` and `mosaic` built in,
   user templates in `/data/templates`, per-playlist template and colour in `config.json`,
   `SD_COVER_TEMPLATE`, size variants for phone lists, text fitted with the template's fonts,

@@ -6,13 +6,14 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
 
-import { Catalog, getTrackById, getTrackForCover } from './catalog/store.ts';
+import { Catalog, getTrackById, getTrackForCover, latestCycle } from './catalog/store.ts';
 import type { Config } from './config.ts';
 import { openDb, type Db } from './db.ts';
 import { HookDispatcher } from './hooks/dispatcher.ts';
 import { logger, redactUrl } from './log.ts';
 import {
   createServices,
+  heldLock,
   isRetryable,
   RefreshBusyError,
   RefreshJob,
@@ -42,6 +43,8 @@ const log = logger('http');
 
 /** Form-encoded Subsonic parameters are small; anything larger is refused with 413. */
 const MAX_BODY_BYTES = 64 * 1024;
+/** How long after another process's lock expires a blocked refresh tries again. */
+const LOCK_GRACE_MS = 1000;
 
 class BodyTooLargeError extends Error {}
 
@@ -231,7 +234,8 @@ export function createApp(config: Config, options: AppOptions = {}): App {
       },
       (error: unknown) => {
         if (error instanceof RefreshBusyError) {
-          log.info('refresh skipped: one is already running');
+          const at = waitForLock(reason, error.until);
+          log.info(`refresh waits for another process's lock; trying again at ${at.toISOString()}`);
           return;
         }
         afterRun();
@@ -251,11 +255,68 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         }
       },
     );
+  /**
+   * A refresh blocked by another process's lock runs again once that lock expires. A holder
+   * that is still working renews its lock, and the attempt then waits again. If the holder
+   * committed a cycle meanwhile, that cycle is this week's and the attempt is dropped.
+   */
+  let lockTimer: NodeJS.Timeout | null = null;
+  const waitForLock = (reason: string, until: number): Date => {
+    const blockedAt = Date.now();
+    const at = new Date(Math.max(until, blockedAt) + LOCK_GRACE_MS);
+    if (lockTimer) {
+      clearTimeout(lockTimer);
+    }
+    lockTimer = setTimeout(() => {
+      lockTimer = null;
+      const committed = latestCycle(db)?.finishedAt ?? 0;
+      if (committed >= blockedAt) {
+        log.info(
+          `refresh not needed: another process committed one at ${new Date(committed).toISOString()}`,
+        );
+        catalog.reload();
+        return;
+      }
+      void startRefresh(reason);
+    }, at.getTime() - Date.now());
+    lockTimer.unref();
+    return at;
+  };
   const scheduler = new Scheduler(
     config.refreshDay,
     config.refreshHour,
     () => void startRefresh('schedule'),
   );
+
+  /** Decides whether to refresh at start, acts on it, and returns the decision for the log. */
+  const startupRefresh = (): string => {
+    const next = scheduler.next?.toISOString() ?? 'not scheduled';
+    const last = catalog.cycle?.finishedAt ?? 0;
+    const due = previousRun(new Date(), config.refreshDay, config.refreshHour).getTime();
+    if (catalog.cycle && last >= due) {
+      return `skipped because the catalog is current (last refresh ${new Date(last).toISOString()}; next ${next})`;
+    }
+    if (!config.refreshOnStart) {
+      return `skipped because SD_REFRESH_ON_START is false (next scheduled refresh ${next})`;
+    }
+    if (!config.listenbrainzUser) {
+      return 'skipped because SD_LISTENBRAINZ_USER is not set';
+    }
+    const [reason, why] = catalog.cycle
+      ? ['missed-schedule', 'the last scheduled refresh was missed']
+      : ['first-run', 'no discovery data yet; the first history walk takes several minutes'];
+    const lock = heldLock(db);
+    if (lock) {
+      const at = waitForLock(reason, lock.expiresAt);
+      return (
+        `scheduled for ${at.toISOString()} because another process holds the refresh lock ` +
+        `until ${new Date(lock.expiresAt).toISOString()} (${why}; a container removed ` +
+        `mid-refresh leaves its lock behind)`
+      );
+    }
+    void startRefresh(reason);
+    return `started (${why})`;
+  };
 
   const status = () =>
     statusOf({ db, config, catalog, refresh, scheduler, hooks, retry, walkRetry });
@@ -512,23 +573,16 @@ export function createApp(config: Config, options: AppOptions = {}): App {
           if (options.background ?? true) {
             hooks.start();
             scheduler.start();
-            const last = catalog.cycle?.finishedAt ?? 0;
-            const due = previousRun(new Date(), config.refreshDay, config.refreshHour).getTime();
-            if (!catalog.cycle && config.refreshOnStart) {
-              log.info(
-                'no discovery data yet; starting the first refresh in the background (the first history walk takes several minutes)',
-              );
-              startRefresh('first-run');
-            } else if (last < due && config.refreshOnStart) {
-              log.info('the last scheduled refresh was missed; starting one now');
-              startRefresh('missed-schedule');
-            }
+            log.info(`start-up refresh: ${startupRefresh()}`);
           }
           resolve(port);
         });
       }),
     close: async () => {
       scheduler.stop();
+      if (lockTimer) {
+        clearTimeout(lockTimer);
+      }
       retry.stop();
       walkRetry.stop();
       await hooks.stop();
