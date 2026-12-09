@@ -4,7 +4,11 @@
  *
  * MusicBrainz knows about two thousand genres ("uk garage", "new orleans r&b"). A playlist per
  * fine genre would be too thin to fill, so each tag is folded into one of a short list of
- * buckets ("Electronic", "Hip Hop") by the rules in `BUCKET_RULES`.
+ * buckets ("Electronic", "Hip Hop") by the rules in `BUCKET_RULES`. A record goes to the
+ * bucket of its strongest curated tag, weighted by scope (`bucketVotes`). Rock is split into
+ * Hard Rock, Classic Rock and the remaining Rock; the bare tag "rock" sides with whichever of
+ * the two specific ones a record leans to. Apple's broad genre names ("Alternative", "Pop",
+ * "Rock") decide a bucket only for records with no curated genre at all.
  */
 
 /** A tag as ListenBrainz reports it. Only entries with `genre_mbid` are curated genres. */
@@ -129,58 +133,98 @@ export function isExcludedAppleGenre(genre: string | null | undefined): boolean 
   return Boolean(genre && EXCLUDED_APPLE_GENRES.has(genre.toLowerCase()));
 }
 
+interface BucketRule {
+  bucket: string;
+  /** Tested against the lower-case MusicBrainz genre or Apple genre name. */
+  pattern: RegExp;
+  /** A broader bucket this one splits off from: its children compete for its bare tag. */
+  parent?: string;
+  /**
+   * The bare name of a parent bucket ("rock"). Nearly every record in any child carries it,
+   * so it does not vote for the parent on its own: its votes go to the leading child when the
+   * record has a vote for any child, and to the parent only when none does.
+   */
+  generic?: RegExp;
+}
+
 /**
  * Fine genre to bucket, first matching rule wins.
  *
- * Ordered from specific to broad: "pop punk" must land in Punk before the Pop rule sees it,
- * and "indie rock" in Indie before Rock does. The patterns are tested against the lower-case
- * MusicBrainz genre or Apple genre name.
+ * Ordered from specific to broad: "nu metal" must land in Hard Rock before the Metal rule sees
+ * it, "blues rock" in Classic Rock before Blues, "pop punk" in Punk before Pop, and
+ * "indie rock" in Indie before Rock. "pop soul" belongs to Pop, so the R&B rule skips it.
  */
-const BUCKET_RULES: Array<[bucket: string, pattern: RegExp]> = [
-  ['Metal', /metal|grindcore|djent|deathcore|sludge/],
-  ['Punk', /punk|hardcore|\bemo\b|screamo|\boi\b/],
-  ['Hip Hop', /hip[ -]?hop|\brap\b|\btrap\b|\bdrill\b|grime|boom bap/],
-  [
-    'Electronic',
-    /electro|techno|house|trance|edm|dubstep|drum and bass|jungle|idm|synth|ambient|downtempo|breakbeat|uk garage|2-step|chillwave|dance|club|bass music|vaporwave|trip hop/,
-  ],
-  ['R&B and Soul', /r&b|soul|funk|motown|new jack swing|quiet storm|disco/],
-  ['Jazz', /jazz|bebop|swing|big band|bossa nova/],
-  ['Blues', /blues/],
-  ['Country', /country|bluegrass|honky tonk|americana/],
-  ['Folk', /folk|singer.?songwriter|acoustic/],
-  [
-    'Classical',
-    /classical|baroque|romantic era|opera|orchestral|chamber music|symphon|choral|minimalism|contemporary classical/,
-  ],
-  ['Reggae', /reggae|dancehall|rocksteady|\bska\b|\bdub\b/],
-  [
-    'Latin',
-    /latin|reggaeton|salsa|cumbia|bachata|merengue|tango|bolero|samba|mpb|sertanejo|corrido|regional mexican|banda/,
-  ],
-  ['Soundtrack', /soundtrack|score|video game music|musical|show tunes/],
-  ['Indie', /indie|shoegaze|dream pop|lo-fi|bedroom pop|jangle|twee|post-punk revival/],
-  ['Rock', /rock|grunge|britpop|psychedelic|garage|alternative|new wave|post-punk|krautrock|prog/],
-  ['Pop', /pop|schlager|easy listening|adult contemporary/],
-  ['World', /afrobeat|afro|highlife|k-pop|j-pop|world|celtic|flamenco|fado|qawwali|bhangra/],
+const BUCKET_RULES: BucketRule[] = [
+  {
+    bucket: 'Hard Rock',
+    parent: 'Rock',
+    pattern: /^(hard rock|post-grunge|grunge|alternative metal|nu metal|stoner rock)$/,
+  },
+  {
+    bucket: 'Classic Rock',
+    parent: 'Rock',
+    pattern:
+      /^(classic rock|soft rock|yacht rock|glam rock|arena rock|aor|rock and roll|rock & roll|blues rock|blues-rock|southern rock|heartland rock|progressive rock|prog-rock\/art rock|art rock|symphonic rock|psychedelic rock|roots rock)$/,
+  },
+  { bucket: 'Metal', pattern: /metal|grindcore|djent|deathcore|sludge/ },
+  { bucket: 'Punk', pattern: /punk|hardcore|\bemo\b|screamo|\boi\b/ },
+  { bucket: 'Hip Hop', pattern: /hip[ -]?hop|\brap\b|\btrap\b|\bdrill\b|grime|boom bap/ },
+  {
+    bucket: 'Electronic',
+    pattern:
+      /electro|techno|house|trance|edm|dubstep|drum and bass|jungle|idm|synth|ambient|downtempo|breakbeat|uk garage|2-step|chillwave|dance|club|bass music|vaporwave|trip hop/,
+  },
+  {
+    bucket: 'R&B and Soul',
+    pattern: /r&b|(?<!pop )soul|funk|motown|new jack swing|quiet storm|disco/,
+  },
+  { bucket: 'Jazz', pattern: /jazz|bebop|swing|big band|bossa nova/ },
+  { bucket: 'Blues', pattern: /blues/ },
+  { bucket: 'Country', pattern: /country|bluegrass|honky tonk|americana/ },
+  { bucket: 'Folk', pattern: /folk|singer.?songwriter|acoustic/ },
+  {
+    bucket: 'Classical',
+    pattern:
+      /classical|baroque|romantic era|opera|orchestral|chamber music|symphon|choral|minimalism|contemporary classical/,
+  },
+  { bucket: 'Reggae', pattern: /reggae|dancehall|rocksteady|\bska\b|\bdub\b/ },
+  {
+    bucket: 'Latin',
+    pattern:
+      /latin|reggaeton|salsa|cumbia|bachata|merengue|tango|bolero|samba|mpb|sertanejo|corrido|regional mexican|banda/,
+  },
+  { bucket: 'Soundtrack', pattern: /soundtrack|score|video game music|musical|show tunes/ },
+  {
+    bucket: 'Indie',
+    pattern: /indie|shoegaze|dream pop|lo-fi|bedroom pop|jangle|twee|post-punk revival/,
+  },
+  {
+    bucket: 'Rock',
+    pattern: /rock|britpop|psychedelic|garage|alternative|new wave|post-punk|krautrock|prog/,
+    generic: /^rock$/,
+  },
+  { bucket: 'Pop', pattern: /pop|schlager|easy listening|adult contemporary/ },
+  {
+    bucket: 'World',
+    pattern: /afrobeat|afro|highlife|k-pop|j-pop|world|celtic|flamenco|fado|qawwali|bhangra/,
+  },
 ];
 
-/** The bucket a fine genre belongs to, or null when no rule claims it. */
-export function bucketOf(genre: string | null | undefined): string | null {
+function ruleFor(genre: string | null | undefined): BucketRule | null {
   if (!genre) {
     return null;
   }
   const lowered = genre.toLowerCase();
-  for (const [bucket, pattern] of BUCKET_RULES) {
-    if (pattern.test(lowered)) {
-      return bucket;
-    }
-  }
-  return null;
+  return BUCKET_RULES.find((rule) => rule.pattern.test(lowered)) ?? null;
+}
+
+/** The bucket a fine genre belongs to, or null when no rule claims it. */
+export function bucketOf(genre: string | null | undefined): string | null {
+  return ruleFor(genre)?.bucket ?? null;
 }
 
 /** All bucket names, for validating an explicit genre list. */
-export const BUCKETS: readonly string[] = BUCKET_RULES.map(([bucket]) => bucket);
+export const BUCKETS: readonly string[] = BUCKET_RULES.map((rule) => rule.bucket);
 
 /** Finds the bucket a user-written genre name refers to, case-insensitively. */
 export function findBucket(name: string): string | null {
@@ -188,48 +232,111 @@ export function findBucket(name: string): string | null {
   return BUCKETS.find((bucket) => bucket.toLowerCase() === lowered) ?? bucketOf(lowered);
 }
 
+/**
+ * Apple's broadest genre names. Apple files a folk singer under "Alternative" and a soul
+ * singer under "Pop", so these decide a bucket only when the record has no curated genre.
+ */
+const CATCH_ALL_APPLE_GENRES = new Set(['alternative', 'pop', 'rock']);
+
 /** How much a tag at each scope counts towards a record's bucket. */
 const SCOPE_WEIGHT = { recording: 3, release_group: 2, artist: 1 } as const;
+
+/** A bucket's vote: `score` decides, `sum` breaks ties. */
+export interface BucketVote {
+  score: number;
+  sum: number;
+}
+
+function addVote(votes: Map<string, BucketVote>, bucket: string, vote: BucketVote): void {
+  const current = votes.get(bucket) ?? { score: 0, sum: 0 };
+  votes.set(bucket, { score: current.score + vote.score, sum: current.sum + vote.sum });
+}
+
+function leading(votes: Iterable<[string, BucketVote]>): [string, BucketVote] | null {
+  let best: [string, BucketVote] | null = null;
+  for (const entry of votes) {
+    const [, vote] = entry;
+    if (
+      !best ||
+      vote.score > best[1].score ||
+      (vote.score === best[1].score && vote.sum > best[1].sum)
+    ) {
+      best = entry;
+    }
+  }
+  return best;
+}
 
 /**
  * Weighted bucket votes for a record, from its curated genre tags.
  *
- * Recording tags weigh most because they describe the song itself; artist tags weigh least
- * because a long career covers several genres.
+ * In each scope a bucket counts its strongest tag only, so a bucket with many synonyms
+ * ("funk", "soul", "new jack swing") does not outvote a record's top tag ("pop"). The sum of
+ * all its tags is kept to break ties. Recording tags weigh most because they describe the
+ * song itself; artist tags weigh least because a long career covers several genres. A
+ * parent's bare tag is handed to its leading child (see `BucketRule.generic`).
  */
-export function bucketVotes(tags: TagScopes | undefined): Map<string, number> {
-  const votes = new Map<string, number>();
-  if (!tags) {
-    return votes;
-  }
+export function bucketVotes(tags: TagScopes | undefined): Map<string, BucketVote> {
+  const votes = new Map<string, BucketVote>();
+  const generic = new Map<string, BucketVote>();
   for (const scope of ['recording', 'release_group', 'artist'] as const) {
-    for (const tag of tags[scope] ?? []) {
-      if (!tag.genre_mbid) {
+    const strongest = new Map<string, number>();
+    const strongestGeneric = new Map<string, number>();
+    for (const tag of tags?.[scope] ?? []) {
+      const rule = tag.genre_mbid ? ruleFor(tag.tag) : null;
+      if (!rule) {
         continue;
       }
-      const bucket = bucketOf(tag.tag);
-      if (bucket) {
-        votes.set(bucket, (votes.get(bucket) ?? 0) + SCOPE_WEIGHT[scope] * Math.max(1, tag.count));
-      }
+      const points = SCOPE_WEIGHT[scope] * Math.max(1, tag.count);
+      const isGeneric = rule.generic?.test(tag.tag.toLowerCase()) ?? false;
+      const target = isGeneric ? strongestGeneric : strongest;
+      target.set(rule.bucket, Math.max(target.get(rule.bucket) ?? 0, points));
+      addVote(isGeneric ? generic : votes, rule.bucket, { score: 0, sum: points });
     }
+    for (const [bucket, points] of strongest) {
+      addVote(votes, bucket, { score: points, sum: 0 });
+    }
+    for (const [bucket, points] of strongestGeneric) {
+      addVote(generic, bucket, { score: points, sum: 0 });
+    }
+  }
+  for (const [parent, vote] of generic) {
+    const children = [...votes].filter(
+      ([bucket]) => BUCKET_RULES.find((rule) => rule.bucket === bucket)?.parent === parent,
+    );
+    addVote(votes, leading(children)?.[0] ?? parent, vote);
   }
   return votes;
 }
 
-/** The winning bucket for a record, or null when it carries no bucketable genre. */
+/** True when any tag is a curated genre, bucketed or not. */
+function hasCuratedGenre(tags: TagScopes | undefined): boolean {
+  return ['recording', 'release_group', 'artist'].some((scope) =>
+    (tags?.[scope as keyof TagScopes] ?? []).some((tag) => tag.genre_mbid),
+  );
+}
+
+/**
+ * The winning bucket for a record, or null when it carries no bucketable genre. The store
+ * genre decides only without curated tags, and Apple's catch-all names only when the record
+ * has no curated genre at all.
+ */
 export function primaryBucket(
   tags: TagScopes | undefined,
   fallbackGenre?: string | null,
 ): string | null {
-  let best: string | null = null;
-  let bestScore = 0;
-  for (const [bucket, score] of bucketVotes(tags)) {
-    if (score > bestScore) {
-      best = bucket;
-      bestScore = score;
-    }
+  const best = leading(bucketVotes(tags));
+  if (best) {
+    return best[0];
   }
-  return best ?? bucketOf(fallbackGenre);
+  if (
+    fallbackGenre &&
+    CATCH_ALL_APPLE_GENRES.has(fallbackGenre.trim().toLowerCase()) &&
+    hasCuratedGenre(tags)
+  ) {
+    return null;
+  }
+  return bucketOf(fallbackGenre);
 }
 
 /** The most-counted curated genre, title-cased, for a song's `genre` field. */

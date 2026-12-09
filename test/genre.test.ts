@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
@@ -10,6 +11,7 @@ import {
   hasExcludedGenre,
   primaryBucket,
   topGenre,
+  type TagScopes,
 } from '../src/discovery/genre.ts';
 
 test('fine genres fold into buckets, specific rules first', () => {
@@ -85,4 +87,77 @@ test('holiday music is recognised by Apple genre and by recording or release tag
   assert.equal(hasHolidayTag({ artist: [christmas] }), false);
   // Folksonomy tags without a genre id are ignored, like everywhere else.
   assert.equal(hasHolidayTag({ recording: [{ tag: 'christmas', count: 1 }] }), false);
+});
+
+/**
+ * Real ListenBrainz tags (recording, release group and artist scopes), fetched from
+ * /1/metadata/recording/?inc=tag+artist and stored as public fixtures.
+ */
+const REAL: Record<string, { artist: string; title: string; tags: TagScopes }> = JSON.parse(
+  readFileSync(new URL('./fixtures/lb-genre-tags.json', import.meta.url), 'utf8'),
+);
+
+function bucketFor(artist: string): string | null {
+  const entry = Object.values(REAL).find((item) => item.artist.startsWith(artist));
+  assert.ok(entry, artist);
+  return primaryBucket(entry.tags);
+}
+
+test('a bucket scores its strongest tag per scope, so synonyms do not outvote the top tag', () => {
+  // Pop is the top tag at every scope; funk, soul, new jack swing and friends must not add up.
+  for (const artist of ['Bruno Mars', 'Mariah Carey', 'Michael Jackson', 'Daryl Hall']) {
+    assert.equal(bucketFor(artist), 'Pop', artist);
+  }
+  for (const artist of ['Marvin Gaye', 'Otis Redding', 'Earth, Wind & Fire', 'Frank Ocean']) {
+    assert.equal(bucketFor(artist), 'R&B and Soul', artist);
+  }
+  assert.equal(bucketOf('pop soul'), 'Pop');
+  assert.equal(bucketOf('neo soul'), 'R&B and Soul');
+});
+
+test('rock splits into Hard Rock, Classic Rock and the remaining Rock', () => {
+  for (const artist of ['Staind', 'Seether']) {
+    assert.equal(bucketFor(artist), 'Hard Rock', artist);
+  }
+  for (const artist of ['Walter Egan', 'Queen']) {
+    assert.equal(bucketFor(artist), 'Classic Rock', artist);
+  }
+  assert.equal(bucketOf('nu metal'), 'Hard Rock');
+  assert.equal(bucketOf('alternative metal'), 'Hard Rock');
+  assert.equal(bucketOf('thrash metal'), 'Metal');
+  assert.equal(bucketOf('blues rock'), 'Classic Rock');
+  assert.equal(bucketOf('symphonic rock'), 'Classic Rock');
+  assert.equal(bucketOf('progressive metal'), 'Metal');
+  assert.equal(bucketOf('rock'), 'Rock');
+  // Bare "rock" joins whichever of its specific children leads, and Rock wins only on its own.
+  const g = 'g';
+  assert.equal(
+    primaryBucket({
+      artist: [
+        { tag: 'rock', count: 40, genre_mbid: g },
+        { tag: 'classic rock', count: 5, genre_mbid: g },
+        { tag: 'pop', count: 30, genre_mbid: g },
+      ],
+    }),
+    'Classic Rock',
+  );
+  assert.equal(
+    primaryBucket({
+      recording: [
+        { tag: 'alternative rock', count: 6, genre_mbid: g },
+        { tag: 'rock', count: 3, genre_mbid: g },
+      ],
+      artist: [{ tag: 'hard rock', count: 1, genre_mbid: g }],
+    }),
+    'Rock',
+  );
+  assert.equal(primaryBucket({ artist: [{ tag: 'rock', count: 9, genre_mbid: g }] }), 'Rock');
+});
+
+test("Apple's catch-all genres decide only for records with no curated genre", () => {
+  const unbucketed = { artist: [{ tag: 'new romantic', count: 3, genre_mbid: 'g' }] };
+  assert.equal(primaryBucket(unbucketed, 'Alternative'), null);
+  assert.equal(primaryBucket(unbucketed, 'Pop'), null);
+  assert.equal(primaryBucket(unbucketed, 'Singer/Songwriter'), 'Folk');
+  assert.equal(primaryBucket(undefined, 'Alternative'), 'Rock');
 });

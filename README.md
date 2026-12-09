@@ -327,9 +327,10 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 ```
 
 All users share one catalog, built from `SD_LISTENBRAINZ_USER`. Stars are per user.
-Genre names in `genres` are matched against the built-in buckets: Rock, Indie, Pop, Electronic,
-Hip Hop, R&B and Soul, Jazz, Blues, Country, Folk, Metal, Punk, Classical, Reggae, Latin,
-Soundtrack and World.
+Genre names in `genres` are matched against the built-in buckets: Hard Rock, Classic Rock,
+Rock, Indie, Pop, Electronic, Hip Hop, R&B and Soul, Jazz, Blues, Country, Folk, Metal, Punk,
+Classical, Reggae, Latin, Soundtrack and World. A track goes to the bucket of its strongest
+MusicBrainz genre; "rock" alone sides with Hard Rock or Classic Rock when the track has either.
 
 ### Admin endpoints
 

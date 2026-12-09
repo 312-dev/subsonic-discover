@@ -61,7 +61,11 @@ and deliver hook events.
 5. **Filters.** Holiday (unless `SD_EXCLUDE_HOLIDAY=false`), blocked, owned, heard and
    already-offered candidates are dropped.
 6. **Genres.** Your top artists' tags, weighted by listen count, rank genre buckets. For each
-   bucket the candidates are topped up from similar artists and ListenBrainz tag radio.
+   bucket the candidates are topped up from similar artists and ListenBrainz tag radio. A
+   record's bucket is that of its strongest curated tag per scope (recording 3, release group
+   2, artist 1), not the sum of all its tags. A track found through an artist without a
+   recording MBID uses the artist's tags; Apple's broad genre names decide only when there are
+   no curated genres.
 7. **Previews.** Candidates with an Apple Music link are looked up in batches; the rest are
    searched one by one, lazily, only as far as the playlists need. A token bucket keeps iTunes
    requests under `SD_ITUNES_RATE` per minute. Hits and misses are cached.
