@@ -6,7 +6,7 @@
  * writes in `config.json` (see docs/PLAYLISTS.md). A definition is:
  *
  *   { "name": "Classic Rock", "tags": ["classic rock", "soft rock"], "parent": "Rock",
- *     "claims": [{ "from": "Pop", "whenTagged": "self", "yearBefore": 1990 }] }
+ *     "claims": [{ "from": "Pop", "whenTagged": "self", "minShare": 0.05, "yearBefore": 1990 }] }
  *
  * - `tags` match MusicBrainz and store genre names, lower case. A plain string matches as a
  *   whole word or phrase ("rock" matches "hard rock" and "rock", not "krautrock"). A string
@@ -20,20 +20,31 @@
  *   leans to, and for the parent only when the record has no child vote.
  * - `claims`: a record the `from` definition would win goes to this one instead when its
  *   year is before `yearBefore` or from `yearFrom` on, and, with `whenTagged: "self"`, when it
- *   has any vote for this definition.
+ *   is tagged as this definition too: its own vote (from its own tags, not a parent's bare name
+ *   siding with it) must be at least `minShare` of the winner's vote.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
+ * The share of the winner's vote a `whenTagged: "self"` claim needs by default. Measured on
+ * pre-1990 records Pop wins: Michael Jackson's "Human Nature" has 0.02 (one "aor" tag against
+ * Pop 151), the soft rock records nearest the line 0.10 (Captain and Tennille) and 0.14 (Andy
+ * Gibb), the rest 0.25 or more. docs/PLAYLISTS.md has the table.
+ */
+export const DEFAULT_MIN_SHARE = 0.05;
+
+/**
  * Records `from` would win that this definition takes instead: those released before
- * `yearBefore`, or in or after `yearFrom`. With `whenTagged: "self"` only records that also
- * have a vote for this definition are taken.
+ * `yearBefore`, or in or after `yearFrom`. With `whenTagged: "self"` only records whose own
+ * vote for this definition is at least `minShare` of `from`'s vote are taken.
  */
 export interface GenreClaim {
   from: string;
   whenTagged?: 'self';
+  /** With `whenTagged`: the least share, 0 to 1, of the winner's vote this one needs. */
+  minShare?: number;
   yearBefore?: number;
   yearFrom?: number;
 }
@@ -131,6 +142,14 @@ export function parseDefinition(entry: unknown, where: string): GenreDefinition 
       if (c.whenTagged !== undefined && c.whenTagged !== 'self') {
         throw new VocabularyError(`${label}: a claim's "whenTagged" must be "self"`);
       }
+      if (c.minShare !== undefined) {
+        if (typeof c.minShare !== 'number' || c.minShare < 0 || c.minShare > 1) {
+          throw new VocabularyError(`${label}: a claim's "minShare" must be from 0 to 1`);
+        }
+        if (c.whenTagged !== 'self') {
+          throw new VocabularyError(`${label}: a claim's "minShare" needs "whenTagged": "self"`);
+        }
+      }
       for (const key of ['yearBefore', 'yearFrom'] as const) {
         if (c[key] !== undefined && (typeof c[key] !== 'number' || !Number.isInteger(c[key]))) {
           throw new VocabularyError(`${label}: a claim's "${key}" must be a year`);
@@ -141,7 +160,12 @@ export function parseDefinition(entry: unknown, where: string): GenreDefinition 
       }
       return {
         from: c.from,
-        ...(c.whenTagged === 'self' ? { whenTagged: 'self' as const } : {}),
+        ...(c.whenTagged === 'self'
+          ? {
+              whenTagged: 'self' as const,
+              minShare: typeof c.minShare === 'number' ? c.minShare : DEFAULT_MIN_SHARE,
+            }
+          : {}),
         ...(typeof c.yearBefore === 'number' ? { yearBefore: c.yearBefore } : {}),
         ...(typeof c.yearFrom === 'number' ? { yearFrom: c.yearFrom } : {}),
       };

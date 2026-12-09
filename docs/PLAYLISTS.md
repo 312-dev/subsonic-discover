@@ -32,17 +32,36 @@ MusicBrainz genres (free-form tags) are ignored.
    child vote.
 4. **Claims take an era.** A claim moves a record from the genre that would win it to another,
    by year. The shipped ones: Classic Rock takes records from Pop released before 1990 that
-   carry any Classic Rock tag (a 1976 single tagged "pop 4, soft rock 2"; the same tags on a
-   2014 record stay Pop), and takes hard rock released before 1990 (Hard Rock is the sound
+   are also tagged as Classic Rock (a 1976 single tagged "pop 4, soft rock 2"; the same tags on
+   a 2014 record stay Pop), and takes hard rock released before 1990 (Hard Rock is the sound
    from 1990 on); Rock takes Classic Rock records released in 2000 or later.
-   The year is the one the song first came out. ListenBrainz and the store often date a single
-   by a later compilation or remaster, and a reissue is never earlier than the original, so a
-   year seen anywhere tells "no later than". That settles a "before 1990" claim when it is
-   below 1990; anything else needs the first-release date. When a record's genre hangs on
-   such a claim and the first-release date is not already known, it is looked up on
-   MusicBrainz (once per recording, remembered), for those records only. A record whose year
-   still cannot be established keeps the genre that leads it: the claim is not applied, and
-   `classify` says so.
+
+   "Also tagged" means the record's own Classic Rock vote is at least `minShare` (5%) of its
+   Pop vote. A bare "rock" that sides with Classic Rock (rule 3) does not count here: it says
+   the record is rock of some kind, not that it is soft rock. So one stray tag does not move
+   one of the most tagged pop records there is. The 5% comes from the pre-1990 records Pop
+   wins in a real refresh:
+
+   | Record                                                                                      | Own Classic Rock vote | Pop vote | Share | Bucket       |
+   | ------------------------------------------------------------------------------------------- | --------------------: | -------: | ----: | ------------ |
+   | Andrew Gold, "Lonely Boy" (1976)                                                            |                    10 |       14 |  0.71 | Classic Rock |
+   | Gino Vannelli, "I Just Wanna Stop" (1978)                                                   |                     7 |       17 |  0.41 | Classic Rock |
+   | Michael McDonald, "I Keep Forgettin'" (1982)                                                |                     7 |       21 |  0.33 | Classic Rock |
+   | Loggins and Messina, "Your Mama Don't Dance"                                                |                     4 |       13 |  0.31 | Classic Rock |
+   | Hall and Oates, "Rich Girl" (1976)                                                          |                    10 |       40 |  0.25 | Classic Rock |
+   | Andy Gibb, "I Just Want to Be Your Everything" (1977)                                       |                     3 |       22 |  0.14 | Classic Rock |
+   | Captain and Tennille, "Love Will Keep Us Together" (1975)                                   |                     3 |       29 |  0.10 | Classic Rock |
+   | Michael Jackson, "Human Nature" (1982)                                                      |                     3 |      151 |  0.02 | Pop          |
+   | Michael Jackson, "P.Y.T.", "Rock with You"; a-ha; Dead or Alive                             |                     0 |          |     0 | Pop          |
+   | The year is the one the song first came out. ListenBrainz and the store often date a single |
+   | by a later compilation or remaster, and a reissue is never earlier than the original, so a  |
+   | year seen anywhere tells "no later than". That settles a "before 1990" claim when it is     |
+   | below 1990; anything else needs the first-release date. When a record's genre hangs on      |
+   | such a claim and the first-release date is not already known, it is looked up on            |
+   | MusicBrainz (once per recording, remembered), for those records only. A record whose year   |
+   | still cannot be established keeps the genre that leads it: the claim is not applied, and    |
+   | `classify` says so.                                                                         |
+
 5. **The highest score wins.** A record with no MusicBrainz genres uses its store genre
    (Apple's), matched the same way; Apple's catch-all names "Alternative", "Pop" and "Rock"
    count only when the record has no MusicBrainz genre at all.
@@ -82,14 +101,14 @@ From `genres/default.json`, in precedence order. A test checks this table agains
 
 `genreDefinitions` in `config.json` lists definitions in the same format:
 
-| Key               | Required | Meaning                                                                                                                                                                                                   |
-| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`            | yes      | The genre's name. Naming a shipped genre replaces it.                                                                                                                                                     |
-| `tags`            | yes      | Genre names it takes: plain words or phrases, or `/patterns/`.                                                                                                                                            |
-| `except`          | no       | Names it does not take, passed on to later definitions.                                                                                                                                                   |
-| `parent`          | no       | The broader genre this one splits off from; the parent's bare name then sides with its children.                                                                                                          |
-| `claims`          | no       | `[{ "from": "Pop", "whenTagged": "self", "yearBefore": 1990 }]`: records `from` would win, released before `yearBefore` or in or after `yearFrom`; with `whenTagged: "self"` only those with a vote here. |
-| `before`, `after` | no       | Where it goes in the order: before or after the named definition.                                                                                                                                         |
+| Key               | Required | Meaning                                                                                                                                                                                                                                                                                      |
+| ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | yes      | The genre's name. Naming a shipped genre replaces it.                                                                                                                                                                                                                                        |
+| `tags`            | yes      | Genre names it takes: plain words or phrases, or `/patterns/`.                                                                                                                                                                                                                               |
+| `except`          | no       | Names it does not take, passed on to later definitions.                                                                                                                                                                                                                                      |
+| `parent`          | no       | The broader genre this one splits off from; the parent's bare name then sides with its children.                                                                                                                                                                                             |
+| `claims`          | no       | `[{ "from": "Pop", "whenTagged": "self", "minShare": 0.05, "yearBefore": 1990 }]`: records `from` would win, released before `yearBefore` or in or after `yearFrom`; with `whenTagged: "self"` only those whose own vote here is at least `minShare` (0 to 1, default 0.05) of the winner's. |
+| `before`, `after` | no       | Where it goes in the order: before or after the named definition.                                                                                                                                                                                                                            |
 
 A definition that replaces a shipped one keeps its place unless it gives `before` or `after`.
 A new one without a place goes last, so a shipped definition that matches the same names wins
@@ -255,9 +274,15 @@ votes (strongest tag per scope; recording x3, release group x2, artist x1)
   Pop             14  (sum 16)
   Classic Rock    13  (sum 13)
 leader Pop
-claimed by Classic Rock (from Pop: year 1976 is before 1990 and the record has a Classic Rock vote)
+claimed by Classic Rock (from Pop: year 1976 is before 1990 and its own Classic Rock vote 10 is 71% of Pop's, at least 5%)
 bucket Classic Rock
 playlists Discover: Classic Rock, when Classic Rock is among your top 4 genres
+```
+
+A pop record whose Classic Rock vote is too small says so:
+
+```
+not claimed by Classic Rock: its own vote 3 is 2% of Pop's 151, under the 5% a claim needs (a bare parent tag siding with it does not count)
 ```
 
 or a recording MBID, whose tags and year are read from ListenBrainz:

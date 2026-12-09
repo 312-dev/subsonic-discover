@@ -4,7 +4,7 @@
  * without waiting for one.
  */
 import type { GenrePlaylistSpec } from './build.ts';
-import { decideBucket, type Tag, type TagScopes, type YearEvidence } from './genre.ts';
+import { bucketVotes, decideBucket, type Tag, type TagScopes, type YearEvidence } from './genre.ts';
 import type { Vocabulary } from './vocabulary.ts';
 
 const SCOPES = [
@@ -70,6 +70,8 @@ export function explainBucket(
   }
   lines.push(`year ${describeYear(year)}`);
   const decision = decideBucket(tags, null, year, vocabulary);
+  const own = bucketVotes(tags, vocabulary, false);
+  const ownVote = (name: string) => own.get(name)?.score ?? 0;
   const used = typeof year === 'number' ? year : (year?.confirmed ?? year?.bound ?? null);
   lines.push('votes (strongest tag per scope; recording x3, release group x2, artist x1)');
   const ranked = [...decision.votes].sort(
@@ -90,9 +92,19 @@ export function explainBucket(
     const when = [
       claim?.yearBefore !== undefined ? `year ${used} is before ${claim.yearBefore}` : '',
       claim?.yearFrom !== undefined ? `year ${used} is ${claim.yearFrom} or later` : '',
-      claim?.whenTagged === 'self' ? `the record has a ${decision.claimedBy} vote` : '',
+      claim?.whenTagged === 'self'
+        ? `its own ${decision.claimedBy} vote ${ownVote(decision.claimedBy)} is ${share(
+            ownVote(decision.claimedBy),
+            decision.votes.get(decision.leader ?? '')?.score ?? 0,
+          )} of ${decision.leader}'s, at least ${percent(claim.minShare ?? 0)}`
+        : '',
     ].filter(Boolean);
     lines.push(`claimed by ${decision.claimedBy} (from ${decision.leader}: ${when.join(' and ')})`);
+  }
+  for (const short of decision.shortShares) {
+    lines.push(
+      `not claimed by ${short.claimer}: its own vote ${short.own} is ${share(short.own, short.leader)} of ${decision.leader}'s ${short.leader}, under the ${percent(short.minShare)} a claim needs (a bare parent tag siding with it does not count)`,
+    );
   }
   for (const name of decision.uncertainClaims) {
     lines.push(
@@ -134,3 +146,6 @@ function describeYear(year: YearEvidence | number | null): string {
   }
   return 'unknown';
 }
+
+const percent = (fraction: number) => `${Math.round(fraction * 100)}%`;
+const share = (part: number, whole: number) => (whole > 0 ? percent(part / whole) : 'none');

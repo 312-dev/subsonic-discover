@@ -4679,5 +4679,264 @@
       ]
     },
     "year": 2021
+  },
+  "40a43f5e-d4f4-4253-a42d-364d47208c64": {
+    "artist": "Michael Jackson",
+    "title": "Human Nature",
+    "tags": {
+      "recording": [
+        {
+          "tag": "rhythm and blues",
+          "count": 1
+        },
+        {
+          "tag": "rock music",
+          "count": 1
+        },
+        {
+          "tag": "aor",
+          "count": 1,
+          "genre_mbid": "aca1caab-09d1-44b5-ae84-590ff1d218fc"
+        },
+        {
+          "tag": "pop soul",
+          "count": 2,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "pop music",
+          "count": 1
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 4,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "disco",
+          "count": 1,
+          "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
+        },
+        {
+          "tag": "pop",
+          "count": 13,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "jazz",
+          "count": 1,
+          "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b"
+        },
+        {
+          "tag": "house",
+          "count": 1,
+          "genre_mbid": "a2782cb6-1cd0-477c-a61d-b3f8b42dd1b3"
+        },
+        {
+          "tag": "funk",
+          "count": 2,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "synth-pop",
+          "count": 1,
+          "genre_mbid": "988e91a3-3341-416d-b7f8-7dbef6848dac"
+        },
+        {
+          "tag": "pop rap",
+          "count": 1,
+          "genre_mbid": "da2fc3b4-b97d-491a-ac0f-8a731bee7237"
+        },
+        {
+          "tag": "electronic",
+          "count": 1,
+          "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "rock",
+          "count": 2,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "trance",
+          "count": 1,
+          "genre_mbid": "2afc2320-384f-43a4-a71e-1b763c485045"
+        },
+        {
+          "tag": "pop",
+          "count": 38,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "ambient",
+          "count": 1,
+          "genre_mbid": "608b0471-7531-4854-a348-e698c69cb699"
+        },
+        {
+          "tag": "jazz",
+          "count": 1,
+          "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b"
+        },
+        {
+          "tag": "house",
+          "count": 1,
+          "genre_mbid": "a2782cb6-1cd0-477c-a61d-b3f8b42dd1b3"
+        },
+        {
+          "tag": "funk",
+          "count": 3,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "disco",
+          "count": 7,
+          "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
+        },
+        {
+          "tag": "dance-pop",
+          "count": 8,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        },
+        {
+          "tag": "quiet storm",
+          "count": 1,
+          "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a"
+        },
+        {
+          "tag": "boogie",
+          "count": 1,
+          "genre_mbid": "10fd28e3-51aa-4110-a3dd-032d8a141f99"
+        },
+        {
+          "tag": "pop soul",
+          "count": 2,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "r&b",
+          "count": 3,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "funk / soul",
+          "count": 1
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 13,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "adult contemporary r&b",
+          "count": 3
+        },
+        {
+          "tag": "synth funk",
+          "count": 1,
+          "genre_mbid": "4dcf868a-cbcb-4969-beff-d75c91d0bd47"
+        }
+      ],
+      "artist": [
+        {
+          "tag": "pop rock",
+          "count": 3,
+          "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
+        },
+        {
+          "tag": "funk",
+          "count": 1,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "vocal",
+          "count": 1
+        },
+        {
+          "tag": "ballad",
+          "count": 1,
+          "genre_mbid": "17b58d38-1110-4f5a-9412-b0314329622b"
+        },
+        {
+          "tag": "dance-pop",
+          "count": 20,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        },
+        {
+          "tag": "disco",
+          "count": 19,
+          "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
+        },
+        {
+          "tag": "soul",
+          "count": 7,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 17,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "r&b",
+          "count": 4,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "post-disco",
+          "count": 3
+        },
+        {
+          "tag": "pop soul",
+          "count": 9,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "michael jackson",
+          "count": 1
+        },
+        {
+          "tag": "new jack swing",
+          "count": 3,
+          "genre_mbid": "dd497eac-e915-49a9-b1e4-482792acf397"
+        },
+        {
+          "tag": "boogie",
+          "count": 1,
+          "genre_mbid": "10fd28e3-51aa-4110-a3dd-032d8a141f99"
+        },
+        {
+          "tag": "rock",
+          "count": 1,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "pop",
+          "count": 36,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "dance",
+          "count": 2,
+          "genre_mbid": "e5bba957-8c91-496a-a675-c6d0c6b51c33"
+        },
+        {
+          "tag": "american",
+          "count": 1
+        },
+        {
+          "tag": "hip hop",
+          "count": 1,
+          "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
+        },
+        {
+          "tag": "pop rap",
+          "count": 1,
+          "genre_mbid": "da2fc3b4-b97d-491a-ac0f-8a731bee7237"
+        }
+      ]
+    },
+    "year": 1982
   }
 }

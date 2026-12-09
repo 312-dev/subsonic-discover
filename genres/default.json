@@ -38,6 +38,7 @@
       {
         "from": "Pop",
         "whenTagged": "self",
+        "minShare": 0.05,
         "yearBefore": 1990
       },
       {

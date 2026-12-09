@@ -198,11 +198,13 @@ function leading(votes: Iterable<[string, BucketVote]>): [string, BucketVote] | 
  * ("funk", "soul", "new jack swing") does not outvote a record's top tag ("pop"). The sum of
  * all its tags is kept to break ties. Recording tags weigh most because they describe the
  * song itself; artist tags weigh least because a long career covers several genres. A
- * parent's bare name ("rock") votes for the leading child (see `GenreDefinition.parent`).
+ * parent's bare name ("rock") votes for the leading child (see `GenreDefinition.parent`);
+ * with `bareNames` false those tags are left out, which leaves each bucket's own vote.
  */
 export function bucketVotes(
   tags: TagScopes | undefined,
   vocabulary: Vocabulary = defaultVocabulary(),
+  bareNames = true,
 ): Map<string, BucketVote> {
   const votes = new Map<string, BucketVote>();
   /** Votes of parents' bare names, held until the children's votes are known. */
@@ -217,6 +219,9 @@ export function bucketVotes(
       }
       const points = SCOPE_WEIGHT[scope] * Math.max(1, tag.count);
       const isBroad = definition.broadTag === tag.tag.trim().toLowerCase();
+      if (isBroad && !bareNames) {
+        continue;
+      }
       const target = isBroad ? strongestBroad : strongest;
       target.set(definition.name, Math.max(target.get(definition.name) ?? 0, points));
       addVote(isBroad ? broad : votes, definition.name, { score: 0, sum: points });
@@ -272,6 +277,12 @@ export interface BucketDecision {
   yearUncertain: boolean;
   /** The definitions whose claims were left unapplied for want of a year. */
   uncertainClaims: string[];
+  /**
+   * The definitions whose `whenTagged` claims were not applied because their own vote is
+   * under `minShare` of the leader's, with the numbers for `classify`.
+   */
+  shortClaims: string[];
+  shortShares: Array<{ claimer: string; own: number; leader: number; minShare: number }>;
 }
 
 function evidence(year: YearEvidence | number | null | undefined): YearEvidence {
@@ -330,6 +341,8 @@ export function decideBucket(
   if (best) {
     let claimedBy: string | null = null;
     const uncertainClaims: string[] = [];
+    const shortShares: BucketDecision['shortShares'] = [];
+    let own: Map<string, BucketVote> | null = null;
     for (const definition of vocabulary.definitions) {
       for (const claim of definition.claims ?? []) {
         if (
@@ -337,6 +350,20 @@ export function decideBucket(
           (claim.whenTagged === 'self' && !votes.has(definition.name))
         ) {
           continue;
+        }
+        if (claim.whenTagged === 'self') {
+          own ??= bucketVotes(tags, vocabulary, false);
+          const ownScore = own.get(definition.name)?.score ?? 0;
+          const minShare = claim.minShare ?? 0;
+          if (ownScore === 0 || ownScore < minShare * best[1].score) {
+            shortShares.push({
+              claimer: definition.name,
+              own: ownScore,
+              leader: best[1].score,
+              minShare,
+            });
+            continue;
+          }
         }
         const holds = yearHolds(claim, known);
         if (holds === null) {
@@ -354,6 +381,8 @@ export function decideBucket(
       fromStoreGenre: false,
       yearUncertain: claimedBy === null && uncertainClaims.length > 0,
       uncertainClaims: claimedBy === null ? uncertainClaims : [],
+      shortClaims: claimedBy === null ? shortShares.map((short) => short.claimer) : [],
+      shortShares: claimedBy === null ? shortShares : [],
     };
   }
   const catchAll =
@@ -368,6 +397,8 @@ export function decideBucket(
     fromStoreGenre: !catchAll && Boolean(fallbackGenre),
     yearUncertain: false,
     uncertainClaims: [],
+    shortClaims: [],
+    shortShares: [],
   };
 }
 

@@ -17,6 +17,7 @@ import {
   topGenre,
   type TagScopes,
 } from '../src/discovery/genre.ts';
+import { parseDefinitions } from '../src/discovery/vocabulary.ts';
 
 test('fine genres fold into buckets, specific rules first', () => {
   assert.equal(bucketOf('pop punk'), 'Punk');
@@ -278,4 +279,36 @@ test('a year that may be a reissue decides only what it can; the rest asks for t
   // With no year at all the claims are not applied, and that is reported.
   const none = decideBucket(byMbid('4a04000c').tags, null, null);
   assert.deepEqual([none.bucket, none.yearUncertain], ['Hard Rock', true]);
+});
+
+test('a pop record moves to Classic Rock only when its own rock tags are a real share of its pop', () => {
+  // Michael Jackson, "Human Nature" (1982): Pop 151; Classic Rock 8, of which 5 is a bare
+  // "rock" siding with it and 3 one "aor" tag. A stray tag does not make it soft rock.
+  assert.equal(confirmedIn('40a43f5e', 1982), 'Pop', 'Human Nature');
+  const human = decideBucket(byMbid('40a43f5e').tags, null, 1982);
+  assert.deepEqual([human.claimedBy, human.shortClaims], [null, ['Classic Rock']]);
+  // Soft rock acts still move: Andrew Gold (own share 0.71), Hall and Oates (0.25), and the
+  // nearest to the line, Andy Gibb (0.14) and Captain and Tennille (0.10).
+  assert.equal(confirmedIn('57151267', 1976), 'Classic Rock', 'Lonely Boy');
+  assert.equal(confirmedIn('eaaf5c69', 1976), 'Classic Rock', 'Rich Girl');
+  assert.equal(confirmedIn('dec5fe3b', 1977), 'Classic Rock', 'Andy Gibb');
+  assert.equal(confirmedIn('8f3bb719', 1975), 'Classic Rock', 'Love Will Keep Us Together');
+});
+
+test('a claim\'s "minShare" is checked and needs "whenTagged"', () => {
+  const claim = (extra: Record<string, unknown>) =>
+    parseDefinitions(
+      [
+        {
+          name: 'Soft',
+          tags: ['soft rock'],
+          claims: [{ from: 'Pop', yearBefore: 1990, ...extra }],
+        },
+      ],
+      'test',
+    )[0]?.claims?.[0];
+  assert.throws(() => claim({ whenTagged: 'self', minShare: 2 }), /minShare/);
+  assert.throws(() => claim({ minShare: 0.1 }), /whenTagged/);
+  assert.equal(claim({ whenTagged: 'self' })?.minShare, 0.05);
+  assert.equal(claim({ whenTagged: 'self', minShare: 0 })?.minShare, 0);
 });
