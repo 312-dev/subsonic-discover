@@ -170,10 +170,14 @@ the pixels once keeps the SVG small and the look identical at every size.
 ```
 
 The playlist colour (`{{color}}`) is, in order: the `color` set for the playlist in
-`config.json`; `playlists[<key>]`; `genres[<genre>]` (genre playlists, matched without regard
-to case); `default`. `"auto"` (the default) takes the dominant colour of the lead art and pulls
-its saturation and lightness into the `auto` ranges (0 to 1), so a near-white or near-black
-cover still gives a usable colour. Values may be `#rrggbb` or a name from `colors`.
+`config.json` (under `covers.playlists`, or on its definition in `playlists`);
+`playlists[<key>]`; `genres[<genre>]` (genre playlists, matched without regard to case);
+`default`. With `"auto"` (the default), a playlist the palette does not name, such as your own
+"Chill" or a genre you defined, takes one of the `genres` colours chosen by its id, so it keeps
+that colour every week. Only when `genres` is empty does `"auto"` take the dominant colour of
+the lead art, pulling its saturation and lightness into the `auto` ranges (0 to 1) so a
+near-white or near-black cover still gives a usable colour. Values may be `#rrggbb` or a name
+from `colors`.
 
 `{{ink}}` is whichever of `ink.light` and `ink.dark` has the higher contrast with the playlist
 colour. Without `ink`, the two are near-white and near-black tinted with the playlist colour.

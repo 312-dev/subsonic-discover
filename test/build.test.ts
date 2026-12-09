@@ -9,10 +9,17 @@ import {
   EARLIER_PICKS,
   ensureCountChanges,
   type BuildInput,
+  type GenrePlaylistSpec,
 } from '../src/discovery/build.ts';
 import type { Candidate } from '../src/discovery/candidates.ts';
 import { matchKey } from '../src/discovery/normalize.ts';
-import { defaultDefinitions, mergeDefinitions, Vocabulary } from '../src/discovery/vocabulary.ts';
+import { legacyGenrePlaylists } from '../src/discovery/playlist-specs.ts';
+import {
+  defaultDefinitions,
+  defaultVocabulary,
+  mergeDefinitions,
+  Vocabulary,
+} from '../src/discovery/vocabulary.ts';
 
 const candidate = (artist: string, title: string, genre?: string): Candidate => ({
   artist,
@@ -50,6 +57,23 @@ const trackFor = (c: Candidate): Track => ({
   createdAt: 0,
 });
 
+/** Genre playlists from the older settings, as the config reads them. */
+function legacy(
+  settings: {
+    mode: 'auto' | 'list';
+    genres?: string[];
+    count?: number;
+    size?: number;
+    minTracks?: number;
+  },
+  vocabulary: Vocabulary = defaultVocabulary(),
+): GenrePlaylistSpec[] {
+  return legacyGenrePlaylists(
+    { genres: [], count: 0, size: 3, minTracks: 2, ...settings },
+    vocabulary,
+  );
+}
+
 function input(overrides: Partial<BuildInput> = {}): BuildInput {
   return {
     candidates: [],
@@ -65,11 +89,7 @@ function input(overrides: Partial<BuildInput> = {}): BuildInput {
     options: {
       playlistSize: 5,
       maxPerArtist: 2,
-      genreMode: 'off',
-      genres: [],
-      genreCount: 0,
-      genreMinTracks: 2,
-      genrePlaylistSize: 3,
+      genrePlaylists: [],
       explorationPlaylist: false,
       earlierPicks: 3,
     },
@@ -207,10 +227,7 @@ test('genre playlists in auto mode need the minimum and use expansion when short
       options: {
         ...input().options,
         playlistSize: 1,
-        genreMode: 'auto',
-        genreCount: 2,
-        genreMinTracks: 2,
-        genrePlaylistSize: 3,
+        genrePlaylists: legacy({ mode: 'auto', count: 2, minTracks: 2, size: 3 }),
       },
     }),
   );
@@ -228,8 +245,7 @@ test('genre playlists in list mode are published even when short, with stable id
       options: {
         ...input().options,
         playlistSize: 0,
-        genreMode: 'list',
-        genres: ['hip hop', 'Classical'],
+        genrePlaylists: legacy({ mode: 'list', genres: ['hip hop', 'Classical'] }),
       },
     }),
   );
@@ -264,9 +280,7 @@ async function eraPlaylists(cachedYear?: BuildInput['cachedYear']) {
       options: {
         ...input().options,
         playlistSize: 0,
-        genreMode: 'list',
-        genres: ['Classic Rock', 'Pop'],
-        genrePlaylistSize: 3,
+        genrePlaylists: legacy({ mode: 'list', genres: ['Classic Rock', 'Pop'], size: 3 }),
       },
     }),
   );
@@ -300,8 +314,97 @@ test('a genre playlist uses the configured vocabulary, user definitions included
     input({
       candidates,
       vocabulary,
-      options: { ...input().options, playlistSize: 0, genreMode: 'list', genres: ['Shoegaze'] },
+      options: {
+        ...input().options,
+        playlistSize: 0,
+        genrePlaylists: legacy({ mode: 'list', genres: ['Shoegaze'] }, vocabulary),
+      },
     }),
   );
   assert.equal(result.playlists.find((p) => p.id === 'pl-discover-shoegaze')?.trackIds.length, 3);
+});
+
+/** A fixed genre playlist definition, as the config builds one. */
+const genrePlaylist = (
+  genres: string[],
+  extra: Partial<Extract<GenrePlaylistSpec, { kind: 'genre' }>> = {},
+): GenrePlaylistSpec => ({
+  kind: 'genre',
+  id: `pl-discover-${genres[0]?.toLowerCase()}`,
+  name: `Discover: ${genres[0]}`,
+  genres,
+  years: null,
+  size: 3,
+  minTracks: 1,
+  shared: false,
+  color: null,
+  ...extra,
+});
+
+async function genreRun(
+  genrePlaylists: GenrePlaylistSpec[],
+  candidates: Candidate[],
+  more: Partial<BuildInput> = {},
+) {
+  const result = await buildPlaylists(
+    input({
+      candidates,
+      ...more,
+      options: { ...input().options, playlistSize: 0, genrePlaylists },
+    }),
+  );
+  return new Map(
+    result.playlists
+      .filter((playlist) => playlist.id.startsWith('pl-discover-') || playlist.id.startsWith('pl-'))
+      .filter((playlist) => playlist.trackIds.length > 0)
+      .map((playlist) => [playlist.id, playlist.trackIds]),
+  );
+}
+
+test('fixed playlists and "my top genres" mix; auto skips genres a fixed playlist covers', async () => {
+  const candidates = [
+    candidate('R1', '1', 'rock'),
+    candidate('R2', '1', 'rock'),
+    candidate('J1', '1', 'jazz'),
+    candidate('F1', '1', 'folk'),
+  ];
+  const lists = await genreRun(
+    [genrePlaylist(['Rock']), { kind: 'auto', count: 1, size: 3, minTracks: 1 }],
+    candidates,
+    { rankedGenres: ['Rock', 'Jazz', 'Folk'] },
+  );
+  assert.deepEqual([...lists.keys()], ['pl-discover-rock', 'pl-discover-jazz']);
+});
+
+test('a track lands in the first playlist that wants it, unless a later one is shared', async () => {
+  const candidates = [
+    candidate('R1', '1', 'rock'),
+    candidate('R2', '1', 'rock'),
+    candidate('J1', '1', 'jazz'),
+  ];
+  const mix = (shared: boolean) =>
+    genrePlaylist(['Rock', 'Jazz'], { id: 'pl-mix', name: 'Mix', shared });
+  const exclusive = await genreRun([genrePlaylist(['Rock']), mix(false)], candidates);
+  assert.equal(exclusive.get('pl-discover-rock')?.length, 2);
+  assert.deepEqual(exclusive.get('pl-mix'), [trackFor(candidates[2] as Candidate).id]);
+  const shared = await genreRun([genrePlaylist(['Rock']), mix(true)], candidates);
+  assert.equal(shared.get('pl-discover-rock')?.length, 2);
+  assert.equal(shared.get('pl-mix')?.length, 3, 'a shared playlist may repeat earlier tracks');
+});
+
+test('a year range keeps only records of those years; too few tracks is no playlist', async () => {
+  const dated = (artist: string, year: number) => ({ ...candidate(artist, '1', 'rock'), year });
+  const candidates = [dated('A', 1972), dated('B', 1985), dated('C', 2001), dated('D', 1979)];
+  const seventies = genrePlaylist(['Rock'], {
+    id: 'pl-seventies',
+    name: 'Seventies Rock',
+    years: { from: 1970, to: 1979 },
+  });
+  const lists = await genreRun([seventies], candidates);
+  assert.deepEqual(lists.get('pl-seventies'), [
+    trackFor(candidates[0] as Candidate).id,
+    trackFor(candidates[3] as Candidate).id,
+  ]);
+  const tooFew = await genreRun([{ ...seventies, minTracks: 3 }], candidates);
+  assert.equal(tooFew.has('pl-seventies'), false);
 });

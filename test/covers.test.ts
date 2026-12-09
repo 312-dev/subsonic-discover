@@ -19,7 +19,7 @@ import type { Playlist, Track } from '../src/catalog/types.ts';
 import { loadConfig } from '../src/config.ts';
 import { dominantColor } from '../src/covers/art.ts';
 import { clampColor, contrast, defaultInks, pickInk, toHsl } from '../src/covers/color.ts';
-import { renderTemplate, variantFor } from '../src/covers/render.ts';
+import { baseColor, renderTemplate, variantFor } from '../src/covers/render.ts';
 import { samplePlaylist } from '../src/covers/sample.ts';
 import { playlistSubject } from '../src/covers/subject.ts';
 import { fillSvg } from '../src/covers/svg.ts';
@@ -531,4 +531,31 @@ test('cli: cover --sample writes a PNG; a broken template exits 2 naming the key
   });
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /clibroken[/\\]template\.json \(text\.title\.font\)/);
+});
+
+test('a playlist the palette does not name gets the same colour every week', async () => {
+  const template = loadTemplate(path.join(builtinTemplatesDir(), 'duotone'));
+  const subject = (key: string, genre: string | null) => ({
+    key,
+    name: genre ? `Discover: ${genre}` : 'Chill',
+    eyebrow: 'Discover',
+    title: genre ?? 'Chill',
+    genre,
+    count: 20,
+    date: new Date(0),
+  });
+  const art = (color: string) =>
+    sharp({ create: { width: 8, height: 8, channels: 3, background: color } })
+      .png()
+      .toBuffer();
+  const [red, blue] = await Promise.all([art('#cc2222'), art('#2222cc')]);
+  for (const s of [subject('chill', null), subject('discover-city-pop', 'City Pop')]) {
+    const first = await baseColor(template, s, red);
+    assert.equal(await baseColor(template, s, blue), first, `${s.key} changed with the art`);
+    assert.ok(Object.values(template.palette.genres).includes(first), first);
+  }
+  // The split rock buckets have colours of their own.
+  for (const genre of ['Hard Rock', 'Classic Rock']) {
+    assert.ok(template.palette.genres[genre], genre);
+  }
 });

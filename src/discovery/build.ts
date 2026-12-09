@@ -12,7 +12,7 @@
  */
 import type { Playlist, Track } from '../catalog/types.ts';
 import { candidateKey, pickDiverse, type Candidate } from './candidates.ts';
-import { findBucket, primaryBucket } from './genre.ts';
+import { primaryBucket } from './genre.ts';
 import type { Vocabulary } from './vocabulary.ts';
 
 export const DISCOVER_WEEKLY = { id: 'pl-discover-weekly', name: 'Discover Weekly' };
@@ -30,15 +30,34 @@ export function genrePlaylistName(bucket: string): string {
   return `Discover: ${bucket}`;
 }
 
+/**
+ * A genre playlist to build, from the config's `playlists` (see docs/PLAYLISTS.md). A
+ * `genre` entry is one playlist of one or more genre buckets; an `auto` entry stands for the
+ * user's top `count` genres, each its own playlist, skipping genres a `genre` entry covers.
+ */
+export type GenrePlaylistSpec =
+  | {
+      kind: 'genre';
+      id: string;
+      name: string;
+      /** Bucket names; a record in any of them qualifies. */
+      genres: string[];
+      /** Inclusive release years; a record of unknown year is left out when set. */
+      years: { from: number | null; to: number | null } | null;
+      size: number;
+      /** Fewer tracks than this and the playlist is not published this week. */
+      minTracks: number;
+      /** May repeat tracks that earlier genre playlists hold, without reserving its own. */
+      shared: boolean;
+      color: string | null;
+    }
+  | { kind: 'auto'; count: number; size: number; minTracks: number };
+
 export interface BuildOptions {
   playlistSize: number;
   maxPerArtist: number;
-  genreMode: 'auto' | 'list' | 'off';
-  /** Explicit genre names (list mode). */
-  genres: string[];
-  genreCount: number;
-  genreMinTracks: number;
-  genrePlaylistSize: number;
+  /** Genre playlists, built in this order; an earlier one keeps a track from later ones. */
+  genrePlaylists: GenrePlaylistSpec[];
   explorationPlaylist: boolean;
   earlierPicks: number;
 }
@@ -97,11 +116,100 @@ interface Picker {
  * rule in `primaryBucket` needs the year the song came out, not a reissue's.
  */
 function bucketFor(candidate: Candidate, input: BuildInput, track?: Track): string | null {
+  const year = yearOf(candidate, input, track);
+  return primaryBucket(candidate.tags, candidate.genre ?? track?.genre, year, input.vocabulary);
+}
+
+/** The earliest year known for a candidate, or null. */
+function yearOf(candidate: Candidate, input: BuildInput, track?: Track): number | null {
   const years = [candidate.year, input.cachedYear?.(candidate), track?.year].filter(
     (year): year is number => typeof year === 'number' && year > 0,
   );
-  const year = years.length > 0 ? Math.min(...years) : null;
-  return primaryBucket(candidate.tags, candidate.genre ?? track?.genre, year, input.vocabulary);
+  return years.length > 0 ? Math.min(...years) : null;
+}
+
+type GenreEntry = Extract<GenrePlaylistSpec, { kind: 'genre' }>;
+
+function inYears(year: number | null, years: GenreEntry['years']): boolean {
+  if (!years) {
+    return true;
+  }
+  return (
+    year !== null &&
+    (years.from === null || year >= years.from) &&
+    (years.to === null || year <= years.to)
+  );
+}
+
+/**
+ * Fills one genre playlist, topping up from the genres' expansion when the candidates run
+ * short. Returns null, releasing its tracks, when it ends below `minTracks`. A shared
+ * playlist picks with a copy of the picker, so it may take tracks earlier playlists hold and
+ * leaves its own picks free for later ones.
+ */
+async function makeGenrePlaylist(
+  spec: GenreEntry,
+  picker: Picker,
+  input: BuildInput,
+): Promise<Playlist | null> {
+  const own: Picker = spec.shared
+    ? {
+        used: new Set(),
+        usedKeys: new Set(),
+        tracks: new Map(),
+        candidateKeys: new Map(),
+      }
+    : picker;
+  const wanted = (candidate: Candidate) => {
+    const bucket = bucketFor(candidate, input);
+    return (
+      bucket !== null &&
+      spec.genres.includes(bucket) &&
+      inYears(yearOf(candidate, input), spec.years)
+    );
+  };
+  const label = spec.genres.length === 1 ? spec.genres[0] : undefined;
+  const { maxPerArtist } = input.options;
+  let tracks = await fill(
+    own,
+    input.candidates.filter(
+      (candidate) => !own.usedKeys.has(candidateKey(candidate)) && wanted(candidate),
+    ),
+    spec.size,
+    maxPerArtist,
+    input,
+    label,
+  );
+  for (const genre of spec.genres) {
+    if (tracks.length >= spec.size) {
+      break;
+    }
+    const extra = (await input.expandGenre(genre)).filter((candidate) =>
+      inYears(yearOf(candidate, input), spec.years),
+    );
+    tracks = tracks.concat(
+      await fill(own, extra, spec.size - tracks.length, maxPerArtist, input, genre),
+    );
+  }
+  if (tracks.length < spec.minTracks) {
+    // Not enough for a playlist; release the tracks for later ones.
+    for (const track of tracks) {
+      own.used.delete(track.id);
+      own.tracks.delete(track.id);
+    }
+    return null;
+  }
+  if (spec.shared) {
+    for (const track of tracks) {
+      picker.tracks.set(track.id, own.tracks.get(track.id) ?? track);
+    }
+  }
+  return {
+    id: spec.id,
+    name: spec.name,
+    comment: `30 second previews: ${label ?? spec.name} you do not own yet`,
+    trackIds: tracks.map((track) => track.id),
+  };
 }
 
 /**
@@ -240,58 +348,50 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     trackIds: weekly.map((track) => track.id),
   });
 
-  // Genre playlists.
+  // Genre playlists, in definition order. An "auto" entry becomes one playlist per top genre
+  // that no fixed entry covers, previous weeks' genres first so pinned rows survive.
+  const fixed = new Set(
+    options.genrePlaylists.flatMap((spec) => (spec.kind === 'genre' ? spec.genres : [])),
+  );
+  /** The buckets of the genre playlists built, in order. */
   const chosen: string[] = [];
-  if (options.genreMode !== 'off') {
-    const explicit = options.genreMode === 'list';
-    const order = explicit
-      ? options.genres.map((genre) => findBucket(genre, input.vocabulary) ?? genre)
-      : [...new Set([...input.previousGenres, ...input.rankedGenres])];
-    const limit = explicit ? order.length : options.genreCount;
-    for (const bucket of order) {
-      if (chosen.length >= limit) {
+  for (const spec of options.genrePlaylists) {
+    if (spec.kind === 'genre') {
+      const playlist = await makeGenrePlaylist(spec, picker, input);
+      if (playlist) {
+        playlists.push(playlist);
+        chosen.push(...spec.genres.filter((genre) => !chosen.includes(genre)));
+      }
+      continue;
+    }
+    let made = 0;
+    for (const bucket of new Set([...input.previousGenres, ...input.rankedGenres])) {
+      if (made >= spec.count) {
         break;
       }
-      const inBucket = input.candidates.filter(
-        (candidate) =>
-          !picker.usedKeys.has(candidateKey(candidate)) && bucketFor(candidate, input) === bucket,
-      );
-      let tracks = await fill(
-        picker,
-        inBucket,
-        options.genrePlaylistSize,
-        options.maxPerArtist,
-        input,
-        bucket,
-      );
-      if (tracks.length < options.genrePlaylistSize) {
-        const extra = await input.expandGenre(bucket);
-        tracks = tracks.concat(
-          await fill(
-            picker,
-            extra,
-            options.genrePlaylistSize - tracks.length,
-            options.maxPerArtist,
-            input,
-            bucket,
-          ),
-        );
-      }
-      if (!explicit && tracks.length < options.genreMinTracks) {
-        // Not enough for a playlist; release the tracks for later genres.
-        for (const track of tracks) {
-          picker.used.delete(track.id);
-          picker.tracks.delete(track.id);
-        }
+      if (fixed.has(bucket) || chosen.includes(bucket)) {
         continue;
       }
-      chosen.push(bucket);
-      playlists.push({
-        id: genrePlaylistId(bucket),
-        name: genrePlaylistName(bucket),
-        comment: `30 second previews: ${bucket} you do not own yet`,
-        trackIds: tracks.map((track) => track.id),
-      });
+      const playlist = await makeGenrePlaylist(
+        {
+          kind: 'genre',
+          id: genrePlaylistId(bucket),
+          name: genrePlaylistName(bucket),
+          genres: [bucket],
+          years: null,
+          size: spec.size,
+          minTracks: spec.minTracks,
+          shared: false,
+          color: null,
+        },
+        picker,
+        input,
+      );
+      if (playlist) {
+        playlists.push(playlist);
+        chosen.push(bucket);
+        made += 1;
+      }
     }
   }
 

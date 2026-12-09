@@ -211,3 +211,93 @@ test('a bad genre definition is a config error naming it', () => {
   );
   refuse({ name: 'Chill' }, /genreDefinitions must be a list/);
 });
+
+test('without a config file the genre playlists are the top four genres, as before', () => {
+  assert.deepEqual(loadConfig(base).genrePlaylists, [
+    { kind: 'auto', count: 4, size: 20, minTracks: 15 },
+  ]);
+  assert.deepEqual(loadConfig({ ...base, SD_GENRE_MODE: 'off' }).genrePlaylists, []);
+  assert.deepEqual(
+    loadConfig({ ...base, SD_GENRE_PLAYLISTS: '2', SD_GENRE_PLAYLIST_SIZE: '30' }).genrePlaylists,
+    [{ kind: 'auto', count: 2, size: 30, minTracks: 15 }],
+  );
+});
+
+test('a "genres" list in the config file is one fixed playlist per name, with the old ids', () => {
+  const config = withFile({ genres: ['hip hop', 'shoegaze'] });
+  assert.deepEqual(
+    config.genrePlaylists.map((spec) =>
+      spec.kind === 'genre' ? [spec.id, spec.name, spec.genres, spec.minTracks] : spec.kind,
+    ),
+    [
+      ['pl-discover-hip-hop', 'Discover: Hip Hop', ['Hip Hop'], 0],
+      ['pl-discover-indie', 'Discover: Indie', ['Indie'], 0],
+    ],
+  );
+});
+
+test('"playlists" in the config file defines fixed and auto genre playlists', () => {
+  const config = withFile({
+    playlists: [
+      { genre: 'Classic Rock' },
+      { genre: 'R&B and Soul', size: 25 },
+      {
+        name: 'Chill',
+        genres: ['Folk', 'Jazz'],
+        years: { from: 1960 },
+        color: '#3B6E8F',
+        shared: true,
+      },
+      { auto: 'topGenres', count: 2 },
+    ],
+  });
+  const [classic, rnb, chill, auto] = config.genrePlaylists;
+  assert.deepEqual(classic, {
+    kind: 'genre',
+    id: 'pl-discover-classic-rock',
+    name: 'Discover: Classic Rock',
+    genres: ['Classic Rock'],
+    years: null,
+    size: 20,
+    minTracks: 15,
+    shared: false,
+    color: null,
+  });
+  assert.equal(rnb?.kind === 'genre' && rnb.id, 'pl-discover-r-b-and-soul');
+  assert.equal(rnb?.kind === 'genre' && rnb.size, 25);
+  assert.equal(chill?.kind === 'genre' && chill.id, 'pl-chill');
+  assert.deepEqual(chill?.kind === 'genre' && chill.years, { from: 1960, to: null });
+  assert.deepEqual(auto, { kind: 'auto', count: 2, size: 20, minTracks: 15 });
+  // A playlist's colour becomes its cover colour.
+  assert.deepEqual(config.covers.playlists.chill, { color: '#3B6E8F' });
+});
+
+test('a bad playlist definition is a config error naming it', () => {
+  const refuse = (content: unknown, pattern: RegExp) => {
+    const file = path.join(dir, `bad-playlists-${Math.random().toString(36).slice(2)}.json`);
+    writeFileSync(file, JSON.stringify(content));
+    assert.match(error({ SD_CONFIG_FILE: file }), pattern);
+  };
+  refuse(
+    { playlists: [{ genre: 'Vaporwave' }] },
+    /playlists\[0\]: "Vaporwave" is not a genre definition/,
+  );
+  refuse(
+    { playlists: [{ genre: 'Rock' }, { genre: 'Rock' }] },
+    /playlist "Discover: Rock": the id "pl-discover-rock" is already used/,
+  );
+  refuse(
+    { playlists: [{ name: 'Weekly', genre: 'Rock', id: 'pl-discover-weekly' }] },
+    /the id "pl-discover-weekly" is already used/,
+  );
+  refuse(
+    { playlists: [{ genre: 'Rock', years: { from: 1990, to: 1980 } }] },
+    /playlist "Discover: Rock": "years.from" is after "years.to"/,
+  );
+  refuse({ playlists: [{ genres: ['Rock', 'Pop'] }] }, /several genres needs a "name"/);
+  refuse({ playlists: [{ genre: 'Rock' }], genres: ['Rock'] }, /both "playlists" and "genres"/);
+  refuse(
+    { genreDefinitions: [{ name: 'Chill', tags: [] }] },
+    /genre definition "Chill": "tags" is empty/,
+  );
+});

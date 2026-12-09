@@ -482,13 +482,14 @@ export class RefreshJob {
     signal.throwIfAborted();
     this.phase = 'previews';
     let genres: UserGenres = { ranked: [], seeds: new Map(), fineTags: new Map() };
-    if (config.genreMode === 'auto') {
+    // The ranking orders "auto" entries; its seeds and tags also widen every genre playlist.
+    if (config.genrePlaylists.some((spec) => spec.kind === 'auto')) {
       try {
         genres = await userGenres(ctx, gathered.topArtistsAllTime);
       } catch (error) {
         warnings.push(`genre ranking failed: ${(error as Error).message}`);
       }
-    } else if (config.genreMode === 'list') {
+    } else if (config.genrePlaylists.length > 0) {
       genres = await userGenres(ctx, gathered.topArtistsAllTime).catch(() => genres);
     }
     const previous = latestCycle(db);
@@ -573,11 +574,7 @@ export class RefreshJob {
       options: {
         playlistSize: config.playlistSize,
         maxPerArtist: config.maxPerArtist,
-        genreMode: config.genreMode,
-        genres: config.genres,
-        genreCount: config.genreCount,
-        genreMinTracks: config.genreMinTracks,
-        genrePlaylistSize: config.genrePlaylistSize,
+        genrePlaylists: config.genrePlaylists,
         explorationPlaylist: config.explorationPlaylist,
         earlierPicks: config.earlierPicks,
       },

@@ -20,6 +20,12 @@ import {
   Vocabulary,
   VocabularyError,
 } from './discovery/vocabulary.ts';
+import type { GenrePlaylistSpec } from './discovery/build.ts';
+import {
+  legacyGenrePlaylists,
+  parsePlaylists,
+  PlaylistSpecError,
+} from './discovery/playlist-specs.ts';
 
 export class ConfigError extends Error {
   override name = 'ConfigError';
@@ -106,6 +112,8 @@ export interface Config {
   genres: string[];
   /** The genre definitions: the shipped ones with the config file's `genreDefinitions`. */
   vocabulary: Vocabulary;
+  /** Genre playlists to build: the config file's `playlists`, or the older settings read as such. */
+  genrePlaylists: GenrePlaylistSpec[];
   genreCount: number;
   genreMinTracks: number;
   genrePlaylistSize: number;
@@ -196,7 +204,15 @@ type Source = Partial<Record<EnvName, string>>;
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-const FILE_KEYS = new Set(['users', 'genres', 'genreDefinitions', 'hooks', 'settings', 'covers']);
+const FILE_KEYS = new Set([
+  'users',
+  'genres',
+  'genreDefinitions',
+  'playlists',
+  'hooks',
+  'settings',
+  'covers',
+]);
 const HOOK_KEYS = new Set([
   'name',
   'events',
@@ -516,6 +532,18 @@ function parseDay(value: string | undefined): number | 'daily' {
  * Takes the environment as a parameter so tests can build configs without touching
  * `process.env`.
  */
+/** A playlist definition's `color` is its cover colour unless `covers` already sets one. */
+function withPlaylistColors(covers: CoverConfig, playlists: GenrePlaylistSpec[]): CoverConfig {
+  const merged = { ...covers.playlists };
+  for (const spec of playlists) {
+    if (spec.kind === 'genre' && spec.color) {
+      const key = spec.id.replace(/^pl-/, '');
+      merged[key] = { color: spec.color, ...merged[key] };
+    }
+  }
+  return { ...covers, playlists: merged };
+}
+
 /** The shipped genre definitions with the config file's on top; problems are config errors. */
 function parseVocabulary(value: unknown): Vocabulary {
   try {
@@ -620,8 +648,33 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (genreModeRaw !== 'auto' && genreModeRaw !== 'list' && genreModeRaw !== 'off') {
     throw new ConfigError(`SD_GENRE_MODE must be auto, list or off, got "${genreModeRaw}"`);
   }
-  if (genreModeRaw === 'list' && genres.length === 0) {
+  if (genreModeRaw === 'list' && genres.length === 0 && file.playlists === undefined) {
     throw new ConfigError('SD_GENRE_MODE is "list" but the config file has no "genres" list');
+  }
+  if (file.playlists !== undefined && file.genres !== undefined) {
+    throw new ConfigError('the config file has both "playlists" and "genres"; keep "playlists"');
+  }
+  const playlistDefaults = {
+    size: read.int('SD_GENRE_PLAYLIST_SIZE', 20, 1, 500),
+    minTracks: read.int('SD_GENRE_MIN_TRACKS', 15, 1, 500),
+  };
+  const genreCount = read.int('SD_GENRE_PLAYLISTS', 4, 0, 20);
+  let genrePlaylists: GenrePlaylistSpec[];
+  try {
+    genrePlaylists =
+      genreModeRaw === 'off'
+        ? []
+        : file.playlists !== undefined
+          ? parsePlaylists(file.playlists, playlistDefaults, vocabulary)
+          : legacyGenrePlaylists(
+              { mode: genreModeRaw, genres, count: genreCount, ...playlistDefaults },
+              vocabulary,
+            );
+  } catch (error) {
+    if (error instanceof PlaylistSpecError) {
+      throw new ConfigError(error.message);
+    }
+    throw error;
   }
 
   const badgePosition = read.string('SD_BADGE_POSITION', 'bottom-left');
@@ -706,9 +759,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     genreMode: genreModeRaw,
     genres,
     vocabulary,
-    genreCount: read.int('SD_GENRE_PLAYLISTS', 4, 0, 20),
-    genreMinTracks: read.int('SD_GENRE_MIN_TRACKS', 15, 1, 500),
-    genrePlaylistSize: read.int('SD_GENRE_PLAYLIST_SIZE', 20, 1, 500),
+    genrePlaylists,
+    genreCount,
+    genreMinTracks: playlistDefaults.minTracks,
+    genrePlaylistSize: playlistDefaults.size,
     explorationPlaylist: read.bool('SD_EXPLORATION_PLAYLIST', true),
     earlierPicks: read.int('SD_EARLIER_PICKS', 10, 0, 500),
 
@@ -722,7 +776,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     badge: read.bool('SD_BADGE', true),
     badgePosition: badgePosition as BadgePosition,
     coverCacheMb: read.int('SD_COVER_CACHE_MB', 200, 0, 100000),
-    covers: parseCovers(file.covers, read.optional('SD_COVER_TEMPLATE')?.trim() || null),
+    covers: withPlaylistColors(
+      parseCovers(file.covers, read.optional('SD_COVER_TEMPLATE')?.trim() || null),
+      genrePlaylists,
+    ),
 
     hooks,
     hookMaxAttempts: read.int('SD_HOOK_MAX_ATTEMPTS', 8, 1, 50),

@@ -86,6 +86,16 @@ export async function baseColor(
   if (palette.default !== 'auto') {
     return named(palette.default);
   }
+  // A playlist the palette does not name (a user's own, or a user-defined genre) keeps one
+  // colour from week to week: a palette colour chosen by its id, not by this week's art.
+  if (subject.key !== '' && Object.keys(palette.genres).length > 0) {
+    const colours = Object.values(palette.genres);
+    let hash = 2166136261;
+    for (const char of subject.key) {
+      hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+    }
+    return named(colours[hash % colours.length] as string);
+  }
   if (!lead) {
     return FALLBACK_COLOR;
   }

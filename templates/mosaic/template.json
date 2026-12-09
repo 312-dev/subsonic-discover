@@ -41,6 +41,8 @@
       "earlier-picks": "#D9D4C7"
     },
     "genres": {
+      "Hard Rock": "#8C2F2F",
+      "Classic Rock": "#B07A2A",
       "Metal": "#4A4E5E",
       "Punk": "#D1335B",
       "Hip Hop": "#5A3FD0",

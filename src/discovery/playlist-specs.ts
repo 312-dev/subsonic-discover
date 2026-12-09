@@ -1,0 +1,241 @@
+/**
+ * Genre playlist definitions: the `playlists` key of the config file, and the older settings
+ * (`SD_GENRE_MODE`, the `genres` list, `SD_GENRE_PLAYLISTS`) read as the same definitions.
+ *
+ * An entry is either one playlist of one or more genres:
+ *
+ *   { "genre": "Classic Rock" }
+ *   { "name": "Chill", "genres": ["Folk", "Jazz"], "years": { "from": 1960, "to": 1989 },
+ *     "size": 25, "minTracks": 10, "id": "pl-chill", "color": "#3B6E8F", "shared": true }
+ *
+ * or the user's top genres, each its own playlist: { "auto": "topGenres", "count": 4 }.
+ *
+ * The name defaults to "Discover: <Genre>" for one genre, and the id to "pl-" and the name
+ * in lower case with dashes, so "Discover: Hip Hop" is "pl-discover-hip-hop", the id clients
+ * have pinned. Size and minimum default to SD_GENRE_PLAYLIST_SIZE and SD_GENRE_MIN_TRACKS.
+ */
+import { genrePlaylistId, genrePlaylistName, type GenrePlaylistSpec } from './build.ts';
+import { findBucket } from './genre.ts';
+import type { Vocabulary } from './vocabulary.ts';
+
+/** A playlist definition problem; the message names the entry. */
+export class PlaylistSpecError extends Error {
+  override name = 'PlaylistSpecError';
+}
+
+/** Ids the server's own playlists use. */
+const RESERVED_IDS = new Set(['pl-discover-weekly', 'pl-weekly-exploration', 'pl-earlier-picks']);
+
+const KEYS = new Set([
+  'name',
+  'genre',
+  'genres',
+  'years',
+  'size',
+  'minTracks',
+  'id',
+  'color',
+  'shared',
+]);
+
+export interface PlaylistDefaults {
+  size: number;
+  minTracks: number;
+}
+
+/** "pl-" and the name in lower case, every run of other characters a dash. */
+export function playlistIdFor(name: string): string {
+  return `pl-${name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}`;
+}
+
+function count(value: unknown, where: string, key: string, fallback: number, min: number): number {
+  if (value === undefined) {
+    return fallback;
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > 500) {
+    throw new PlaylistSpecError(`${where}: "${key}" must be a whole number from ${min} to 500`);
+  }
+  return value;
+}
+
+function year(value: unknown, where: string, key: string): number | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1000 || value > 3000) {
+    throw new PlaylistSpecError(`${where}: "years.${key}" must be a year`);
+  }
+  return value;
+}
+
+/** Reads the config file's `playlists` list. */
+export function parsePlaylists(
+  value: unknown,
+  defaults: PlaylistDefaults,
+  vocabulary: Vocabulary,
+): GenrePlaylistSpec[] {
+  if (!Array.isArray(value)) {
+    throw new PlaylistSpecError('playlists must be a list');
+  }
+  const specs = value.map((entry, index) =>
+    parseEntry(entry, `playlists[${index}]`, defaults, vocabulary),
+  );
+  const ids = new Set<string>();
+  let autos = 0;
+  for (const [index, spec] of specs.entries()) {
+    if (spec.kind === 'auto') {
+      autos += 1;
+      if (autos > 1) {
+        throw new PlaylistSpecError(`playlists[${index}]: only one "auto" entry is allowed`);
+      }
+      continue;
+    }
+    if (ids.has(spec.id) || RESERVED_IDS.has(spec.id)) {
+      throw new PlaylistSpecError(`playlist "${spec.name}": the id "${spec.id}" is already used`);
+    }
+    ids.add(spec.id);
+  }
+  return specs;
+}
+
+function parseEntry(
+  entry: unknown,
+  where: string,
+  defaults: PlaylistDefaults,
+  vocabulary: Vocabulary,
+): GenrePlaylistSpec {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+    throw new PlaylistSpecError(`${where} must be an object`);
+  }
+  const record = entry as Record<string, unknown>;
+  if (record.auto !== undefined) {
+    if (record.auto !== 'topGenres') {
+      throw new PlaylistSpecError(`${where}: "auto" must be "topGenres"`);
+    }
+    for (const key of Object.keys(record)) {
+      if (!['auto', 'count', 'size', 'minTracks'].includes(key)) {
+        throw new PlaylistSpecError(`${where}: "${key}" is not a setting of an "auto" entry`);
+      }
+    }
+    return {
+      kind: 'auto',
+      count: count(record.count, where, 'count', 4, 1),
+      size: count(record.size, where, 'size', defaults.size, 1),
+      minTracks: count(record.minTracks, where, 'minTracks', defaults.minTracks, 0),
+    };
+  }
+  for (const key of Object.keys(record)) {
+    if (!KEYS.has(key)) {
+      throw new PlaylistSpecError(`${where}: "${key}" is not a playlist setting`);
+    }
+  }
+  if ((record.genre === undefined) === (record.genres === undefined)) {
+    throw new PlaylistSpecError(`${where}: give "genre" or "genres", one of the two`);
+  }
+  const named = record.genres ?? [record.genre];
+  if (!Array.isArray(named) || named.length === 0 || named.some((g) => typeof g !== 'string')) {
+    throw new PlaylistSpecError(`${where}: "genres" must be a list of genre names`);
+  }
+  const genres = (named as string[]).map((name) => {
+    const definition = vocabulary.byName(name);
+    if (!definition) {
+      throw new PlaylistSpecError(`${where}: "${name}" is not a genre definition`);
+    }
+    return definition.name;
+  });
+  if (record.name !== undefined && (typeof record.name !== 'string' || !record.name.trim())) {
+    throw new PlaylistSpecError(`${where}: "name" must be text`);
+  }
+  if (record.name === undefined && genres.length > 1) {
+    throw new PlaylistSpecError(`${where}: a playlist of several genres needs a "name"`);
+  }
+  const name =
+    (record.name as string | undefined)?.trim() ?? genrePlaylistName(genres[0] as string);
+  const label = `playlist "${name}"`;
+  let years: { from: number | null; to: number | null } | null = null;
+  if (record.years !== undefined) {
+    const range = record.years as Record<string, unknown> | null;
+    if (!range || typeof range !== 'object' || Array.isArray(range)) {
+      throw new PlaylistSpecError(`${label}: "years" must be { "from": year, "to": year }`);
+    }
+    years = { from: year(range.from, label, 'from'), to: year(range.to, label, 'to') };
+    if (years.from === null && years.to === null) {
+      throw new PlaylistSpecError(`${label}: "years" needs "from", "to" or both`);
+    }
+    if (years.from !== null && years.to !== null && years.from > years.to) {
+      throw new PlaylistSpecError(`${label}: "years.from" is after "years.to"`);
+    }
+  }
+  if (
+    record.id !== undefined &&
+    (typeof record.id !== 'string' || !/^pl-[a-z0-9-]+$/.test(record.id))
+  ) {
+    throw new PlaylistSpecError(`${label}: "id" must look like "pl-my-playlist"`);
+  }
+  if (
+    record.color !== undefined &&
+    (typeof record.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(record.color))
+  ) {
+    throw new PlaylistSpecError(`${label}: "color" must be #rrggbb`);
+  }
+  if (record.shared !== undefined && typeof record.shared !== 'boolean') {
+    throw new PlaylistSpecError(`${label}: "shared" must be true or false`);
+  }
+  return {
+    kind: 'genre',
+    id: (record.id as string | undefined) ?? playlistIdFor(name),
+    name,
+    genres,
+    years,
+    size: count(record.size, label, 'size', defaults.size, 1),
+    minTracks: count(record.minTracks, label, 'minTracks', defaults.minTracks, 0),
+    shared: record.shared === true,
+    color: (record.color as string | undefined) ?? null,
+  };
+}
+
+/**
+ * The older settings as playlist definitions: `auto` is the user's top `count` genres; `list`
+ * is one playlist per name in the `genres` list, published even when short, as before; `off`
+ * is none. A name may be a bucket or any genre a bucket takes ("shoegaze" is Indie).
+ */
+export function legacyGenrePlaylists(
+  settings: { mode: 'auto' | 'list' | 'off'; genres: string[]; count: number } & PlaylistDefaults,
+  vocabulary: Vocabulary,
+): GenrePlaylistSpec[] {
+  if (settings.mode === 'off') {
+    return [];
+  }
+  if (settings.mode === 'auto') {
+    return settings.count > 0
+      ? [
+          {
+            kind: 'auto',
+            count: settings.count,
+            size: settings.size,
+            minTracks: settings.minTracks,
+          },
+        ]
+      : [];
+  }
+  return settings.genres.map((genre) => {
+    const bucket = findBucket(genre, vocabulary);
+    if (!bucket) {
+      throw new PlaylistSpecError(`genres: "${genre}" is not a genre definition`);
+    }
+    return {
+      kind: 'genre',
+      id: genrePlaylistId(bucket),
+      name: genrePlaylistName(bucket),
+      genres: [bucket],
+      years: null,
+      size: settings.size,
+      minTracks: 0,
+      shared: false,
+      color: null,
+    };
+  });
+}
