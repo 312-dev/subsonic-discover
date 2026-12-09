@@ -549,7 +549,11 @@ test('a playlist the palette does not name gets the same colour every week', asy
       .png()
       .toBuffer();
   const [red, blue] = await Promise.all([art('#cc2222'), art('#2222cc')]);
-  for (const s of [subject('chill', null), subject('discover-city-pop', 'City Pop')]) {
+  for (const s of [
+    subject('chill', null),
+    subject('release-radar', null),
+    subject('discover-city-pop', 'City Pop'),
+  ]) {
     const first = await baseColor(template, s, red);
     assert.equal(await baseColor(template, s, blue), first, `${s.key} changed with the art`);
     assert.ok(Object.values(template.palette.genres).includes(first), first);

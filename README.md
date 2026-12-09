@@ -365,7 +365,9 @@ World), and `playlists` says which playlists to build:
 }
 ```
 
-A `genres` list of names (one playlist each, as with `SD_GENRE_MODE=list`) still works.
+`{ "newReleases": {} }` adds a playlist of the last week's releases from artists you listen to
+(up to 50 tracks, 2 per artist). A `genres` list of names (one playlist each, as with
+`SD_GENRE_MODE=list`) still works.
 [docs/PLAYLISTS.md](docs/PLAYLISTS.md) explains how a track finds its genre, lists the shipped
 genres and their tags, and shows how to check a definition with `node dist/cli.js classify`.
 

@@ -39,6 +39,10 @@ export interface Candidate {
    * Unlike `year`, never a reissue's.
    */
   firstReleaseYear?: number | null;
+  /** A new release's date (YYYY-MM-DD), for the New Releases playlist. */
+  releaseDate?: string;
+  /** The user's listen count for the artist, for the New Releases playlist. */
+  artistListens?: number;
   /** Which source lane produced this, e.g. "recommendations" or "weekly-jams". */
   source: string;
 }

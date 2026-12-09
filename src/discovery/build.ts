@@ -51,7 +51,20 @@ export type GenrePlaylistSpec =
       shared: boolean;
       color: string | null;
     }
-  | { kind: 'auto'; count: number; size: number; minTracks: number };
+  | { kind: 'auto'; count: number; size: number; minTracks: number }
+  | {
+      kind: 'newReleases';
+      id: string;
+      name: string;
+      /** Releases of the last this many days. */
+      days: number;
+      size: number;
+      perArtist: number;
+      /** The user's listens for the artist needed (ListenBrainz lists 10 or more). */
+      minListens: number;
+      minTracks: number;
+      color: string | null;
+    };
 
 export interface BuildOptions {
   playlistSize: number;
@@ -80,6 +93,8 @@ export interface BuildInput {
    * not for the Earlier picks tail) first offered before the offer window (an earlier week).
    */
   accept: (track: Track, use: 'new' | 'earlier') => boolean;
+  /** New releases, in playlist order, for a `newReleases` playlist (see new-releases.ts). */
+  newReleases?: Candidate[];
   /** Extra candidates for a genre bucket. */
   expandGenre: (bucket: string) => Promise<Candidate[]>;
   /**
@@ -362,6 +377,23 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
   /** The buckets of the genre playlists built, in order. */
   const chosen: string[] = [];
   for (const spec of options.genrePlaylists) {
+    if (spec.kind === 'newReleases') {
+      const tracks = await fill(picker, input.newReleases ?? [], spec.size, spec.perArtist, input);
+      if (tracks.length >= spec.minTracks) {
+        playlists.push({
+          id: spec.id,
+          name: spec.name,
+          comment: `30 second previews: new releases of the last ${spec.days} days from artists you listen to`,
+          trackIds: tracks.map((track) => track.id),
+        });
+      } else {
+        for (const track of tracks) {
+          picker.used.delete(track.id);
+          picker.tracks.delete(track.id);
+        }
+      }
+      continue;
+    }
     if (spec.kind === 'genre') {
       const playlist = await makeGenrePlaylist(spec, picker, input);
       if (playlist) {

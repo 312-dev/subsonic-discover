@@ -38,6 +38,8 @@ export interface MbReleaseTrack {
   recordingMbid: string;
   title: string;
   position: number;
+  /** When the recording first came out (YYYY-MM-DD, or shorter), if MusicBrainz knows. */
+  firstReleaseDate?: string;
 }
 
 export class MusicBrainzClient {
@@ -168,7 +170,11 @@ export class MusicBrainzClient {
   async releaseTracks(releaseMbid: string): Promise<MbReleaseTrack[]> {
     const body = await this.getJson<{
       media?: Array<{
-        tracks?: Array<{ position: number; title: string; recording?: { id: string } }>;
+        tracks?: Array<{
+          position: number;
+          title: string;
+          recording?: { id: string; 'first-release-date'?: string };
+        }>;
       }>;
     }>(`/release/${releaseMbid}?inc=recordings&fmt=json`);
     const tracks: MbReleaseTrack[] = [];
@@ -179,6 +185,9 @@ export class MusicBrainzClient {
             recordingMbid: track.recording.id,
             title: track.title,
             position: tracks.length + 1,
+            ...(track.recording['first-release-date']
+              ? { firstReleaseDate: track.recording['first-release-date'] }
+              : {}),
           });
         }
       }

@@ -85,7 +85,11 @@ export function parsePlaylists(
   );
   const ids = new Set<string>();
   let autos = 0;
+  let news = 0;
   for (const [index, spec] of specs.entries()) {
+    if (spec.kind === 'newReleases' && ++news > 1) {
+      throw new PlaylistSpecError(`playlists[${index}]: only one "newReleases" entry is allowed`);
+    }
     if (spec.kind === 'auto') {
       autos += 1;
       if (autos > 1) {
@@ -111,6 +115,9 @@ function parseEntry(
     throw new PlaylistSpecError(`${where} must be an object`);
   }
   const record = entry as Record<string, unknown>;
+  if (record.newReleases !== undefined) {
+    return parseNewReleases(record, where, defaults);
+  }
   if (record.auto !== undefined) {
     if (record.auto !== 'topGenres') {
       throw new PlaylistSpecError(`${where}: "auto" must be "topGenres"`);
@@ -193,6 +200,61 @@ function parseEntry(
     size: count(record.size, label, 'size', defaults.size, 1),
     minTracks: count(record.minTracks, label, 'minTracks', defaults.minTracks, 0),
     shared: record.shared === true,
+    color: (record.color as string | undefined) ?? null,
+  };
+}
+
+/**
+ * `{ "newReleases": { "days": 7, "size": 50, "perArtist": 2, "minListens": 1 } }` with an
+ * optional name, id, minTracks and color; every setting has that default.
+ */
+function parseNewReleases(
+  record: Record<string, unknown>,
+  where: string,
+  defaults: PlaylistDefaults,
+): GenrePlaylistSpec {
+  for (const key of Object.keys(record)) {
+    if (!['newReleases', 'name', 'id', 'minTracks', 'color'].includes(key)) {
+      throw new PlaylistSpecError(`${where}: "${key}" is not a setting of a "newReleases" entry`);
+    }
+  }
+  const settings = record.newReleases;
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+    throw new PlaylistSpecError(`${where}: "newReleases" must be an object (it may be empty)`);
+  }
+  const s = settings as Record<string, unknown>;
+  for (const key of Object.keys(s)) {
+    if (!['days', 'size', 'perArtist', 'minListens'].includes(key)) {
+      throw new PlaylistSpecError(`${where}: "newReleases.${key}" is not a setting`);
+    }
+  }
+  if (record.name !== undefined && (typeof record.name !== 'string' || !record.name.trim())) {
+    throw new PlaylistSpecError(`${where}: "name" must be text`);
+  }
+  const name = (record.name as string | undefined)?.trim() ?? 'New Releases';
+  const label = `playlist "${name}"`;
+  if (
+    record.id !== undefined &&
+    (typeof record.id !== 'string' || !/^pl-[a-z0-9-]+$/.test(record.id))
+  ) {
+    throw new PlaylistSpecError(`${label}: "id" must look like "pl-my-playlist"`);
+  }
+  if (
+    record.color !== undefined &&
+    (typeof record.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(record.color))
+  ) {
+    throw new PlaylistSpecError(`${label}: "color" must be #rrggbb`);
+  }
+  void defaults;
+  return {
+    kind: 'newReleases',
+    id: (record.id as string | undefined) ?? playlistIdFor(name),
+    name,
+    days: count(s.days, label, 'newReleases.days', 7, 1),
+    size: count(s.size, label, 'newReleases.size', 50, 1),
+    perArtist: count(s.perArtist, label, 'newReleases.perArtist', 2, 1),
+    minListens: count(s.minListens, label, 'newReleases.minListens', 1, 0),
+    minTracks: count(record.minTracks, label, 'minTracks', 1, 0),
     color: (record.color as string | undefined) ?? null,
   };
 }

@@ -22,6 +22,7 @@ First release.
 - Subsonic API 1.16.1 with OpenSubsonic `formPost` and `apiKeyAuthentication`; JSON and XML;
   password, token and API key auth.
 - Stream relay with Range support and one re-lookup of expired preview links.
+- New Releases playlist type: the last week's releases from artists you listen to.
 - Genres as data: `genres/default.json`, extended or replaced by `genreDefinitions` in
   `config.json`, and `classify` to see which genre a record lands in and why.
 - Cover art with a preview badge (a white corner tab with a play triangle and "30s"), 1200 px

@@ -27,6 +27,8 @@ export interface LbFreshRelease {
   release_date: string;
   release_group_mbid: string;
   release_group_primary_type: string | null;
+  /** "Live", "Compilation", "Remix" and so on; null for a plain release. */
+  release_group_secondary_type?: string | null;
   release_mbid: string;
   release_name: string;
 }

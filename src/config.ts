@@ -545,7 +545,7 @@ function parseDay(value: string | undefined): number | 'daily' {
 function withPlaylistColors(covers: CoverConfig, playlists: GenrePlaylistSpec[]): CoverConfig {
   const merged = { ...covers.playlists };
   for (const spec of playlists) {
-    if (spec.kind === 'genre' && spec.color) {
+    if (spec.kind !== 'auto' && spec.color) {
       const key = spec.id.replace(/^pl-/, '');
       merged[key] = { color: spec.color, ...merged[key] };
     }

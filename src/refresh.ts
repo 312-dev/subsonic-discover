@@ -23,9 +23,16 @@ import type { Config } from './config.ts';
 import { releaseLock, transaction, tryLock, type Db } from './db.ts';
 import { buildPlaylists, EARLIER_PICKS } from './discovery/build.ts';
 import { candidateKey, type Candidate } from './discovery/candidates.ts';
+import { artistVariants } from './discovery/normalize.ts';
 import { expandGenre, userGenres, type UserGenres } from './discovery/genres.ts';
 import { hasHolidayTag, isExcludedAppleGenre, isHolidayAppleGenre } from './discovery/genre.ts';
-import { confirmYears, gatherCandidates, type GatherContext } from './discovery/sources.ts';
+import {
+  confirmYears,
+  gatherCandidates,
+  hydrate,
+  type GatherContext,
+} from './discovery/sources.ts';
+import { eligibleReleases, newReleaseCandidates } from './discovery/new-releases.ts';
 import type { HookDispatcher } from './hooks/dispatcher.ts';
 import { logger } from './log.ts';
 import { DeezerClient } from './preview/deezer.ts';
@@ -403,6 +410,53 @@ export class RefreshJob {
     }
   }
 
+  /**
+   * Candidates for a `newReleases` playlist, when the configuration has one: the user's fresh
+   * releases on ListenBrainz in its window, from artists in the library when a library server
+   * is configured, with their MusicBrainz track lists (see src/discovery/new-releases.ts).
+   */
+  private async newReleases(
+    ctx: GatherContext,
+    library: LibraryIndex | null,
+  ): Promise<Candidate[]> {
+    const spec = this.deps.config.genrePlaylists.find((entry) => entry.kind === 'newReleases');
+    const user = this.deps.config.listenbrainzUser;
+    if (!spec || spec.kind !== 'newReleases' || !user) {
+      return [];
+    }
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const releases = await ctx.lb.freshReleases(user, spec.days);
+      const inLibrary = library
+        ? (artist: string) => artistVariants(artist).some((name) => library.artistNames.has(name))
+        : undefined;
+      const eligible = eligibleReleases(releases, spec, today, inLibrary);
+      const found = await newReleaseCandidates(eligible, spec, today, (mbid) =>
+        ctx.mb.releaseTracks(mbid),
+      );
+      const hydrated = await hydrate(ctx, found);
+      log.info('new releases', {
+        listed: releases.length,
+        eligible: eligible.length,
+        artists: new Set(eligible.map((release) => release.artist_credit_name)).size,
+        candidates: hydrated.length,
+        library: library ? 'filtered' : 'not configured',
+      });
+      for (const candidate of hydrated) {
+        log.info('new release candidate', {
+          artist: candidate.artist,
+          title: candidate.title,
+          released: candidate.releaseDate,
+          listens: candidate.artistListens,
+        });
+      }
+      return hydrated;
+    } catch (error) {
+      log.warn('new releases failed; the playlist is skipped this week', { error });
+      return [];
+    }
+  }
+
   private async execute(
     cycleId: number,
     startedAt: number,
@@ -587,10 +641,12 @@ export class RefreshJob {
     }
     const pinnedIds = new Set([...starredIds].filter((id) => !ownedStarred.has(id)));
 
-    await services.resolver.prefetch([...candidates.slice(0, 600), ...exploration]);
+    const newReleases = await this.newReleases(ctx, library);
+    await services.resolver.prefetch([...candidates.slice(0, 600), ...exploration, ...newReleases]);
     const result = await buildPlaylists({
       candidates,
       exploration,
+      newReleases,
       rankedGenres: genres.ranked.map((entry) => entry.bucket),
       previousGenres,
       previousTracks,

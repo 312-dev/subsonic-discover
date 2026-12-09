@@ -334,7 +334,9 @@ function describePlaylists(specs: GenrePlaylistSpec[]): string {
       .map((spec) =>
         spec.kind === 'auto'
           ? `your top ${spec.count} genres`
-          : `${spec.name} (${spec.genres.join(' + ')})`,
+          : spec.kind === 'newReleases'
+            ? `${spec.name} (last ${spec.days} days, up to ${spec.size}, ${spec.perArtist} per artist)`
+            : `${spec.name} (${spec.genres.join(' + ')})`,
       )
       .join(', ') || 'none'
   );

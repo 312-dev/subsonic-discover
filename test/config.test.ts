@@ -301,3 +301,28 @@ test('a bad playlist definition is a config error naming it', () => {
     /genre definition "Chill": "tags" is empty/,
   );
 });
+
+test('a newReleases entry takes its defaults, a custom name and id, and refuses unknown keys', () => {
+  const [plain] = withFile({ playlists: [{ newReleases: {} }] }).genrePlaylists;
+  assert.deepEqual(plain, {
+    kind: 'newReleases',
+    id: 'pl-new-releases',
+    name: 'New Releases',
+    days: 7,
+    size: 50,
+    perArtist: 2,
+    minListens: 1,
+    minTracks: 1,
+    color: null,
+  });
+  const [renamed] = withFile({
+    playlists: [
+      { name: 'Release Radar', id: 'pl-release-radar', newReleases: { days: 14, perArtist: 1 } },
+    ],
+  }).genrePlaylists;
+  assert.equal(renamed?.kind === 'newReleases' && renamed.id, 'pl-release-radar');
+  assert.equal(renamed?.kind === 'newReleases' && renamed.days, 14);
+  const file = path.join(dir, 'bad-new.json');
+  writeFileSync(file, JSON.stringify({ playlists: [{ newReleases: { weeks: 1 } }] }));
+  assert.match(error({ SD_CONFIG_FILE: file }), /"newReleases.weeks" is not a setting/);
+});

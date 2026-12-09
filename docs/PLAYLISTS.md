@@ -130,6 +130,40 @@ Problems are configuration errors at start-up, naming the playlist: a genre that
 defined, two playlists with one id (or an id the server uses itself), a year range that ends
 before it starts, several genres without a name.
 
+### New releases
+
+`{ "newReleases": {} }` is a playlist of what came out recently from artists you listen to, as
+30 second previews like the rest:
+
+| Setting                  | Default                           | Meaning                                                |
+| ------------------------ | --------------------------------- | ------------------------------------------------------ |
+| `newReleases.days`       | `7`                               | Releases from the last this many days, today included. |
+| `newReleases.size`       | `50`                              | Tracks wanted.                                         |
+| `newReleases.perArtist`  | `2`                               | Tracks per artist at most.                             |
+| `newReleases.minListens` | `1`                               | Your listens for the artist needed.                    |
+| `name`, `id`             | `New Releases`, `pl-new-releases` | As for other playlists.                                |
+| `minTracks`, `color`     | `1`, palette                      | As for other playlists.                                |
+
+The releases come from ListenBrainz's fresh releases for your user: one request covers every
+artist you have played, and it reports your listen count for each. ListenBrainz lists only
+artists you have played at least 10 times, so a `minListens` below 10 behaves like 10. With a
+library server configured, the artist must also be in your library. Albums, EPs and singles
+count; live, compilation, remix and demo releases do not. A remaster or anniversary edition
+that MusicBrainz files as a new release with new recordings cannot be told from new music; a
+track whose recording first came out before the window is left out. Tracks are taken from each
+release's MusicBrainz track list, the title track first, then in track order. The newest
+releases come first, then the artists you listen to most. Blocked, owned, heard and
+already-offered tracks are skipped as everywhere else. Fewer than `size` is fine; with none,
+the playlist is left out that week.
+
+```json
+{
+  "playlists": [{ "name": "Release Radar", "id": "pl-release-radar", "newReleases": { "days": 7 } }]
+}
+```
+
+`classify` does not apply: a new release is chosen by date and artist, not genre.
+
 ### The older settings
 
 Without `playlists`, the older settings are read as playlist definitions, so existing setups
@@ -226,7 +260,8 @@ $ node dist/cli.js classify --mbid 57151267-3479-4173-96d2-01761c0761b8
 
 ## An example setup
 
-Seven fixed playlists, in this order, at the default size and minimum:
+Seven genre playlists, in this order, at the default size and minimum, then new releases
+renamed:
 
 ```json
 {
@@ -237,7 +272,8 @@ Seven fixed playlists, in this order, at the default size and minimum:
     { "genre": "Pop" },
     { "genre": "R&B and Soul" },
     { "genre": "Folk" },
-    { "genre": "Hip Hop" }
+    { "genre": "Hip Hop" },
+    { "name": "Release Radar", "id": "pl-release-radar", "newReleases": {} }
   ]
 }
 ```
