@@ -78,6 +78,8 @@ export interface FakeWorld {
    * size; smaller requests get the size asked for.
    */
   artMaxPixels: number;
+  /** Songs added to the user's library after start, as when the user buys a track. */
+  librarySongs: Array<{ artist: string; title: string }>;
   /** Requests whose path matches `slowMatch` are answered after `slowMs` milliseconds. */
   slowMs: number;
   slowMatch: RegExp;
@@ -161,6 +163,7 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     htmlMatch: /^\/(1|ws\/2)\/|\/json$/,
     htmlServed: 0,
     artMaxPixels: 3000,
+    librarySongs: [],
     slowMs: 0,
     slowMatch: /\/listens$/,
     close: () => new Promise((resolve) => world.server.close(() => resolve())),
@@ -496,14 +499,23 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
       const offset = Number(q.get('songOffset') ?? 0);
       const count = Number(q.get('songCount') ?? 20);
       const songs = answers
-        ? owned.map(([a, r], index) => ({
-            id: `lib-${index}`,
-            title: trackTitle(a, r),
-            artist: artistName(a),
-            album: `Album ${a}`,
-            genre: genreOf(a),
-            playCount: 0,
-          }))
+        ? [
+            ...owned.map(([a, r], index) => ({
+              id: `lib-${index}`,
+              title: trackTitle(a, r),
+              artist: artistName(a),
+              album: `Album ${a}`,
+              genre: genreOf(a),
+              playCount: 0,
+            })),
+            ...world.librarySongs.map((song, index) => ({
+              id: `bought-${index}`,
+              title: song.title,
+              artist: song.artist,
+              album: 'Bought',
+              playCount: 0,
+            })),
+          ]
         : [];
       return json(res, {
         'subsonic-response': {

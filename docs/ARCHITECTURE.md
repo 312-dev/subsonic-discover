@@ -77,6 +77,12 @@ and deliver hook events.
 10. **Commit.** Tracks, playlists, entries, offered keys and cycle stats are written in one
     transaction. The API keeps serving the previous cycle until then, and reloads afterwards.
 
+Between refreshes, an owned sweep (`src/owned-sweep.ts`, every `SD_OWNED_SWEEP_MINUTES`)
+reads the library with the same paged `search3` and removes tracks the user has bought from
+the current cycle's playlist entries. Each playlist that lost a track gets a changed time in
+`meta` (`playlist_changed:<id>`), which `getPlaylists` reports as `changed`, so clients fetch
+it again. The sweep is skipped while a refresh holds the lock.
+
 At start the server logs one `start-up refresh:` line with its decision: `started` (no catalog
 yet, or the last scheduled run was missed), `scheduled for <time>` (blocked by a lock from
 another host), or `skipped because <reason>`.

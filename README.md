@@ -163,12 +163,17 @@ nothing else differs. Your client sees the new week without a manual full sync.
   "christmas music" on the recording or release) is left out unless `SD_EXCLUDE_HOLIDAY=false`.
 - **Stars and ratings.** Stars are stored here and returned by `getStarred2`; a starred track
   stays in the catalog after it leaves the playlists. Once a starred track turns up in your own
-  library, it is unstarred and dropped. A one-star rating puts the track on a blocklist.
+  library, it is unstarred and dropped at the next refresh. A one-star rating puts the track on a blocklist.
   `SD_LISTENBRAINZ_LOVE_ON_STAR=true` also sends a ListenBrainz love. Starring, rating or
   scrobbling a track from an earlier week (a client that has not synced yet) works the same
   way. Starring a track that is already starred fires no second hook.
 - **Scrobbles.** `scrobble` with `submission=true` (the default) records a play and fires
-  `track.played`; `submission=false` is "now playing". Streaming alone is not a play.
+  `track.played`; `submission=false` is "now playing". Streaming alone is not a play. A played
+  track never comes back in a later week, Earlier picks included.
+- **Bought tracks.** With a library server configured, the library is read again every
+  `SD_OWNED_SWEEP_MINUTES` (60) and tracks you have since bought leave the current playlists;
+  the playlist's `changed` time moves so clients fetch it again. A sweep pages through the
+  library with `search3`, 500 songs a request (19 requests for a 9,000-song library).
 - **Read-only.** Playlists cannot be created, changed or deleted (error 50), and `download` is
   refused: previews are for streaming only.
 - **No empty playlists.** A playlist with no tracks (Earlier picks in the first week, a genre
@@ -282,6 +287,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_REFRESH_DAY`                                                                                          | `mon`                  | `mon`..`sun`, `0`..`6` (0 is Sunday) or `daily`.                          |
 | `SD_REFRESH_HOUR`                                                                                         | `5`                    | Hour of the refresh, local time (`TZ`).                                   |
 | `SD_REFRESH_ON_START`                                                                                     | `true`                 | Refresh at start when there is no catalog or a run was missed.            |
+| `SD_OWNED_SWEEP_MINUTES`                                                                                  | `60`                   | Minutes between library reads that drop bought tracks; `0` turns it off.  |
 | `SD_PLAYLIST_SIZE`                                                                                        | `30`                   | Tracks in Discover Weekly.                                                |
 | `SD_MAX_PER_ARTIST`                                                                                       | `2`                    | Most tracks per artist in a playlist.                                     |
 | `SD_GENRE_MODE`                                                                                           | `auto`                 | `auto`, `list` (the `genres` list in `config.json`) or `off`.             |

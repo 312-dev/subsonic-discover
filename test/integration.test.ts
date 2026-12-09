@@ -716,6 +716,32 @@ test('a played track never comes back in any later playlist, Earlier picks inclu
   }
 });
 
+test('a bought track leaves the playlists at the next owned sweep, not at the next refresh', async () => {
+  const weekly = app.catalog.playlist('pl-discover-weekly');
+  const bought = app.catalog.song(weekly?.trackIds[0] ?? '');
+  assert.ok(weekly && bought);
+  const before = await playlistChanged();
+  const songCount = app.catalog.songCount;
+  world.librarySongs.push({ artist: bought.artist, title: bought.title });
+  try {
+    const removed = await app.sweepOwned();
+    assert.deepEqual(removed, [bought.id]);
+    const after = app.catalog.playlists.flatMap((playlist) => playlist.trackIds);
+    assert.ok(!after.includes(bought.id), 'the bought track is still offered');
+    assert.equal(app.catalog.songCount, songCount - 1, 'clients see a new song count');
+    const changed = await playlistChanged();
+    assert.ok(
+      Date.parse(changed.get('pl-discover-weekly') ?? '') >
+        Date.parse(before.get('pl-discover-weekly') ?? ''),
+      'Discover Weekly counts as changed, so clients fetch it again',
+    );
+    // A second sweep finds nothing new.
+    assert.deepEqual(await app.sweepOwned(), []);
+  } finally {
+    world.librarySongs.length = 0;
+  }
+});
+
 test('a refresh that finds nothing keeps the previous playlists', async () => {
   const before = app.catalog.playlists.map((playlist) => [playlist.id, playlist.trackIds]);
   const cycle = app.catalog.cycle?.id;

@@ -20,7 +20,10 @@ import {
   type Services,
 } from './refresh.ts';
 import { Backoff, previousRun, REFRESH_RETRY_MS, Scheduler, WALK_RETRY_MS } from './scheduler.ts';
+import { removeOwned } from './owned-sweep.ts';
+import { buildLibraryIndex } from './sources/library.ts';
 import { readListenState } from './sources/listen-index.ts';
+import { SubsonicClient } from './sources/subsonic-client.ts';
 import { handlers, PREVIEW_SECONDS, type ApiContext } from './subsonic/api.ts';
 import { authenticate, safeEqual } from './subsonic/auth.ts';
 import { TemplateStore } from './covers/templates.ts';
@@ -58,6 +61,8 @@ export interface App {
   scheduler: Scheduler;
   /** Starts a refresh; a failure from an outage schedules a retry. Settles when it ends. */
   startRefresh(reason: string): Promise<void>;
+  /** Reads the library now and removes bought tracks from the playlists; returns their ids. */
+  sweepOwned(): Promise<string[]>;
   /** The body of /admin/status. */
   status(): ReturnType<typeof statusOf>;
   listen(): Promise<number>;
@@ -338,6 +343,21 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     return `started (${why})`;
   };
 
+  /**
+   * Reads the library and removes tracks bought since the refresh from the playlists. Skipped
+   * while a refresh runs (in this process or another), which applies the same filter itself.
+   */
+  const sweepOwned = async (): Promise<string[]> => {
+    const { libraryUrl: url, libraryUser: user, libraryPassword: password } = config;
+    if (!url || !user || !password || refresh.running || heldLock(db)) {
+      return [];
+    }
+    const library = await buildLibraryIndex(new SubsonicClient({ url, user, password }));
+    catalog.refreshIfStale();
+    return removeOwned(db, catalog, library);
+  };
+  let sweepTimer: NodeJS.Timeout | null = null;
+
   const status = () =>
     statusOf({ db, config, catalog, refresh, scheduler, hooks, retry, walkRetry });
 
@@ -576,6 +596,7 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     services,
     scheduler,
     startRefresh,
+    sweepOwned,
     status,
     listen: () =>
       new Promise((resolve, reject) => {
@@ -586,6 +607,14 @@ export function createApp(config: Config, options: AppOptions = {}): App {
           if (options.background ?? true) {
             hooks.start();
             scheduler.start();
+            if (config.ownedSweepMinutes > 0 && config.libraryUrl) {
+              sweepTimer = setInterval(() => {
+                sweepOwned().catch((error: unknown) =>
+                  log.warn('owned sweep failed; the next refresh filters owned tracks', { error }),
+                );
+              }, config.ownedSweepMinutes * 60_000);
+              sweepTimer.unref();
+            }
             log.info(`start-up refresh: ${startupRefresh()}`);
           }
           resolve(port);
@@ -598,6 +627,9 @@ export function createApp(config: Config, options: AppOptions = {}): App {
       }
       retry.stop();
       walkRetry.stop();
+      if (sweepTimer) {
+        clearInterval(sweepTimer);
+      }
       await hooks.stop();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());

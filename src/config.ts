@@ -90,6 +90,8 @@ export interface Config {
   refreshDay: number | 'daily';
   refreshHour: number;
   refreshOnStart: boolean;
+  /** Minutes between owned sweeps (bought tracks leave the playlists); 0 turns it off. */
+  ownedSweepMinutes: number;
 
   playlistSize: number;
   maxPerArtist: number;
@@ -150,6 +152,7 @@ export const ENV_VARS = [
   'SD_REFRESH_DAY',
   'SD_REFRESH_HOUR',
   'SD_REFRESH_ON_START',
+  'SD_OWNED_SWEEP_MINUTES',
   'SD_PLAYLIST_SIZE',
   'SD_MAX_PER_ARTIST',
   'SD_GENRE_MODE',
@@ -669,6 +672,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     refreshDay: parseDay(read.raw('SD_REFRESH_DAY')),
     refreshHour: read.int('SD_REFRESH_HOUR', 5, 0, 23),
     refreshOnStart: read.bool('SD_REFRESH_ON_START', true),
+    ownedSweepMinutes: read.int('SD_OWNED_SWEEP_MINUTES', 60, 0, 10_080),
 
     playlistSize: read.int('SD_PLAYLIST_SIZE', 30, 1, 500),
     maxPerArtist: read.int('SD_MAX_PER_ARTIST', 2, 1, 50),

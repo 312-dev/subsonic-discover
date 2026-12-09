@@ -12,6 +12,7 @@ import type { Db } from '../db.ts';
 import { normalizeName } from '../discovery/normalize.ts';
 import type { HookDispatcher, HookEventData, TrackInfo } from '../hooks/dispatcher.ts';
 import { logger } from '../log.ts';
+import { playlistChangedAt } from '../owned-sweep.ts';
 import { addLocalPlay } from '../sources/listen-index.ts';
 import type { ListenBrainzClient } from '../sources/listenbrainz.ts';
 import type { Params } from './params.ts';
@@ -159,7 +160,10 @@ function playlistJson(
   ctx: ApiContext,
   playlist: { id: string; name: string; comment: string; trackIds: string[] },
 ): Payload {
-  const changed = iso(ctx.catalog.cycle?.finishedAt ?? Date.now());
+  // A playlist that lost a bought track between refreshes counts as changed from then on.
+  const changed = iso(
+    Math.max(ctx.catalog.cycle?.finishedAt ?? Date.now(), playlistChangedAt(ctx.db, playlist.id)),
+  );
   return {
     id: playlist.id,
     name: playlist.name,
