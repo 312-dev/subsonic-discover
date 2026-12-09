@@ -127,6 +127,14 @@ getting the previous week's playlists; the new catalog appears in one atomic com
 finds no new track at all (ListenBrainz down, a mistyped user name) fails and keeps the
 previous playlists.
 
+When a refresh fails because its sources failed (an outage, or a bot-check page in front of
+ListenBrainz), it is retried after 5, 15, 30 and 60 minutes, then hourly, until one commits or
+the next scheduled refresh comes round; this also covers a failed first run.
+`/admin/status` shows the pending retry under `refresh.retry`. A refresh that ran with every
+source answering and still found nothing new is not retried. When only the listen-history walk
+fails, the refresh commits with what is indexed and the walk resumes on its own 15, 30 and
+60 minutes later, then hourly (`refresh.walkResume`).
+
 **Auto-sync in clients.** Symfonium checks for library changes cheaply: it compares the song
 count and asks for the last song with `search3?songOffset=<count-1>`. If the count did not
 change, it assumes nothing did and skips the sync. subsonic-discover therefore makes sure
@@ -362,19 +370,21 @@ Deezer fallback is subject to Deezer's API terms.
 
 ## Troubleshooting
 
-| Symptom                                            | Check                                                                                                                                    |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Client cannot connect or log in                    | Each API call logs one line at `info`, for example `http: getPlaylists status=200 ms=3 code=40`; `code=40` is a wrong password.          |
-| Container restarts with "not writable by uid 1000" | A host folder mounted at `/data` belongs to root. Run `sudo chown -R 1000:1000 <folder>` or use a named volume.                          |
-| Empty library after setup                          | The first refresh is still running: `docker logs subsonic-discover`.                                                                     |
-| `SD_LISTENBRAINZ_USER is not set`                  | Set it; refreshes need a ListenBrainz user.                                                                                              |
-| Server exits at start with "configuration error"   | The message names the key; `node dist/cli.js check-config` repeats the check.                                                            |
-| Fewer genre playlists than expected                | A genre needs `SD_GENRE_MIN_TRACKS` playable tracks; lower it, or use `SD_GENRE_MODE=list`.                                              |
-| "ListenBrainz popularity needs a token" in the log | Artist top tracks come from an iTunes artist search instead. Set `SD_LISTENBRAINZ_TOKEN` to use ListenBrainz's data.                     |
-| Client does not pick up the new week               | Make sure periodic sync is on; the song count changes on every refresh.                                                                  |
-| Playback fails for one track                       | Its preview link expired and a fresh lookup found nothing; the log says which. Tracks are never offered twice, so it does not come back. |
-| Hook not called                                    | `node dist/cli.js deliveries --failed` shows the status and error of each attempt.                                                       |
-| Wrong refresh time                                 | Set `TZ`, for example `TZ=Europe/Berlin`.                                                                                                |
+| Symptom                                            | Check                                                                                                                                                                                                                                                                                                            |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client cannot connect or log in                    | Each API call logs one line at `info`, for example `http: getPlaylists status=200 ms=3 code=40`; `code=40` is a wrong password.                                                                                                                                                                                  |
+| Container restarts with "not writable by uid 1000" | A host folder mounted at `/data` belongs to root. Run `sudo chown -R 1000:1000 <folder>` or use a named volume.                                                                                                                                                                                                  |
+| Empty library after setup                          | The first refresh is still running: `docker logs subsonic-discover`.                                                                                                                                                                                                                                             |
+| `SD_LISTENBRAINZ_USER is not set`                  | Set it; refreshes need a ListenBrainz user.                                                                                                                                                                                                                                                                      |
+| "returned an HTML page instead of JSON" in the log | ListenBrainz or MusicBrainz put a bot check or maintenance page in front of its API. Requests wait 15 s, 30 s, 60 s and 2 min and try again; nothing tries to get past the check. If the refresh still fails, it is retried after 5, 15, 30 and 60 minutes, then hourly (`/admin/status` shows `refresh.retry`). |
+| "refresh will be retried at ..." in the log        | The sources failed (an outage); the previous playlists stay until a retry commits. `POST /admin/refresh` tries at once.                                                                                                                                                                                          |
+| Server exits at start with "configuration error"   | The message names the key; `node dist/cli.js check-config` repeats the check.                                                                                                                                                                                                                                    |
+| Fewer genre playlists than expected                | A genre needs `SD_GENRE_MIN_TRACKS` playable tracks; lower it, or use `SD_GENRE_MODE=list`.                                                                                                                                                                                                                      |
+| "ListenBrainz popularity needs a token" in the log | Artist top tracks come from an iTunes artist search instead. Set `SD_LISTENBRAINZ_TOKEN` to use ListenBrainz's data.                                                                                                                                                                                             |
+| Client does not pick up the new week               | Make sure periodic sync is on; the song count changes on every refresh.                                                                                                                                                                                                                                          |
+| Playback fails for one track                       | Its preview link expired and a fresh lookup found nothing; the log says which. Tracks are never offered twice, so it does not come back.                                                                                                                                                                         |
+| Hook not called                                    | `node dist/cli.js deliveries --failed` shows the status and error of each attempt.                                                                                                                                                                                                                               |
+| Wrong refresh time                                 | Set `TZ`, for example `TZ=Europe/Berlin`.                                                                                                                                                                                                                                                                        |
 
 ## Development
 

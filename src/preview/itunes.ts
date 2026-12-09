@@ -6,7 +6,7 @@
  * therefore takes a token from a bucket that refills at the configured rate, queued in order.
  * A batched `lookup?id=a,b,c` costs one token however many ids it carries.
  */
-import { HttpError, request, sleep } from '../http.ts';
+import { HttpError, pageBackoff, readJson, request, sleep, UpstreamPageError } from '../http.ts';
 import { logger } from '../log.ts';
 
 const log = logger('itunes');
@@ -75,6 +75,7 @@ export class ItunesClient {
 
   private async call(path: string): Promise<ItunesTrack[]> {
     const url = `${this.api}${path}`;
+    let pages = 0;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await this.takeToken();
       this.requestCount += 1;
@@ -105,8 +106,21 @@ export class ItunesClient {
         throw new HttpError(response.status, url);
       }
       // Answered as `text/javascript`, but the body is JSON.
-      const body = (await response.json()) as { results?: ItunesTrack[] };
-      return body.results ?? [];
+      try {
+        const body = await readJson<{ results?: ItunesTrack[] }>(response, url);
+        return body.results ?? [];
+      } catch (error) {
+        // An HTML page in place of JSON pauses every lookup, like a rate limit, and does not
+        // use up an attempt.
+        const wait = error instanceof UpstreamPageError ? pageBackoff(pages) : null;
+        if (wait === null) {
+          throw error;
+        }
+        pages += 1;
+        attempt -= 1;
+        this.pausedUntil = Math.max(this.pausedUntil, Date.now() + wait);
+        log.warn(`${(error as Error).message}; pausing ${Math.round(wait / 1000)} s`);
+      }
     }
     throw new Error(`iTunes request kept failing: ${new URL(url).pathname}`);
   }
@@ -125,7 +139,7 @@ export class ItunesClient {
       await response.body?.cancel();
       throw new HttpError(response.status, url);
     }
-    const body = (await response.json()) as { results?: ItunesTrack[] };
+    const body = await readJson<{ results?: ItunesTrack[] }>(response, url);
     return (
       (body.results ?? []).find(
         (track) => track.kind === 'song' || track.wrapperType === 'track',

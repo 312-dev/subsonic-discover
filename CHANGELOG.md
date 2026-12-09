@@ -39,6 +39,11 @@ First release.
   on); redirects are followed only to those hosts. Playback re-lookups and upstream streams
   have short deadlines.
 - A refresh that finds no new track fails and keeps the previous playlists.
+- An HTML page served in place of JSON (a bot check or maintenance page) is named in the log
+  and waited out (15 s, 30 s, 60 s, 2 min) instead of failing as a JSON parse error.
+- A refresh that fails because its sources failed, including the first run, is retried after
+  5, 15, 30 and 60 minutes, then hourly; a failed history walk resumes on its own. Both show in
+  `/admin/status`.
 - One `info` log line per Subsonic call with method, status, duration, error code and bytes.
 - Hook delivery rows are pruned after `SD_HOOK_RETENTION_DAYS`.
 - A clear start-up error when the data directory is not writable.

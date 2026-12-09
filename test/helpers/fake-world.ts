@@ -65,6 +65,14 @@ export interface FakeWorld {
   wishlistStatus: number[];
   /** While true, every ListenBrainz and MusicBrainz path answers 404. */
   listenbrainzDown: boolean;
+  /**
+   * How many ListenBrainz and MusicBrainz requests (matching `htmlMatch`) are answered with a
+   * 200 HTML bot-check page instead of JSON; Infinity for all of them.
+   */
+  htmlPages: number;
+  htmlMatch: RegExp;
+  /** HTML pages served so far. */
+  htmlServed: number;
   close(): Promise<void>;
 }
 
@@ -141,6 +149,9 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     hookBodies: [],
     wishlistStatus: [],
     listenbrainzDown: false,
+    htmlPages: 0,
+    htmlMatch: /^\/(1|ws\/2)\/|\/json$/,
+    htmlServed: 0,
     close: () => new Promise((resolve) => world.server.close(() => resolve())),
   };
 
@@ -155,6 +166,15 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
       (p.startsWith('/1/') || p.startsWith('/ws/2/') || p.endsWith('/json'))
     ) {
       return json(res, { error: 'down' }, 404);
+    }
+    if (world.htmlPages > 0 && world.htmlMatch.test(p)) {
+      world.htmlPages -= 1;
+      world.htmlServed += 1;
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(
+        '<!DOCTYPE html><html><head><title>Verifying your browser</title></head><body></body></html>',
+      );
+      return;
     }
 
     // Hook receivers.

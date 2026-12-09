@@ -26,6 +26,48 @@ export class HttpError extends Error {
   }
 }
 
+/**
+ * A 2xx answer whose body is an HTML page rather than JSON: a bot check ("Verifying your
+ * browser") or a maintenance page put in front of the API. These clear by themselves, so
+ * callers wait and retry (`retryTimings.pageBackoffMs`); nothing here tries to get past one.
+ */
+export class UpstreamPageError extends Error {
+  override name = 'UpstreamPageError';
+  readonly url: string;
+
+  constructor(url: string, status: number, contentType: string) {
+    const where = new URL(url);
+    super(
+      `${where.host}${where.pathname} returned an HTML page instead of JSON (HTTP ${status}, ${contentType || 'no content type'}), likely a temporary bot check or maintenance page`,
+    );
+    this.url = url;
+  }
+}
+
+/**
+ * Parses a JSON body, or throws `UpstreamPageError` when the upstream sent a page instead. An
+ * HTML or XML content type is refused before the body is read (the body is cancelled); a body
+ * under another type that starts with `<` is refused after reading. Some APIs label JSON as
+ * `text/javascript` (iTunes), so the type alone is not required to say JSON.
+ */
+export async function readJson<T>(response: Response, url: string): Promise<T> {
+  const contentType = response.headers.get('content-type') ?? '';
+  if (/html|xml/i.test(contentType)) {
+    await response.body?.cancel();
+    throw new UpstreamPageError(url, response.status, contentType);
+  }
+  const text = await response.text();
+  if (text.trimStart().startsWith('<')) {
+    throw new UpstreamPageError(url, response.status, contentType);
+  }
+  return JSON.parse(text) as T;
+}
+
+/** The wait before retry number `attempt` (0-based) after a page, or null when spent. */
+export function pageBackoff(attempt: number): number | null {
+  return retryTimings.pageBackoffMs[attempt] ?? null;
+}
+
 export function withDeadline(timeoutMs: number, signal?: AbortSignal): AbortSignal {
   const deadline = AbortSignal.timeout(timeoutMs);
   return signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -61,3 +103,9 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 export function isAbortError(error: unknown): boolean {
   return error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
 }
+
+/** Retry timings for upstream failures, changeable by tests. */
+export const retryTimings = {
+  /** Waits after an HTML page served in place of JSON (a bot check or maintenance page). */
+  pageBackoffMs: [15_000, 30_000, 60_000, 120_000],
+};

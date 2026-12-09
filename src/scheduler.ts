@@ -73,3 +73,75 @@ export class Scheduler {
     this.timer.unref();
   }
 }
+
+/** Delays between refresh retries after a failed refresh: 5, 15, 30, 60 minutes, then hourly. */
+export const REFRESH_RETRY_MS = [5, 15, 30, 60].map((minutes) => minutes * 60_000);
+/** Delays before resuming a failed history walk: 15, 30, 60 minutes, then hourly. */
+export const WALK_RETRY_MS = [15, 30, 60].map((minutes) => minutes * 60_000);
+
+/**
+ * Runs a task again after a failure, with growing delays (the last delay repeats), until it
+ * succeeds. A retry that would land at or after `limit()` (the next scheduled refresh) is not
+ * scheduled: that run tries again anyway.
+ */
+export class Backoff {
+  private timer: NodeJS.Timeout | null = null;
+  private readonly delaysMs: number[];
+  private readonly task: () => void;
+  private readonly limit: () => Date | null;
+  /** Failures in a row. */
+  attempt = 0;
+  at: Date | null = null;
+  lastError: string | null = null;
+
+  constructor(delaysMs: number[], task: () => void, limit: () => Date | null = () => null) {
+    this.delaysMs = delaysMs;
+    this.task = task;
+    this.limit = limit;
+  }
+
+  /** Records a failure and schedules the next try; returns its time, or null when none. */
+  failed(error: string): Date | null {
+    this.clearTimer();
+    this.lastError = error;
+    const delay = this.delaysMs[Math.min(this.attempt, this.delaysMs.length - 1)] ?? 3_600_000;
+    this.attempt += 1;
+    const at = new Date(Date.now() + delay);
+    const limit = this.limit();
+    if (limit && at >= limit) {
+      this.at = null;
+      return null;
+    }
+    this.at = at;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.at = null;
+      this.task();
+    }, delay);
+    this.timer.unref();
+    return at;
+  }
+
+  succeeded(): void {
+    this.stop();
+    this.attempt = 0;
+    this.lastError = null;
+  }
+
+  /** Whether a retry is waiting. */
+  get pending(): boolean {
+    return this.at !== null;
+  }
+
+  stop(): void {
+    this.clearTimer();
+    this.at = null;
+  }
+
+  private clearTimer(): void {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+  }
+}

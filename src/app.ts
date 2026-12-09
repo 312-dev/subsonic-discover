@@ -11,8 +11,14 @@ import type { Config } from './config.ts';
 import { openDb, type Db } from './db.ts';
 import { HookDispatcher } from './hooks/dispatcher.ts';
 import { logger, redactUrl } from './log.ts';
-import { createServices, RefreshBusyError, RefreshJob, type Services } from './refresh.ts';
-import { Scheduler, previousRun } from './scheduler.ts';
+import {
+  createServices,
+  isRetryable,
+  RefreshBusyError,
+  RefreshJob,
+  type Services,
+} from './refresh.ts';
+import { Backoff, previousRun, REFRESH_RETRY_MS, Scheduler, WALK_RETRY_MS } from './scheduler.ts';
 import { readListenState } from './sources/listen-index.ts';
 import { handlers, type ApiContext } from './subsonic/api.ts';
 import { authenticate, safeEqual } from './subsonic/auth.ts';
@@ -47,6 +53,10 @@ export interface App {
   refresh: RefreshJob;
   services: Services;
   scheduler: Scheduler;
+  /** Starts a refresh; a failure from an outage schedules a retry. Settles when it ends. */
+  startRefresh(reason: string): Promise<void>;
+  /** The body of /admin/status. */
+  status(): ReturnType<typeof statusOf>;
   listen(): Promise<number>;
   close(): Promise<void>;
 }
@@ -56,6 +66,10 @@ export interface AppOptions {
   background?: boolean;
   walkOptions?: WalkOptions;
   db?: Db;
+  /** Delays between refresh retries after an outage (default `REFRESH_RETRY_MS`). */
+  retryDelaysMs?: number[];
+  /** Delays before resuming a failed history walk (default `WALK_RETRY_MS`). */
+  walkRetryDelaysMs?: number[];
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -92,6 +106,55 @@ function sendJson(res: ServerResponse, status: number, value: unknown): void {
   send(res, status, 'application/json; charset=utf-8', JSON.stringify(value, null, 2));
 }
 
+function statusOf(parts: {
+  db: Db;
+  config: Config;
+  catalog: Catalog;
+  refresh: RefreshJob;
+  scheduler: Scheduler;
+  hooks: HookDispatcher;
+  retry: Backoff;
+  walkRetry: Backoff;
+}) {
+  const { db, config, catalog, refresh, scheduler, hooks, retry, walkRetry } = parts;
+  const cycle = catalog.cycle;
+  const listen = config.listenbrainzUser ? readListenState(db, config.listenbrainzUser) : null;
+  const lastFailed = db
+    .prepare(
+      "SELECT finished_at, error FROM cycles WHERE status = 'failed' ORDER BY id DESC LIMIT 1",
+    )
+    .get() as { finished_at: number; error: string } | undefined;
+  const pending = (backoff: Backoff) =>
+    backoff.at
+      ? { at: backoff.at.toISOString(), attempt: backoff.attempt, lastError: backoff.lastError }
+      : null;
+  return {
+    version: VERSION,
+    songCount: catalog.songCount,
+    refresh: {
+      running: refresh.running,
+      phase: refresh.phase,
+      nextScheduled: scheduler.next?.toISOString() ?? null,
+      lastCommitted: cycle ? new Date(cycle.finishedAt).toISOString() : null,
+      lastFailure: lastFailed
+        ? { at: new Date(lastFailed.finished_at).toISOString(), error: lastFailed.error }
+        : null,
+      /** A retry waiting after a refresh that failed because its sources failed. */
+      retry: pending(retry),
+      /** A history walk waiting to resume after it failed during a refresh. */
+      walkResume: pending(walkRetry),
+    },
+    playlists: catalog.playlists.map((playlist) => ({
+      id: playlist.id,
+      name: playlist.name,
+      songs: playlist.trackIds.length,
+    })),
+    lastRefresh: cycle?.stats ?? null,
+    history: listen,
+    hooks: { configured: hooks.configured, deliveries: hooks.counts() },
+  };
+}
+
 export function createApp(config: Config, options: AppOptions = {}): App {
   const db = options.db ?? openDb(config.dataDir);
   const catalog = new Catalog(db);
@@ -120,47 +183,82 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     templates: new TemplateStore(path.join(config.dataDir, 'templates')),
   });
 
-  const startRefresh = (reason: string) => {
-    refresh.start(reason).catch((error: unknown) => {
-      if (error instanceof RefreshBusyError) {
-        log.info('refresh skipped: one is already running');
-      }
-    });
+  const retryTask = () => void startRefresh('retry');
+  // A retry that would land after the next scheduled refresh is left to that refresh.
+  const retry = new Backoff(
+    options.retryDelaysMs ?? REFRESH_RETRY_MS,
+    retryTask,
+    () => scheduler.next,
+  );
+  const walkRetry = new Backoff(options.walkRetryDelaysMs ?? WALK_RETRY_MS, () => {
+    refresh.resumeWalk().then(
+      (done) => {
+        if (done) {
+          walkRetry.succeeded();
+        } else {
+          walkRetry.failed('a refresh held the lock');
+        }
+      },
+      (error: unknown) => {
+        const at = walkRetry.failed((error as Error).message);
+        log.warn(
+          `history walk failed again; it resumes ${at ? `at ${at.toISOString()}` : 'with the next refresh'}`,
+          { error },
+        );
+      },
+    );
+  });
+
+  const afterRun = () => {
+    if (!refresh.walkFailed) {
+      walkRetry.succeeded();
+      return;
+    }
+    const at = walkRetry.failed('the history walk failed during the refresh');
+    if (at) {
+      log.info(`history walk resume scheduled for ${at.toISOString()}`);
+    }
   };
-  const scheduler = new Scheduler(config.refreshDay, config.refreshHour, () =>
-    startRefresh('schedule'),
+
+  const startRefresh = (reason: string): Promise<void> =>
+    refresh.start(reason).then(
+      () => {
+        if (retry.attempt > 0) {
+          log.info('refresh succeeded after an earlier failure; retries stopped');
+        }
+        retry.succeeded();
+        afterRun();
+      },
+      (error: unknown) => {
+        if (error instanceof RefreshBusyError) {
+          log.info('refresh skipped: one is already running');
+          return;
+        }
+        afterRun();
+        if (!isRetryable(error)) {
+          retry.succeeded();
+          return;
+        }
+        const at = retry.failed((error as Error).message);
+        if (at) {
+          log.warn(
+            `refresh will be retried at ${at.toISOString()} (retry ${retry.attempt}) because the sources failed`,
+          );
+        } else {
+          log.warn(
+            `refresh failed; the next scheduled refresh (${scheduler.next?.toISOString()}) will try again`,
+          );
+        }
+      },
+    );
+  const scheduler = new Scheduler(
+    config.refreshDay,
+    config.refreshHour,
+    () => void startRefresh('schedule'),
   );
 
-  const status = () => {
-    const cycle = catalog.cycle;
-    const listen = config.listenbrainzUser ? readListenState(db, config.listenbrainzUser) : null;
-    const lastFailed = db
-      .prepare(
-        "SELECT finished_at, error FROM cycles WHERE status = 'failed' ORDER BY id DESC LIMIT 1",
-      )
-      .get() as { finished_at: number; error: string } | undefined;
-    return {
-      version: VERSION,
-      songCount: catalog.songCount,
-      refresh: {
-        running: refresh.running,
-        phase: refresh.phase,
-        nextScheduled: scheduler.next?.toISOString() ?? null,
-        lastCommitted: cycle ? new Date(cycle.finishedAt).toISOString() : null,
-        lastFailure: lastFailed
-          ? { at: new Date(lastFailed.finished_at).toISOString(), error: lastFailed.error }
-          : null,
-      },
-      playlists: catalog.playlists.map((playlist) => ({
-        id: playlist.id,
-        name: playlist.name,
-        songs: playlist.trackIds.length,
-      })),
-      lastRefresh: cycle?.stats ?? null,
-      history: listen,
-      hooks: { configured: hooks.configured, deliveries: hooks.counts() },
-    };
-  };
+  const status = () =>
+    statusOf({ db, config, catalog, refresh, scheduler, hooks, retry, walkRetry });
 
   const adminAllowed = (req: IncomingMessage): boolean => {
     if (!config.adminToken) {
@@ -387,6 +485,8 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     refresh,
     services,
     scheduler,
+    startRefresh,
+    status,
     listen: () =>
       new Promise((resolve, reject) => {
         server.once('error', reject);
@@ -413,6 +513,8 @@ export function createApp(config: Config, options: AppOptions = {}): App {
       }),
     close: async () => {
       scheduler.stop();
+      retry.stop();
+      walkRetry.stop();
       await hooks.stop();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());

@@ -169,6 +169,20 @@ export class RefreshBusyError extends Error {
   override name = 'RefreshBusyError';
 }
 
+/**
+ * A refresh that cannot succeed until the configuration changes, or that ran with every
+ * source answering and found nothing new. Retrying soon would not help, so these are not
+ * retried on a timer.
+ */
+export class RefreshFinalError extends Error {
+  override name = 'RefreshFinalError';
+}
+
+/** Whether a failed refresh is worth retrying soon (an outage rather than a setup problem). */
+export function isRetryable(error: unknown): boolean {
+  return !(error instanceof RefreshBusyError || error instanceof RefreshFinalError);
+}
+
 /** Match keys that must never be offered again: blocked songs and earlier offers. */
 function keySet(db: Db, table: 'blocklist' | 'offered'): Set<string> {
   const rows = db.prepare(`SELECT match_key FROM ${table}`).all() as Array<{ match_key: string }>;
@@ -182,6 +196,9 @@ export class RefreshJob {
   lastError: string | null = null;
   startedAt: number | null = null;
   phase = 'idle';
+  /** Whether the last run's history walk failed (the walk resumes separately). */
+  walkFailed = false;
+  private walking: Promise<void> | null = null;
 
   constructor(deps: RefreshDeps) {
     this.deps = deps;
@@ -199,10 +216,14 @@ export class RefreshJob {
     if (this.current) {
       return this.current;
     }
-    const run = this.run(reason).finally(() => {
-      this.current = null;
-      this.phase = 'idle';
-    });
+    // A history walk resuming on its own holds the lock; the refresh waits for it.
+    const walk = this.walking ?? Promise.resolve();
+    const run = walk
+      .then(() => this.run(reason))
+      .finally(() => {
+        this.current = null;
+        this.phase = 'idle';
+      });
     this.current = run;
     return run;
   }
@@ -262,6 +283,48 @@ export class RefreshJob {
     }
   }
 
+  /**
+   * Continues the listen-history walk outside a refresh, under the refresh lock, after a walk
+   * that failed. Returns false when the lock is taken (another refresh or walk); throws when
+   * the walk fails again.
+   */
+  async resumeWalk(): Promise<boolean> {
+    const { db, config, services } = this.deps;
+    const user = config.listenbrainzUser;
+    if (!user || !config.historyWalk) {
+      return true;
+    }
+    if (this.current || this.walking) {
+      return false;
+    }
+    const owner = lockOwner(processIdentity());
+    if (!tryLock(db, LOCK, owner, LOCK_TTL_MS, lockHolderDead)) {
+      return false;
+    }
+    const controller = new AbortController();
+    const renew = setInterval(() => renewLock(db, owner, controller), LOCK_RENEW_MS);
+    renew.unref();
+    const walk = syncListenIndex(db, services.lb, user, {
+      ...this.deps.walkOptions,
+      signal: controller.signal,
+    }).then((state) => {
+      if (!state.complete) {
+        throw new Error('the history walk stopped early again');
+      }
+    });
+    this.walking = walk.catch(() => undefined);
+    try {
+      await walk;
+      this.walkFailed = false;
+      log.info('history walk resumed and caught up');
+      return true;
+    } finally {
+      clearInterval(renew);
+      releaseLock(db, LOCK, owner);
+      this.walking = null;
+    }
+  }
+
   private async execute(
     cycleId: number,
     startedAt: number,
@@ -271,7 +334,9 @@ export class RefreshJob {
     const { db, config, catalog, services } = this.deps;
     const user = config.listenbrainzUser;
     if (!user) {
-      throw new Error('SD_LISTENBRAINZ_USER is not set, so there is nothing to discover from');
+      throw new RefreshFinalError(
+        'SD_LISTENBRAINZ_USER is not set, so there is nothing to discover from',
+      );
     }
     const warnings: string[] = [];
     catalog.reload();
@@ -304,14 +369,33 @@ export class RefreshJob {
     }
 
     // 2. Heard index.
+    this.walkFailed = false;
     if (config.historyWalk) {
       signal.throwIfAborted();
       this.phase = 'history';
       try {
-        await syncListenIndex(db, services.lb, user, { ...this.deps.walkOptions, signal });
+        const state = await syncListenIndex(db, services.lb, user, {
+          ...this.deps.walkOptions,
+          signal,
+        });
+        if (!state.complete) {
+          // The walk gives up after repeated page failures and returns what it read.
+          this.walkFailed = true;
+          warnings.push('history walk did not finish');
+          log.warn(
+            'history walk did not finish; filtering with what is indexed, and the walk resumes in the background',
+          );
+        }
       } catch (error) {
+        if (signal.aborted) {
+          throw error;
+        }
+        this.walkFailed = true;
         warnings.push(`history walk failed: ${(error as Error).message}`);
-        log.warn('history walk failed; filtering with what is indexed', { error });
+        log.warn(
+          'history walk failed; filtering with what is indexed, and the walk resumes in the background',
+          { error },
+        );
       }
     }
     const heard = loadHeard(db);
@@ -328,7 +412,9 @@ export class RefreshJob {
       storeTopTracks: (artist, limit, source) =>
         services.resolver.artistTopTracks(artist, limit, source),
     };
+    const warningsBefore = warnings.length;
     const gathered = await gatherCandidates(ctx);
+    const sourceFailures = warnings.length - warningsBefore;
 
     // 4. Filters.
     const blocked = keySet(db, 'blocklist');
@@ -470,14 +556,14 @@ export class RefreshJob {
       },
     });
 
-    // A week with no new track means the sources failed (an outage, a bad user name); the
-    // previous playlists are worth more than an empty catalog.
+    // A week with no new track keeps the previous playlists: they are worth more than an
+    // empty catalog. When sources failed (an outage) the refresh is worth retrying soon; when
+    // every source answered, it is not.
     const fresh = result.playlists.filter((playlist) => playlist.id !== EARLIER_PICKS.id);
     if (fresh.every((playlist) => playlist.trackIds.length === 0)) {
       const reasons = warnings.length > 0 ? `: ${warnings.slice(0, 3).join('; ')}` : '';
-      throw new Error(
-        `no new tracks were found, so the previous playlists stay in place${reasons}`,
-      );
+      const message = `no new tracks were found, so the previous playlists stay in place${reasons}`;
+      throw sourceFailures > 0 ? new Error(message) : new RefreshFinalError(message);
     }
 
     // 6. Commit.

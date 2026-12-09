@@ -9,10 +9,19 @@
  * requests in the same window are served first.
  *
  * ListenBrainz also sheds load with 502/503 and by closing connections, and recovers within
- * seconds, so server faults and network errors are retried with backoff. The labs host
- * (similarity) publishes no rate headers and is asked for little, so it is not gated.
+ * seconds, so server faults and network errors are retried with backoff. An HTML page served
+ * in place of JSON (a bot check in front of the API) is waited out with a longer backoff. The
+ * labs host (similarity) publishes no rate headers and is asked for little, so it is not gated.
  */
-import { HttpError, isAbortError, request, sleep } from '../http.ts';
+import {
+  HttpError,
+  isAbortError,
+  pageBackoff,
+  readJson,
+  request,
+  sleep,
+  UpstreamPageError,
+} from '../http.ts';
 import { logger } from '../log.ts';
 import type {
   LbArtistMetadataEntry,
@@ -71,13 +80,18 @@ export class ListenBrainzClient {
     this.token = options.token ?? null;
   }
 
-  /** A gated request against the main API, retried on server faults and dropped connections. */
+  /**
+   * A gated request against the main API, retried on server faults and dropped connections.
+   * An HTML page in place of JSON (a bot check) holds the whole gate for the backoff in
+   * `retryTimings.pageBackoffMs`, so every request waits it out together.
+   */
   async get<T>(
     path: string,
     options: { background?: boolean; signal?: AbortSignal } = {},
   ): Promise<T | undefined> {
     const url = `${this.api}/1${path}`;
     let lastError: unknown;
+    let pages = 0;
     for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
       options.signal?.throwIfAborted();
       try {
@@ -109,8 +123,21 @@ export class ListenBrainzClient {
         if (response.status === 204) {
           return undefined;
         }
-        return (await response.json()) as T;
+        return await readJson<T>(response, url);
       } catch (error) {
+        if (error instanceof UpstreamPageError) {
+          const wait = pageBackoff(pages);
+          if (wait === null) {
+            throw error;
+          }
+          pages += 1;
+          this.holdFor(wait);
+          log.warn(`${error.message}; waiting ${Math.round(wait / 1000)} s before retrying`);
+          // A page does not use up a server-fault retry.
+          attempt -= 1;
+          lastError = error;
+          continue;
+        }
         if (error instanceof HttpError || (isAbortError(error) && options.signal?.aborted)) {
           throw error;
         }
@@ -119,6 +146,12 @@ export class ListenBrainzClient {
       }
     }
     throw lastError instanceof Error ? lastError : new Error(String(lastError));
+  }
+
+  /** Holds every queued request for `ms`, as a 429 does. */
+  private holdFor(ms: number): void {
+    this.remaining = 0;
+    this.resetAt = Math.max(this.resetAt, Date.now() + ms);
   }
 
   async post(path: string, body: unknown): Promise<void> {
@@ -233,6 +266,7 @@ export class ListenBrainzClient {
     params.set('algorithm', algorithm);
     const url = `${this.labs}${path}?${params.toString()}`;
     let lastError: unknown;
+    let pages = 0;
     for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
       try {
         const response = await request(url, { timeoutMs: 30_000 });
@@ -246,8 +280,20 @@ export class ListenBrainzClient {
           await response.body?.cancel();
           throw new HttpError(response.status, url);
         }
-        return (await response.json()) as T[];
+        return await readJson<T[]>(response, url);
       } catch (error) {
+        if (error instanceof UpstreamPageError) {
+          const wait = pageBackoff(pages);
+          if (wait === null) {
+            throw error;
+          }
+          pages += 1;
+          log.warn(`${error.message}; waiting ${Math.round(wait / 1000)} s before retrying`);
+          attempt -= 1;
+          lastError = error;
+          await sleep(wait);
+          continue;
+        }
         if (error instanceof HttpError) {
           throw error;
         }

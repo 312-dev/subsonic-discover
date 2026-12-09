@@ -5,7 +5,7 @@
  * this is opt-in. Deezer preview URLs are signed and expire, so a stream that fails is
  * re-resolved by track id.
  */
-import { request } from '../http.ts';
+import { pageBackoff, readJson, request, sleep, UpstreamPageError } from '../http.ts';
 
 export interface DeezerTrack {
   id: number;
@@ -34,23 +34,39 @@ export class DeezerClient {
     this.api = options.api.replace(/\/+$/, '');
   }
 
-  private async getJson<T>(path: string, timeoutMs = 15_000): Promise<T | null> {
-    this.requestCount += 1;
-    try {
-      const response = await request(`${this.api}${path}`, { timeoutMs });
-      if (!response.ok) {
-        await response.body?.cancel();
-        return null;
+  /**
+   * A JSON body, or null on any failure. During a refresh (`wait`), an HTML page in place of
+   * JSON is waited out with `retryTimings.pageBackoffMs`; a lookup for a waiting listener
+   * gives up at once.
+   */
+  private async getJson<T>(path: string, timeoutMs = 15_000, wait = true): Promise<T | null> {
+    const url = `${this.api}${path}`;
+    for (let pages = 0; ; pages += 1) {
+      this.requestCount += 1;
+      try {
+        const response = await request(url, { timeoutMs });
+        if (!response.ok) {
+          await response.body?.cancel();
+          return null;
+        }
+        const body = await readJson<T & { error?: unknown }>(response, url);
+        return body.error ? null : body;
+      } catch (error) {
+        const delay = wait && error instanceof UpstreamPageError ? pageBackoff(pages) : null;
+        if (delay === null) {
+          return null;
+        }
+        await sleep(delay);
       }
-      const body = (await response.json()) as T & { error?: unknown };
-      return body.error ? null : body;
-    } catch {
-      return null;
     }
   }
 
   track(id: string, timeoutMs?: number): Promise<DeezerTrack | null> {
-    return this.getJson<DeezerTrack>(`/track/${encodeURIComponent(id)}`, timeoutMs);
+    return this.getJson<DeezerTrack>(
+      `/track/${encodeURIComponent(id)}`,
+      timeoutMs,
+      timeoutMs === undefined,
+    );
   }
 
   async search(artist: string, title: string): Promise<DeezerTrack[]> {

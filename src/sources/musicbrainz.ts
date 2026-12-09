@@ -5,7 +5,7 @@
  * every request goes through one serial queue spaced 1.1 s apart. It also requires a
  * descriptive User-Agent, which `request` sends.
  */
-import { HttpError, request, sleep } from '../http.ts';
+import { HttpError, pageBackoff, readJson, request, sleep, UpstreamPageError } from '../http.ts';
 import { logger } from '../log.ts';
 
 const log = logger('musicbrainz');
@@ -62,23 +62,36 @@ export class MusicBrainzClient {
 
   private async getJson<T>(path: string): Promise<T> {
     const url = `${this.api}/ws/2${path}`;
-    let response = await this.schedule(() => {
-      this.requestCount += 1;
-      return request(url, { headers: { Accept: 'application/json' } });
-    });
-    // MusicBrainz sheds load with 503; one retry, a 4xx is not retried.
-    if (response.status >= 500) {
-      await response.body?.cancel();
-      response = await this.schedule(() => {
+    const fetchOnce = () =>
+      this.schedule(() => {
         this.requestCount += 1;
         return request(url, { headers: { Accept: 'application/json' } });
       });
+    for (let pages = 0; ; pages += 1) {
+      let response = await fetchOnce();
+      // MusicBrainz sheds load with 503; one retry, a 4xx is not retried.
+      if (response.status >= 500) {
+        await response.body?.cancel();
+        response = await fetchOnce();
+      }
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new HttpError(response.status, url);
+      }
+      try {
+        return await readJson<T>(response, url);
+      } catch (error) {
+        // An HTML page in place of JSON (a bot check or maintenance page) is waited out.
+        const wait = error instanceof UpstreamPageError ? pageBackoff(pages) : null;
+        if (wait === null) {
+          throw error;
+        }
+        log.warn(
+          `${(error as Error).message}; waiting ${Math.round(wait / 1000)} s before retrying`,
+        );
+        await sleep(wait);
+      }
     }
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new HttpError(response.status, url);
-    }
-    return (await response.json()) as T;
   }
 
   private async relations(mbid: string): Promise<MbRelation[]> {

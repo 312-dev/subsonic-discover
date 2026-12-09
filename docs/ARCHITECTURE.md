@@ -70,6 +70,16 @@ and deliver hook events.
 10. **Commit.** Tracks, playlists, entries, offered keys and cycle stats are written in one
     transaction. The API keeps serving the previous cycle until then, and reloads afterwards.
 
+### Failed refreshes
+
+A refresh that finds no new track keeps the previous playlists. If any candidate source failed,
+the error is retryable and the server schedules a retry (`Backoff` in `src/scheduler.ts`:
+5, 15, 30, 60 minutes, then hourly, and none that would land after the next scheduled run). If
+every source answered, or the configuration is incomplete, it throws `RefreshFinalError` and
+is not retried. A history walk that fails or stops early lets the refresh go on with what is
+indexed; `RefreshJob.resumeWalk` continues it later under the refresh lock (15, 30,
+60 minutes, then hourly). Both timers show in `/admin/status`.
+
 ### Why the song count must change
 
 Symfonium and some other clients check for changes by comparing the server's song count and
@@ -94,6 +104,12 @@ demo, sped up and so on, unless the wanted title says the same).
 - **ListenBrainz**: a shared gate reads `X-RateLimit-Remaining` and `X-RateLimit-Reset-In`,
   keeps a reserve for foreground calls, and allows four requests in flight. 5xx and socket
   errors are retried. The history walk pauses 20 seconds between passes.
+- **HTML instead of JSON.** A 2xx whose body is an HTML page (a bot check or maintenance page
+  in front of the API) is `UpstreamPageError` (`src/http.ts` `readJson`). ListenBrainz,
+  the labs host, MusicBrainz, iTunes and Deezer wait 15 s, 30 s, 60 s and 2 min
+  (`retryTimings.pageBackoffMs`) and try again; for ListenBrainz the wait holds the whole gate
+  and for iTunes the whole queue, as a 429 does. A lookup for a listener waiting on playback
+  does not wait.
 - **MusicBrainz**: one request every 1.1 seconds.
 - **iTunes**: a token bucket (burst 3, `SD_ITUNES_RATE` per minute). A 403 or 429 pauses all
   iTunes requests for a minute.
