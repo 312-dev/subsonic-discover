@@ -36,8 +36,14 @@ stream, scrobble and star. Setup steps are in the README. Notes:
   provider keeps previews out of the library while the Discover playlists stay playable.
 - Ratings: one star blocks the track. Symfonium sends `setRating` for star ratings, and
   `star`/`unstar` for the heart.
-- Scrobbling to this server counts as a play: the track is treated as heard and does not come
-  back in Earlier picks. Enable scrobbling for the provider if you want that.
+- A played report (`scrobble` with `submission=true`) counts as a listen: the track is treated
+  as heard and never comes back in a later week's playlists, Earlier picks included. A
+  now-playing report and a stream request do not count; Symfonium fetches the next track's
+  audio ahead of time, so a stream says nothing about listening.
+- Symfonium sends the played report when the track changes or ends, and only when it played
+  for at least "Min. play percentage before marking as played" (Settings, Playback, Mixes,
+  progress and history). The default is 95%, about 28 s of a 30 second preview. The lowest
+  value is 20%, 6 seconds; set it there to count a short listen. Measured on 16.0.0B8.
 
 ## Feishin
 

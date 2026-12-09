@@ -679,6 +679,43 @@ test("star and rate work on last week's tracks that left the catalog", async () 
   assert.ok(blocked, 'a one-star rating on an older track did not block it');
 });
 
+test('a played track never comes back in any later playlist, Earlier picks included', async () => {
+  // "Played" is the client's played report (scrobble with submission); a now-playing report
+  // or a stream request (which clients also send to prefetch the next track) is not a play.
+  const playlists = app.catalog.playlists;
+  const firstOf = (id: string) => playlists.find((playlist) => playlist.id === id)?.trackIds[0];
+  const genre = playlists.find(
+    (playlist) => playlist.id.startsWith('pl-discover-') && playlist.id !== 'pl-discover-weekly',
+  );
+  const played = [
+    firstOf('pl-discover-weekly'),
+    genre?.trackIds[0],
+    firstOf('pl-weekly-exploration'),
+    firstOf('pl-earlier-picks'),
+  ].filter((id): id is string => Boolean(id));
+  assert.ok(played.length >= 3, `played ${played.join(', ')}`);
+  for (const id of played) {
+    await api('scrobble', `id=${id}`);
+  }
+  const nowPlayingOnly = playlists.find((playlist) => playlist.id === 'pl-discover-weekly')
+    ?.trackIds[1];
+  assert.ok(nowPlayingOnly);
+  await api('scrobble', `id=${nowPlayingOnly}&submission=false`);
+  const stream = await fetch(`${base}/rest/stream?id=${nowPlayingOnly}&${auth}`);
+  await stream.arrayBuffer();
+  assert.equal(
+    app.db.prepare('SELECT COUNT(*) AS n FROM plays WHERE track_id = ?').get(nowPlayingOnly)?.n,
+    0,
+    'a now-playing report or a stream is not a play',
+  );
+
+  await app.refresh.start('test-3');
+  const offered = new Set(app.catalog.playlists.flatMap((playlist) => playlist.trackIds));
+  for (const id of played) {
+    assert.ok(!offered.has(id), `played track ${id} came back`);
+  }
+});
+
 test('a refresh that finds nothing keeps the previous playlists', async () => {
   const before = app.catalog.playlists.map((playlist) => [playlist.id, playlist.trackIds]);
   const cycle = app.catalog.cycle?.id;
