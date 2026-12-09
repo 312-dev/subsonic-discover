@@ -1,2095 +1,2095 @@
 {
- "028ca5bd-0f8e-474c-8a78-0b34675ee077": {
-  "artist": "Earth, Wind & Fire",
-  "title": "I\u2019ll Write a Song for You",
-  "tags": {
-   "recording": [
-    {
-     "tag": "urban",
-     "count": 1
-    },
-    {
-     "tag": "r&b",
-     "count": 5,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "smooth soul",
-     "count": 1,
-     "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
-    },
-    {
-     "tag": "old school soul",
-     "count": 1
-    },
-    {
-     "tag": "happy",
-     "count": 1
-    },
-    {
-     "tag": "disco",
-     "count": 3,
-     "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
-    },
-    {
-     "tag": "soul",
-     "count": 4,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "funk",
-     "count": 3,
-     "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
-    },
-    {
-     "tag": "pop",
-     "count": 1,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+  "028ca5bd-0f8e-474c-8a78-0b34675ee077": {
+    "artist": "Earth, Wind & Fire",
+    "title": "I\u2019ll Write a Song for You",
+    "tags": {
+      "recording": [
+        {
+          "tag": "urban",
+          "count": 1
+        },
+        {
+          "tag": "r&b",
+          "count": 5,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "smooth soul",
+          "count": 1,
+          "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
+        },
+        {
+          "tag": "old school soul",
+          "count": 1
+        },
+        {
+          "tag": "happy",
+          "count": 1
+        },
+        {
+          "tag": "disco",
+          "count": 3,
+          "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
+        },
+        {
+          "tag": "soul",
+          "count": 4,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "funk",
+          "count": 3,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "pop",
+          "count": 1,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "rock",
+          "count": 1,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "funk",
+          "count": 6,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "soul",
+          "count": 2,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "disco",
+          "count": 3,
+          "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
+        },
+        {
+          "tag": "smooth soul",
+          "count": 2,
+          "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
+        }
+      ],
+      "artist": [
+        {
+          "tag": "afro pop",
+          "count": 2
+        },
+        {
+          "tag": "progressive soul",
+          "count": 2,
+          "genre_mbid": "597e93aa-2a1b-4a9b-961b-25993b5e1cf6"
+        },
+        {
+          "tag": "r&b",
+          "count": 6,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "pop",
+          "count": 1,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "soul",
+          "count": 10,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "psychedelic soul",
+          "count": 1,
+          "genre_mbid": "8e30c7c0-f268-4138-9aff-1403e07eb2c6"
+        },
+        {
+          "tag": "dance",
+          "count": 3,
+          "genre_mbid": "e5bba957-8c91-496a-a675-c6d0c6b51c33"
+        },
+        {
+          "tag": "disco",
+          "count": 8,
+          "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
+        },
+        {
+          "tag": "quiet storm",
+          "count": 1,
+          "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a"
+        },
+        {
+          "tag": "funk",
+          "count": 17,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "jazz",
+          "count": 2,
+          "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b"
+        },
+        {
+          "tag": "smooth soul",
+          "count": 1,
+          "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
+        },
+        {
+          "tag": "big band",
+          "count": 2,
+          "genre_mbid": "e7bb9a21-9556-4b85-bc78-5f69a3d0577d"
+        }
+      ]
     }
-   ],
-   "release_group": [
-    {
-     "tag": "rock",
-     "count": 1,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "funk",
-     "count": 6,
-     "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
-    },
-    {
-     "tag": "soul",
-     "count": 2,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "disco",
-     "count": 3,
-     "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
-    },
-    {
-     "tag": "smooth soul",
-     "count": 2,
-     "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
+  },
+  "0ef71f4a-9603-4341-93fc-caeb72f88d9a": {
+    "artist": "Staind",
+    "title": "The Way I Am",
+    "tags": {
+      "recording": [
+        {
+          "tag": "alternative metal",
+          "count": 1,
+          "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
+        },
+        {
+          "tag": "rock",
+          "count": 2,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "alternative rock",
+          "count": 2,
+          "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
+        },
+        {
+          "tag": "n\u00fc metal",
+          "count": 1
+        },
+        {
+          "tag": "metal",
+          "count": 1,
+          "genre_mbid": "cc28f5aa-5e19-487c-88e1-e56b022f1fdd"
+        },
+        {
+          "tag": "hard rock",
+          "count": 2,
+          "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
+        },
+        {
+          "tag": "pop/rock",
+          "count": 1
+        },
+        {
+          "tag": "post-grunge",
+          "count": 1,
+          "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
+        },
+        {
+          "tag": "heavy metal",
+          "count": 1,
+          "genre_mbid": "a6719055-99c4-47eb-beaa-71081f2376f9"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "rock",
+          "count": 2,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "alternative rock",
+          "count": 2,
+          "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
+        },
+        {
+          "tag": "heavy metal",
+          "count": 1,
+          "genre_mbid": "a6719055-99c4-47eb-beaa-71081f2376f9"
+        },
+        {
+          "tag": "metal",
+          "count": 1,
+          "genre_mbid": "cc28f5aa-5e19-487c-88e1-e56b022f1fdd"
+        },
+        {
+          "tag": "hard rock",
+          "count": 1,
+          "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
+        },
+        {
+          "tag": "post-grunge",
+          "count": 3,
+          "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
+        },
+        {
+          "tag": "alternative metal",
+          "count": 4,
+          "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
+        },
+        {
+          "tag": "pop/rock",
+          "count": 1
+        },
+        {
+          "tag": "n\u00fc metal",
+          "count": 1
+        }
+      ],
+      "artist": [
+        {
+          "tag": "grunge",
+          "count": 1,
+          "genre_mbid": "3f08faa9-6c3e-4b6d-b4b8-08eea45954e2"
+        },
+        {
+          "tag": "american",
+          "count": 1
+        },
+        {
+          "tag": "post-grunge",
+          "count": 5,
+          "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
+        },
+        {
+          "tag": "alternative rock",
+          "count": 5,
+          "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
+        },
+        {
+          "tag": "nu metal",
+          "count": 5,
+          "genre_mbid": "bbad9cda-bde2-448e-821c-7ebf85a54020"
+        },
+        {
+          "tag": "metal",
+          "count": 1,
+          "genre_mbid": "cc28f5aa-5e19-487c-88e1-e56b022f1fdd"
+        },
+        {
+          "tag": "sludge metal",
+          "count": 1,
+          "genre_mbid": "66544dbb-08a8-44c2-a21a-4d251481d2b6"
+        },
+        {
+          "tag": "hard rock",
+          "count": 1,
+          "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
+        },
+        {
+          "tag": "rock",
+          "count": 1,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "alternative metal",
+          "count": 5,
+          "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
+        }
+      ]
     }
-   ],
-   "artist": [
-    {
-     "tag": "afro pop",
-     "count": 2
-    },
-    {
-     "tag": "progressive soul",
-     "count": 2,
-     "genre_mbid": "597e93aa-2a1b-4a9b-961b-25993b5e1cf6"
-    },
-    {
-     "tag": "r&b",
-     "count": 6,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "pop",
-     "count": 1,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "soul",
-     "count": 10,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "psychedelic soul",
-     "count": 1,
-     "genre_mbid": "8e30c7c0-f268-4138-9aff-1403e07eb2c6"
-    },
-    {
-     "tag": "dance",
-     "count": 3,
-     "genre_mbid": "e5bba957-8c91-496a-a675-c6d0c6b51c33"
-    },
-    {
-     "tag": "disco",
-     "count": 8,
-     "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
-    },
-    {
-     "tag": "quiet storm",
-     "count": 1,
-     "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a"
-    },
-    {
-     "tag": "funk",
-     "count": 17,
-     "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
-    },
-    {
-     "tag": "jazz",
-     "count": 2,
-     "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b"
-    },
-    {
-     "tag": "smooth soul",
-     "count": 1,
-     "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
-    },
-    {
-     "tag": "big band",
-     "count": 2,
-     "genre_mbid": "e7bb9a21-9556-4b85-bc78-5f69a3d0577d"
+  },
+  "16abe464-50c8-4a90-ac51-d3428ba4f469": {
+    "artist": "Taio Cruz feat. Luciana",
+    "title": "Come On Girl",
+    "tags": {
+      "recording": [
+        {
+          "tag": "urban",
+          "count": 1
+        },
+        {
+          "tag": "dance",
+          "count": 1,
+          "genre_mbid": "e5bba957-8c91-496a-a675-c6d0c6b51c33"
+        },
+        {
+          "tag": "europop",
+          "count": 1,
+          "genre_mbid": "50e3ff0e-1abb-4577-9bf3-95d5c539ce2d"
+        },
+        {
+          "tag": "pop/rock",
+          "count": 1
+        },
+        {
+          "tag": "dance-pop",
+          "count": 1,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        },
+        {
+          "tag": "pop",
+          "count": 2,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "electronic",
+          "count": 1,
+          "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
+        },
+        {
+          "tag": "soul",
+          "count": 1,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "r&b",
+          "count": 2,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 2,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "electronic",
+          "count": 1,
+          "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
+        },
+        {
+          "tag": "pop",
+          "count": 3,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "dance-pop",
+          "count": 2,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        },
+        {
+          "tag": "urban",
+          "count": 1
+        },
+        {
+          "tag": "r&b",
+          "count": 2,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "pop/rock",
+          "count": 1
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 3,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        }
+      ],
+      "artist": [
+        {
+          "tag": "dance-pop",
+          "count": 2,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        },
+        {
+          "tag": "pop",
+          "count": 2,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "vocal house",
+          "count": 1,
+          "genre_mbid": "9405d427-8b33-4670-a41a-040e23cef8ce"
+        },
+        {
+          "tag": "r&b",
+          "count": 2,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "electropop",
+          "count": 2,
+          "genre_mbid": "3f3388b4-e36a-4bf8-a0be-66b10d92aaa4"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 2,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        }
+      ]
     }
-   ]
+  },
+  "3a26643d-5854-477b-a175-ab675535d732": {
+    "artist": "Marvin Gaye",
+    "title": "You Sure Love to Ball",
+    "tags": {
+      "recording": [
+        {
+          "tag": "motown",
+          "count": 3,
+          "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e"
+        },
+        {
+          "tag": "quiet storm",
+          "count": 1,
+          "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a"
+        },
+        {
+          "tag": "soul",
+          "count": 7,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "funk",
+          "count": 1,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "smooth soul",
+          "count": 1,
+          "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
+        },
+        {
+          "tag": "r&b/soul",
+          "count": 2
+        },
+        {
+          "tag": "soul music",
+          "count": 1
+        },
+        {
+          "tag": "r&b",
+          "count": 3,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "rhythm and blues",
+          "count": 1
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "pop",
+          "count": 2,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "blues",
+          "count": 1,
+          "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2"
+        },
+        {
+          "tag": "soul",
+          "count": 9,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "quiet storm",
+          "count": 1,
+          "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a"
+        },
+        {
+          "tag": "motown",
+          "count": 1,
+          "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e"
+        },
+        {
+          "tag": "funk soul",
+          "count": 1
+        },
+        {
+          "tag": "rhythm blues",
+          "count": 1
+        },
+        {
+          "tag": "1973",
+          "count": 1
+        },
+        {
+          "tag": "pop soul",
+          "count": 1,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "smooth soul",
+          "count": 1,
+          "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
+        },
+        {
+          "tag": "r&b",
+          "count": 1,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "r&b/soul",
+          "count": 2
+        }
+      ],
+      "artist": [
+        {
+          "tag": "r&b",
+          "count": 1,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "progressive soul",
+          "count": 1,
+          "genre_mbid": "597e93aa-2a1b-4a9b-961b-25993b5e1cf6"
+        },
+        {
+          "tag": "smooth soul",
+          "count": 5,
+          "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
+        },
+        {
+          "tag": "rhythm & blues",
+          "count": 1
+        },
+        {
+          "tag": "pop soul",
+          "count": 3,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "soul",
+          "count": 15,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "funk",
+          "count": 7,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 1,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "motown",
+          "count": 5,
+          "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e"
+        }
+      ]
+    }
+  },
+  "53a24e70-a8eb-4324-ac52-56b9e1629afa": {
+    "artist": "Fifth Harmony feat. Ty Dolla $ign",
+    "title": "Work From Home",
+    "tags": {
+      "recording": [
+        {
+          "tag": "hip hop",
+          "count": 1,
+          "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
+        },
+        {
+          "tag": "rnb/swing",
+          "count": 1
+        },
+        {
+          "tag": "r&b",
+          "count": 2,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "electronic",
+          "count": 2,
+          "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
+        },
+        {
+          "tag": "synth-pop",
+          "count": 1,
+          "genre_mbid": "988e91a3-3341-416d-b7f8-7dbef6848dac"
+        },
+        {
+          "tag": "party",
+          "count": 1
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 3,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "pop",
+          "count": 5,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "electropop",
+          "count": 1,
+          "genre_mbid": "3f3388b4-e36a-4bf8-a0be-66b10d92aaa4"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "pop",
+          "count": 2,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "electropop",
+          "count": 1,
+          "genre_mbid": "3f3388b4-e36a-4bf8-a0be-66b10d92aaa4"
+        },
+        {
+          "tag": "dance-pop",
+          "count": 2,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 5,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "tropical house",
+          "count": 2,
+          "genre_mbid": "fb56e5c9-2063-4664-9293-b4aa369d5286"
+        },
+        {
+          "tag": "dance club electro",
+          "count": 1
+        }
+      ],
+      "artist": [
+        {
+          "tag": "girl group",
+          "count": 2
+        },
+        {
+          "tag": "pop rap",
+          "count": 1,
+          "genre_mbid": "da2fc3b4-b97d-491a-ac0f-8a731bee7237"
+        },
+        {
+          "tag": "electropop",
+          "count": 1,
+          "genre_mbid": "3f3388b4-e36a-4bf8-a0be-66b10d92aaa4"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 1,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "dance-pop",
+          "count": 1,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        },
+        {
+          "tag": "synthpop",
+          "count": 1
+        },
+        {
+          "tag": "latin pop",
+          "count": 1,
+          "genre_mbid": "2b9b7ea8-cb90-428c-adb2-d55b2faa4f1d"
+        },
+        {
+          "tag": "pop",
+          "count": 1,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "hip hop",
+          "count": 4,
+          "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
+        },
+        {
+          "tag": "english",
+          "count": 1
+        },
+        {
+          "tag": "rap",
+          "count": 2
+        },
+        {
+          "tag": "r&b",
+          "count": 2,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "pop rap",
+          "count": 3,
+          "genre_mbid": "da2fc3b4-b97d-491a-ac0f-8a731bee7237"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 1,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "top 100",
+          "count": 1
+        },
+        {
+          "tag": "austin city limits",
+          "count": 1
+        },
+        {
+          "tag": "sxsw",
+          "count": 1
+        },
+        {
+          "tag": "blessings",
+          "count": 1
+        },
+        {
+          "tag": "lecrae",
+          "count": 1
+        },
+        {
+          "tag": "cloud rap",
+          "count": 1,
+          "genre_mbid": "2346fb3e-8546-4119-a929-601db8e0a733"
+        },
+        {
+          "tag": "trap",
+          "count": 1,
+          "genre_mbid": "9a339aa8-a0e5-450c-95a7-b11517bb508f"
+        }
+      ]
+    }
+  },
+  "624437e6-2d1b-466e-83d2-92ddcbceaa4d": {
+    "artist": "Seether",
+    "title": "Sympathetic",
+    "tags": {
+      "recording": [],
+      "release_group": [
+        {
+          "tag": "rock",
+          "count": 1,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "alternative rock",
+          "count": 1,
+          "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
+        },
+        {
+          "tag": "grunge",
+          "count": 1,
+          "genre_mbid": "3f08faa9-6c3e-4b6d-b4b8-08eea45954e2"
+        },
+        {
+          "tag": "hard rock",
+          "count": 4,
+          "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
+        },
+        {
+          "tag": "post-grunge",
+          "count": 1,
+          "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
+        },
+        {
+          "tag": "alternative metal",
+          "count": 2,
+          "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
+        },
+        {
+          "tag": "rock pop",
+          "count": 4
+        }
+      ],
+      "artist": [
+        {
+          "tag": "alternative rock",
+          "count": 1,
+          "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
+        },
+        {
+          "tag": "hard rock",
+          "count": 8,
+          "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
+        },
+        {
+          "tag": "post-grunge",
+          "count": 7,
+          "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
+        },
+        {
+          "tag": "alternative metal",
+          "count": 5,
+          "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
+        },
+        {
+          "tag": "rock",
+          "count": 6,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "grunge",
+          "count": 1,
+          "genre_mbid": "3f08faa9-6c3e-4b6d-b4b8-08eea45954e2"
+        }
+      ]
+    }
+  },
+  "716f0fa1-c526-4995-a8ad-ff57c44bf9b1": {
+    "artist": "Bruno Mars",
+    "title": "24K Magic",
+    "tags": {
+      "recording": [
+        {
+          "tag": "soul",
+          "count": 2,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "pop",
+          "count": 5,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "hip hop",
+          "count": 1,
+          "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
+        },
+        {
+          "tag": "funk",
+          "count": 1,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "swing",
+          "count": 1,
+          "genre_mbid": "063d0461-1e12-4246-87bf-69c5ca611cc2"
+        },
+        {
+          "tag": "happy",
+          "count": 1
+        },
+        {
+          "tag": "r&b",
+          "count": 1,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 1,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "synth funk",
+          "count": 1,
+          "genre_mbid": "4dcf868a-cbcb-4969-beff-d75c91d0bd47"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "electronic",
+          "count": 1,
+          "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
+        },
+        {
+          "tag": "pop",
+          "count": 5,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "funk",
+          "count": 3,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "dance-pop",
+          "count": 1,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        },
+        {
+          "tag": "boogie",
+          "count": 1,
+          "genre_mbid": "10fd28e3-51aa-4110-a3dd-032d8a141f99"
+        },
+        {
+          "tag": "new jack swing",
+          "count": 2,
+          "genre_mbid": "dd497eac-e915-49a9-b1e4-482792acf397"
+        },
+        {
+          "tag": "pop soul",
+          "count": 1,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "minneapolis sound",
+          "count": 1,
+          "genre_mbid": "c78afd93-92ee-4330-b9bd-3c610c37c8df"
+        },
+        {
+          "tag": "grammy winner",
+          "count": 1
+        },
+        {
+          "tag": "r&b",
+          "count": 3,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 3,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "rnb/swing",
+          "count": 1
+        },
+        {
+          "tag": "synth funk",
+          "count": 1,
+          "genre_mbid": "4dcf868a-cbcb-4969-beff-d75c91d0bd47"
+        },
+        {
+          "tag": "chart hits;",
+          "count": 2
+        },
+        {
+          "tag": "clean up recordings",
+          "count": 1
+        },
+        {
+          "tag": "clean up isrcs",
+          "count": 1
+        }
+      ],
+      "artist": [
+        {
+          "tag": "new wave",
+          "count": 1,
+          "genre_mbid": "56407f9d-3398-4bf3-bbbd-ea372fa5adeb"
+        },
+        {
+          "tag": "soul",
+          "count": 1,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "rock",
+          "count": 1,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "funk",
+          "count": 6,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 2,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "music for soccer moms",
+          "count": 1
+        },
+        {
+          "tag": "new jack swing",
+          "count": 1,
+          "genre_mbid": "dd497eac-e915-49a9-b1e4-482792acf397"
+        },
+        {
+          "tag": "relic inn",
+          "count": 1
+        },
+        {
+          "tag": "contemporary pop/rock",
+          "count": 1
+        },
+        {
+          "tag": "reggae",
+          "count": 1,
+          "genre_mbid": "02b2f720-d06e-42ce-85c2-1ecd4191ffcb"
+        },
+        {
+          "tag": "pop",
+          "count": 14,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "2010s",
+          "count": 1
+        },
+        {
+          "tag": "hip hop",
+          "count": 2,
+          "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
+        },
+        {
+          "tag": "r&b",
+          "count": 5,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        }
+      ]
+    }
+  },
+  "93fb3cb8-a801-4560-952c-e7634e9a6ce0": {
+    "artist": "Mariah Carey",
+    "title": "Don\u2019t Forget About Us",
+    "tags": {
+      "recording": [
+        {
+          "tag": "pop/rock",
+          "count": 2
+        },
+        {
+          "tag": "urban soul",
+          "count": 1
+        },
+        {
+          "tag": "pop",
+          "count": 3,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "hip hop",
+          "count": 1,
+          "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
+        },
+        {
+          "tag": "soul",
+          "count": 2,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "r b",
+          "count": 2
+        },
+        {
+          "tag": "ballad",
+          "count": 1,
+          "genre_mbid": "17b58d38-1110-4f5a-9412-b0314329622b"
+        },
+        {
+          "tag": "dance-pop",
+          "count": 1,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        },
+        {
+          "tag": "adult contemporary",
+          "count": 3
+        },
+        {
+          "tag": "urban",
+          "count": 1
+        },
+        {
+          "tag": "r b pop",
+          "count": 1
+        },
+        {
+          "tag": "r&b",
+          "count": 3,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 1,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "pop",
+          "count": 5,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "contemporary r b",
+          "count": 1
+        },
+        {
+          "tag": "r b",
+          "count": 1
+        },
+        {
+          "tag": "dance-pop",
+          "count": 3,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        },
+        {
+          "tag": "adult contemporary",
+          "count": 3
+        },
+        {
+          "tag": "urban",
+          "count": 1
+        },
+        {
+          "tag": "pop rap",
+          "count": 1,
+          "genre_mbid": "da2fc3b4-b97d-491a-ac0f-8a731bee7237"
+        },
+        {
+          "tag": "pop and chart",
+          "count": 1
+        },
+        {
+          "tag": "pop soul",
+          "count": 1,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "r b pop",
+          "count": 2
+        },
+        {
+          "tag": "other pop",
+          "count": 1
+        },
+        {
+          "tag": "r&b",
+          "count": 1,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "pop/rock",
+          "count": 1
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 4,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "rnb/swing",
+          "count": 2
+        }
+      ],
+      "artist": [
+        {
+          "tag": "singer-songwriter",
+          "count": 1,
+          "genre_mbid": "455f264b-db00-4716-991d-fbd32dc24523"
+        },
+        {
+          "tag": "christmas music",
+          "count": 4,
+          "genre_mbid": "31aee5bc-c1e8-43d7-a7bc-902df802ccbb"
+        },
+        {
+          "tag": "pop",
+          "count": 15,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "dance-pop",
+          "count": 5,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        },
+        {
+          "tag": "1990s",
+          "count": 2
+        },
+        {
+          "tag": "dance",
+          "count": 1,
+          "genre_mbid": "e5bba957-8c91-496a-a675-c6d0c6b51c33"
+        },
+        {
+          "tag": "2000s",
+          "count": 2
+        },
+        {
+          "tag": "quiet storm",
+          "count": 1,
+          "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a"
+        },
+        {
+          "tag": "r&b",
+          "count": 2,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "hip hop",
+          "count": 1,
+          "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
+        },
+        {
+          "tag": "easy listening",
+          "count": 1,
+          "genre_mbid": "ca06817d-8622-4120-b49d-96921c8bb767"
+        },
+        {
+          "tag": "english",
+          "count": 2
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 12,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "female vocals",
+          "count": 1
+        },
+        {
+          "tag": "soul",
+          "count": 5,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "pop soul",
+          "count": 1,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        }
+      ]
+    }
+  },
+  "aecc6465-a3c6-42f3-8674-00ad728d461f": {
+    "artist": "Michael Jackson",
+    "title": "Rock With You (single version)",
+    "tags": {
+      "recording": [],
+      "release_group": [
+        {
+          "tag": "rock",
+          "count": 2,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "electronic",
+          "count": 2,
+          "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
+        },
+        {
+          "tag": "pop",
+          "count": 7,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "house",
+          "count": 1,
+          "genre_mbid": "a2782cb6-1cd0-477c-a61d-b3f8b42dd1b3"
+        },
+        {
+          "tag": "disco",
+          "count": 3,
+          "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
+        },
+        {
+          "tag": "ballad",
+          "count": 1,
+          "genre_mbid": "17b58d38-1110-4f5a-9412-b0314329622b"
+        },
+        {
+          "tag": "pop rock",
+          "count": 1,
+          "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
+        },
+        {
+          "tag": "pop soul",
+          "count": 2,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "funk / soul",
+          "count": 1
+        }
+      ],
+      "artist": [
+        {
+          "tag": "american",
+          "count": 1
+        },
+        {
+          "tag": "pop soul",
+          "count": 9,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "michael jackson",
+          "count": 1
+        },
+        {
+          "tag": "post-disco",
+          "count": 3
+        },
+        {
+          "tag": "rock",
+          "count": 1,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "pop rap",
+          "count": 1,
+          "genre_mbid": "da2fc3b4-b97d-491a-ac0f-8a731bee7237"
+        },
+        {
+          "tag": "soul",
+          "count": 7,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "hip hop",
+          "count": 1,
+          "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
+        },
+        {
+          "tag": "funk",
+          "count": 1,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "ballad",
+          "count": 1,
+          "genre_mbid": "17b58d38-1110-4f5a-9412-b0314329622b"
+        },
+        {
+          "tag": "boogie",
+          "count": 1,
+          "genre_mbid": "10fd28e3-51aa-4110-a3dd-032d8a141f99"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 17,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "vocal",
+          "count": 1
+        },
+        {
+          "tag": "pop rock",
+          "count": 3,
+          "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
+        },
+        {
+          "tag": "r&b",
+          "count": 4,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "dance",
+          "count": 2,
+          "genre_mbid": "e5bba957-8c91-496a-a675-c6d0c6b51c33"
+        },
+        {
+          "tag": "pop",
+          "count": 36,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "disco",
+          "count": 19,
+          "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
+        },
+        {
+          "tag": "new jack swing",
+          "count": 3,
+          "genre_mbid": "dd497eac-e915-49a9-b1e4-482792acf397"
+        },
+        {
+          "tag": "dance-pop",
+          "count": 20,
+          "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
+        }
+      ]
+    }
+  },
+  "b14c5f92-8bcf-4764-8021-f5aa4ab42268": {
+    "artist": "Otis Redding",
+    "title": "A Change Is Gonna Come",
+    "tags": {
+      "recording": [
+        {
+          "tag": "r&b",
+          "count": 3,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "blues",
+          "count": 1,
+          "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2"
+        },
+        {
+          "tag": "soul",
+          "count": 4,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "southern soul",
+          "count": 2,
+          "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc"
+        },
+        {
+          "tag": "deep soul",
+          "count": 3,
+          "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "blues",
+          "count": 2,
+          "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2"
+        },
+        {
+          "tag": "soul",
+          "count": 7,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "southern soul",
+          "count": 1,
+          "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc"
+        },
+        {
+          "tag": "deep soul",
+          "count": 3,
+          "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1"
+        },
+        {
+          "tag": "soul and reggae",
+          "count": 1
+        },
+        {
+          "tag": "r&b",
+          "count": 2,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "rhythm & blues",
+          "count": 1
+        }
+      ],
+      "artist": [
+        {
+          "tag": "southern soul",
+          "count": 6,
+          "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc"
+        },
+        {
+          "tag": "deep soul",
+          "count": 5,
+          "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1"
+        },
+        {
+          "tag": "blues",
+          "count": 3,
+          "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2"
+        },
+        {
+          "tag": "motown",
+          "count": 1,
+          "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e"
+        },
+        {
+          "tag": "r&b",
+          "count": 4,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "blues rock",
+          "count": 1,
+          "genre_mbid": "58e325d5-54fd-4e98-b39a-3aa6bc319273"
+        },
+        {
+          "tag": "soul",
+          "count": 14,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        }
+      ]
+    }
+  },
+  "e4c54f2e-3161-4dba-aa00-cd47a5b4676b": {
+    "artist": "Walter Egan",
+    "title": "Magnet and Steel",
+    "tags": {
+      "recording": [
+        {
+          "tag": "soft rock",
+          "count": 1,
+          "genre_mbid": "7d0c6a6b-5d56-4b1e-a8c7-e32194f246b9"
+        },
+        {
+          "tag": "rock",
+          "count": 2,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "pop",
+          "count": 1,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "pop rock",
+          "count": 1,
+          "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
+        },
+        {
+          "tag": "classic rock",
+          "count": 2,
+          "genre_mbid": "93244085-20e5-4f16-9067-1d19143b3810"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "rock",
+          "count": 2,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        }
+      ],
+      "artist": []
+    }
+  },
+  "e86921bb-70d2-409b-b3a3-fb169842ee74": {
+    "artist": "Queen",
+    "title": "Cool Cat",
+    "tags": {
+      "recording": [
+        {
+          "tag": "hard rock",
+          "count": 1,
+          "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
+        },
+        {
+          "tag": "pop",
+          "count": 6,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "rock",
+          "count": 4,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "pop soul",
+          "count": 1,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "pop rock",
+          "count": 2,
+          "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
+        },
+        {
+          "tag": "aor classic rock",
+          "count": 1
+        },
+        {
+          "tag": "album rock",
+          "count": 1
+        },
+        {
+          "tag": "classic rock",
+          "count": 2,
+          "genre_mbid": "93244085-20e5-4f16-9067-1d19143b3810"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "rock",
+          "count": 7,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "electronic",
+          "count": 3,
+          "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
+        },
+        {
+          "tag": "pop",
+          "count": 4,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "dance",
+          "count": 1,
+          "genre_mbid": "e5bba957-8c91-496a-a675-c6d0c6b51c33"
+        },
+        {
+          "tag": "new wave",
+          "count": 1,
+          "genre_mbid": "56407f9d-3398-4bf3-bbbd-ea372fa5adeb"
+        },
+        {
+          "tag": "funk",
+          "count": 3,
+          "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
+        },
+        {
+          "tag": "funk rock",
+          "count": 1,
+          "genre_mbid": "eca476ac-d63b-431f-9347-c45f530dc15d"
+        },
+        {
+          "tag": "melodic",
+          "count": 1
+        },
+        {
+          "tag": "soul",
+          "count": 1,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "synth-pop",
+          "count": 1,
+          "genre_mbid": "988e91a3-3341-416d-b7f8-7dbef6848dac"
+        },
+        {
+          "tag": "album rock",
+          "count": 2
+        },
+        {
+          "tag": "pop rock",
+          "count": 5,
+          "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
+        },
+        {
+          "tag": "arena rock",
+          "count": 1,
+          "genre_mbid": "26af3760-750a-4b5e-a699-78c87697585a"
+        },
+        {
+          "tag": "sexual",
+          "count": 1
+        },
+        {
+          "tag": "eclectic",
+          "count": 1
+        },
+        {
+          "tag": "party",
+          "count": 1
+        },
+        {
+          "tag": "energetic",
+          "count": 1
+        },
+        {
+          "tag": "electro-funk",
+          "count": 1,
+          "genre_mbid": "4f476710-cd29-400f-98fe-7782e1f00e06"
+        },
+        {
+          "tag": "male vocalist",
+          "count": 1
+        },
+        {
+          "tag": "playful",
+          "count": 1
+        },
+        {
+          "tag": "bittersweet",
+          "count": 1
+        },
+        {
+          "tag": "anthemic",
+          "count": 1
+        },
+        {
+          "tag": "r&b",
+          "count": 1,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "rhythmic",
+          "count": 1
+        },
+        {
+          "tag": "hedonism",
+          "count": 1
+        },
+        {
+          "tag": "electro-disco",
+          "count": 3,
+          "genre_mbid": "f6cd97fb-7c7c-483e-9f98-e5c0abe1b1b2"
+        },
+        {
+          "tag": "non-metal",
+          "count": 1
+        },
+        {
+          "tag": "bisexual",
+          "count": 1
+        }
+      ],
+      "artist": [
+        {
+          "tag": "beholder",
+          "count": 2
+        },
+        {
+          "tag": "british",
+          "count": 15
+        },
+        {
+          "tag": "progressive rock",
+          "count": 6,
+          "genre_mbid": "ae9b8279-3959-48d8-8a88-741a7f6d4a48"
+        },
+        {
+          "tag": "pop",
+          "count": 1,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "uk",
+          "count": 5
+        },
+        {
+          "tag": "classic rock",
+          "count": 8,
+          "genre_mbid": "93244085-20e5-4f16-9067-1d19143b3810"
+        },
+        {
+          "tag": "baroque pop",
+          "count": 1,
+          "genre_mbid": "150eb95a-7739-4fde-a5fe-b62ca576a928"
+        },
+        {
+          "tag": "eclectic",
+          "count": 1
+        },
+        {
+          "tag": "hard rock",
+          "count": 22,
+          "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
+        },
+        {
+          "tag": "rock",
+          "count": 44,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "vyrzukhisuc-artiest",
+          "count": 1
+        },
+        {
+          "tag": "film soundtrack",
+          "count": 1
+        },
+        {
+          "tag": "pop rock",
+          "count": 11,
+          "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
+        },
+        {
+          "tag": "80's",
+          "count": 1
+        },
+        {
+          "tag": "queer",
+          "count": 1
+        },
+        {
+          "tag": "glorious",
+          "count": 3
+        },
+        {
+          "tag": "80s",
+          "count": 1
+        },
+        {
+          "tag": "medley",
+          "count": 1
+        },
+        {
+          "tag": "70's",
+          "count": 2
+        },
+        {
+          "tag": "symphonic rock",
+          "count": 6,
+          "genre_mbid": "f729e6f8-30dc-4b81-9ff4-f4e7de82225d"
+        },
+        {
+          "tag": "disco",
+          "count": 1,
+          "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
+        },
+        {
+          "tag": "glam rock",
+          "count": 25,
+          "genre_mbid": "54d89e62-5bfb-42bc-a321-9230e6fdcd75"
+        },
+        {
+          "tag": "art rock",
+          "count": 15,
+          "genre_mbid": "b7ef058e-6d83-4ca4-8123-9724bff4648b"
+        },
+        {
+          "tag": "united kingdom",
+          "count": 1
+        }
+      ]
+    }
+  },
+  "eaaf5c69-b3f5-494f-bdb5-5bf0510a5cfc": {
+    "artist": "Daryl Hall & John Oates",
+    "title": "Rich Girl",
+    "tags": {
+      "recording": [
+        {
+          "tag": "blue-eyed soul",
+          "count": 4,
+          "genre_mbid": "650bda08-20ca-4012-b873-3b68c5768bdf"
+        },
+        {
+          "tag": "rock",
+          "count": 2,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "pop",
+          "count": 10,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "classic rock",
+          "count": 1,
+          "genre_mbid": "93244085-20e5-4f16-9067-1d19143b3810"
+        },
+        {
+          "tag": "soft rock",
+          "count": 1,
+          "genre_mbid": "7d0c6a6b-5d56-4b1e-a8c7-e32194f246b9"
+        },
+        {
+          "tag": "adult contemporary",
+          "count": 3
+        },
+        {
+          "tag": "pop rock",
+          "count": 4,
+          "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
+        },
+        {
+          "tag": "yacht rock",
+          "count": 1,
+          "genre_mbid": "6d39ad19-fbd6-407b-baf3-ad6ad46a5518"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "pop",
+          "count": 1,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "soul",
+          "count": 1,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "pop rock",
+          "count": 2,
+          "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
+        },
+        {
+          "tag": "blue-eyed soul",
+          "count": 4,
+          "genre_mbid": "650bda08-20ca-4012-b873-3b68c5768bdf"
+        },
+        {
+          "tag": "pop soul",
+          "count": 1,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "philly soul",
+          "count": 1,
+          "genre_mbid": "779b2d38-deb0-4838-a0e2-18170323ca13"
+        },
+        {
+          "tag": "yacht rock",
+          "count": 2,
+          "genre_mbid": "6d39ad19-fbd6-407b-baf3-ad6ad46a5518"
+        }
+      ],
+      "artist": [
+        {
+          "tag": "pop soul",
+          "count": 1,
+          "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
+        },
+        {
+          "tag": "pop",
+          "count": 3,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "soft rock",
+          "count": 3,
+          "genre_mbid": "7d0c6a6b-5d56-4b1e-a8c7-e32194f246b9"
+        },
+        {
+          "tag": "blue-eyed soul",
+          "count": 2,
+          "genre_mbid": "650bda08-20ca-4012-b873-3b68c5768bdf"
+        },
+        {
+          "tag": "new wave",
+          "count": 2,
+          "genre_mbid": "56407f9d-3398-4bf3-bbbd-ea372fa5adeb"
+        },
+        {
+          "tag": "pop rock",
+          "count": 6,
+          "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
+        }
+      ]
+    }
+  },
+  "f1840b90-98d1-4db9-9b69-bd012db16216": {
+    "artist": "Chevelle",
+    "title": "Saferwaters",
+    "tags": {
+      "recording": [
+        {
+          "tag": "alternative rock",
+          "count": 1,
+          "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "rock",
+          "count": 1,
+          "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+        },
+        {
+          "tag": "alternative rock",
+          "count": 3,
+          "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
+        },
+        {
+          "tag": "post-grunge",
+          "count": 1,
+          "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
+        },
+        {
+          "tag": "alternative metal",
+          "count": 2,
+          "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
+        }
+      ],
+      "artist": [
+        {
+          "tag": "alternative metal",
+          "count": 5,
+          "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
+        },
+        {
+          "tag": "alternative rock",
+          "count": 3,
+          "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
+        },
+        {
+          "tag": "nu metal",
+          "count": 1,
+          "genre_mbid": "bbad9cda-bde2-448e-821c-7ebf85a54020"
+        }
+      ]
+    }
+  },
+  "ff53b338-2e3d-4f2d-aa9e-5c100c79be3f": {
+    "artist": "Frank Ocean",
+    "title": "Bad Religion",
+    "tags": {
+      "recording": [
+        {
+          "tag": "pop",
+          "count": 2,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "soul",
+          "count": 4,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "romantic",
+          "count": 1
+        },
+        {
+          "tag": "r&b",
+          "count": 2,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "neo soul",
+          "count": 2,
+          "genre_mbid": "286f9168-9c46-4e41-94a1-1aa4aeb93b8c"
+        },
+        {
+          "tag": "hip hop",
+          "count": 1,
+          "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 1,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        }
+      ],
+      "release_group": [
+        {
+          "tag": "pop",
+          "count": 1,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "r&b",
+          "count": 1,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 3,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "alternative r&b",
+          "count": 2,
+          "genre_mbid": "4e03fb35-d571-4111-824d-88c9f8a3d0c9"
+        },
+        {
+          "tag": "hip-hop/r&b",
+          "count": 1
+        }
+      ],
+      "artist": [
+        {
+          "tag": "rnb",
+          "count": 2
+        },
+        {
+          "tag": "neo soul",
+          "count": 1,
+          "genre_mbid": "286f9168-9c46-4e41-94a1-1aa4aeb93b8c"
+        },
+        {
+          "tag": "pop",
+          "count": 3,
+          "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+        },
+        {
+          "tag": "soul",
+          "count": 1,
+          "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
+        },
+        {
+          "tag": "queer",
+          "count": 1
+        },
+        {
+          "tag": "contemporary r&b",
+          "count": 4,
+          "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
+        },
+        {
+          "tag": "hip hop",
+          "count": 1,
+          "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
+        },
+        {
+          "tag": "r&b",
+          "count": 3,
+          "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
+        },
+        {
+          "tag": "alternative r&b",
+          "count": 2,
+          "genre_mbid": "4e03fb35-d571-4111-824d-88c9f8a3d0c9"
+        }
+      ]
+    }
   }
- },
- "0ef71f4a-9603-4341-93fc-caeb72f88d9a": {
-  "artist": "Staind",
-  "title": "The Way I Am",
-  "tags": {
-   "recording": [
-    {
-     "tag": "alternative metal",
-     "count": 1,
-     "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
-    },
-    {
-     "tag": "rock",
-     "count": 2,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "alternative rock",
-     "count": 2,
-     "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
-    },
-    {
-     "tag": "n\u00fc metal",
-     "count": 1
-    },
-    {
-     "tag": "metal",
-     "count": 1,
-     "genre_mbid": "cc28f5aa-5e19-487c-88e1-e56b022f1fdd"
-    },
-    {
-     "tag": "hard rock",
-     "count": 2,
-     "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
-    },
-    {
-     "tag": "pop/rock",
-     "count": 1
-    },
-    {
-     "tag": "post-grunge",
-     "count": 1,
-     "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
-    },
-    {
-     "tag": "heavy metal",
-     "count": 1,
-     "genre_mbid": "a6719055-99c4-47eb-beaa-71081f2376f9"
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "rock",
-     "count": 2,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "alternative rock",
-     "count": 2,
-     "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
-    },
-    {
-     "tag": "heavy metal",
-     "count": 1,
-     "genre_mbid": "a6719055-99c4-47eb-beaa-71081f2376f9"
-    },
-    {
-     "tag": "metal",
-     "count": 1,
-     "genre_mbid": "cc28f5aa-5e19-487c-88e1-e56b022f1fdd"
-    },
-    {
-     "tag": "hard rock",
-     "count": 1,
-     "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
-    },
-    {
-     "tag": "post-grunge",
-     "count": 3,
-     "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
-    },
-    {
-     "tag": "alternative metal",
-     "count": 4,
-     "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
-    },
-    {
-     "tag": "pop/rock",
-     "count": 1
-    },
-    {
-     "tag": "n\u00fc metal",
-     "count": 1
-    }
-   ],
-   "artist": [
-    {
-     "tag": "grunge",
-     "count": 1,
-     "genre_mbid": "3f08faa9-6c3e-4b6d-b4b8-08eea45954e2"
-    },
-    {
-     "tag": "american",
-     "count": 1
-    },
-    {
-     "tag": "post-grunge",
-     "count": 5,
-     "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
-    },
-    {
-     "tag": "alternative rock",
-     "count": 5,
-     "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
-    },
-    {
-     "tag": "nu metal",
-     "count": 5,
-     "genre_mbid": "bbad9cda-bde2-448e-821c-7ebf85a54020"
-    },
-    {
-     "tag": "metal",
-     "count": 1,
-     "genre_mbid": "cc28f5aa-5e19-487c-88e1-e56b022f1fdd"
-    },
-    {
-     "tag": "sludge metal",
-     "count": 1,
-     "genre_mbid": "66544dbb-08a8-44c2-a21a-4d251481d2b6"
-    },
-    {
-     "tag": "hard rock",
-     "count": 1,
-     "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
-    },
-    {
-     "tag": "rock",
-     "count": 1,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "alternative metal",
-     "count": 5,
-     "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
-    }
-   ]
-  }
- },
- "16abe464-50c8-4a90-ac51-d3428ba4f469": {
-  "artist": "Taio Cruz feat. Luciana",
-  "title": "Come On Girl",
-  "tags": {
-   "recording": [
-    {
-     "tag": "urban",
-     "count": 1
-    },
-    {
-     "tag": "dance",
-     "count": 1,
-     "genre_mbid": "e5bba957-8c91-496a-a675-c6d0c6b51c33"
-    },
-    {
-     "tag": "europop",
-     "count": 1,
-     "genre_mbid": "50e3ff0e-1abb-4577-9bf3-95d5c539ce2d"
-    },
-    {
-     "tag": "pop/rock",
-     "count": 1
-    },
-    {
-     "tag": "dance-pop",
-     "count": 1,
-     "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
-    },
-    {
-     "tag": "pop",
-     "count": 2,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "electronic",
-     "count": 1,
-     "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
-    },
-    {
-     "tag": "soul",
-     "count": 1,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "r&b",
-     "count": 2,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 2,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "electronic",
-     "count": 1,
-     "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
-    },
-    {
-     "tag": "pop",
-     "count": 3,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "dance-pop",
-     "count": 2,
-     "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
-    },
-    {
-     "tag": "urban",
-     "count": 1
-    },
-    {
-     "tag": "r&b",
-     "count": 2,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "pop/rock",
-     "count": 1
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 3,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    }
-   ],
-   "artist": [
-    {
-     "tag": "dance-pop",
-     "count": 2,
-     "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
-    },
-    {
-     "tag": "pop",
-     "count": 2,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "vocal house",
-     "count": 1,
-     "genre_mbid": "9405d427-8b33-4670-a41a-040e23cef8ce"
-    },
-    {
-     "tag": "r&b",
-     "count": 2,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "electropop",
-     "count": 2,
-     "genre_mbid": "3f3388b4-e36a-4bf8-a0be-66b10d92aaa4"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 2,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    }
-   ]
-  }
- },
- "3a26643d-5854-477b-a175-ab675535d732": {
-  "artist": "Marvin Gaye",
-  "title": "You Sure Love to Ball",
-  "tags": {
-   "recording": [
-    {
-     "tag": "motown",
-     "count": 3,
-     "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e"
-    },
-    {
-     "tag": "quiet storm",
-     "count": 1,
-     "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a"
-    },
-    {
-     "tag": "soul",
-     "count": 7,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "funk",
-     "count": 1,
-     "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
-    },
-    {
-     "tag": "smooth soul",
-     "count": 1,
-     "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
-    },
-    {
-     "tag": "r&b/soul",
-     "count": 2
-    },
-    {
-     "tag": "soul music",
-     "count": 1
-    },
-    {
-     "tag": "r&b",
-     "count": 3,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "rhythm and blues",
-     "count": 1
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "pop",
-     "count": 2,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "blues",
-     "count": 1,
-     "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2"
-    },
-    {
-     "tag": "soul",
-     "count": 9,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "quiet storm",
-     "count": 1,
-     "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a"
-    },
-    {
-     "tag": "motown",
-     "count": 1,
-     "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e"
-    },
-    {
-     "tag": "funk soul",
-     "count": 1
-    },
-    {
-     "tag": "rhythm blues",
-     "count": 1
-    },
-    {
-     "tag": "1973",
-     "count": 1
-    },
-    {
-     "tag": "pop soul",
-     "count": 1,
-     "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
-    },
-    {
-     "tag": "smooth soul",
-     "count": 1,
-     "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
-    },
-    {
-     "tag": "r&b",
-     "count": 1,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "r&b/soul",
-     "count": 2
-    }
-   ],
-   "artist": [
-    {
-     "tag": "r&b",
-     "count": 1,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "progressive soul",
-     "count": 1,
-     "genre_mbid": "597e93aa-2a1b-4a9b-961b-25993b5e1cf6"
-    },
-    {
-     "tag": "smooth soul",
-     "count": 5,
-     "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c"
-    },
-    {
-     "tag": "rhythm & blues",
-     "count": 1
-    },
-    {
-     "tag": "pop soul",
-     "count": 3,
-     "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
-    },
-    {
-     "tag": "soul",
-     "count": 15,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "funk",
-     "count": 7,
-     "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 1,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "motown",
-     "count": 5,
-     "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e"
-    }
-   ]
-  }
- },
- "53a24e70-a8eb-4324-ac52-56b9e1629afa": {
-  "artist": "Fifth Harmony feat. Ty Dolla $ign",
-  "title": "Work From Home",
-  "tags": {
-   "recording": [
-    {
-     "tag": "hip hop",
-     "count": 1,
-     "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
-    },
-    {
-     "tag": "rnb/swing",
-     "count": 1
-    },
-    {
-     "tag": "r&b",
-     "count": 2,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "electronic",
-     "count": 2,
-     "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
-    },
-    {
-     "tag": "synth-pop",
-     "count": 1,
-     "genre_mbid": "988e91a3-3341-416d-b7f8-7dbef6848dac"
-    },
-    {
-     "tag": "party",
-     "count": 1
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 3,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "pop",
-     "count": 5,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "electropop",
-     "count": 1,
-     "genre_mbid": "3f3388b4-e36a-4bf8-a0be-66b10d92aaa4"
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "pop",
-     "count": 2,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "electropop",
-     "count": 1,
-     "genre_mbid": "3f3388b4-e36a-4bf8-a0be-66b10d92aaa4"
-    },
-    {
-     "tag": "dance-pop",
-     "count": 2,
-     "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 5,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "tropical house",
-     "count": 2,
-     "genre_mbid": "fb56e5c9-2063-4664-9293-b4aa369d5286"
-    },
-    {
-     "tag": "dance club electro",
-     "count": 1
-    }
-   ],
-   "artist": [
-    {
-     "tag": "girl group",
-     "count": 2
-    },
-    {
-     "tag": "pop rap",
-     "count": 1,
-     "genre_mbid": "da2fc3b4-b97d-491a-ac0f-8a731bee7237"
-    },
-    {
-     "tag": "electropop",
-     "count": 1,
-     "genre_mbid": "3f3388b4-e36a-4bf8-a0be-66b10d92aaa4"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 1,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "dance-pop",
-     "count": 1,
-     "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
-    },
-    {
-     "tag": "synthpop",
-     "count": 1
-    },
-    {
-     "tag": "latin pop",
-     "count": 1,
-     "genre_mbid": "2b9b7ea8-cb90-428c-adb2-d55b2faa4f1d"
-    },
-    {
-     "tag": "pop",
-     "count": 1,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "hip hop",
-     "count": 4,
-     "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
-    },
-    {
-     "tag": "english",
-     "count": 1
-    },
-    {
-     "tag": "rap",
-     "count": 2
-    },
-    {
-     "tag": "r&b",
-     "count": 2,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "pop rap",
-     "count": 3,
-     "genre_mbid": "da2fc3b4-b97d-491a-ac0f-8a731bee7237"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 1,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "top 100",
-     "count": 1
-    },
-    {
-     "tag": "austin city limits",
-     "count": 1
-    },
-    {
-     "tag": "sxsw",
-     "count": 1
-    },
-    {
-     "tag": "blessings",
-     "count": 1
-    },
-    {
-     "tag": "lecrae",
-     "count": 1
-    },
-    {
-     "tag": "cloud rap",
-     "count": 1,
-     "genre_mbid": "2346fb3e-8546-4119-a929-601db8e0a733"
-    },
-    {
-     "tag": "trap",
-     "count": 1,
-     "genre_mbid": "9a339aa8-a0e5-450c-95a7-b11517bb508f"
-    }
-   ]
-  }
- },
- "624437e6-2d1b-466e-83d2-92ddcbceaa4d": {
-  "artist": "Seether",
-  "title": "Sympathetic",
-  "tags": {
-   "recording": [],
-   "release_group": [
-    {
-     "tag": "rock",
-     "count": 1,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "alternative rock",
-     "count": 1,
-     "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
-    },
-    {
-     "tag": "grunge",
-     "count": 1,
-     "genre_mbid": "3f08faa9-6c3e-4b6d-b4b8-08eea45954e2"
-    },
-    {
-     "tag": "hard rock",
-     "count": 4,
-     "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
-    },
-    {
-     "tag": "post-grunge",
-     "count": 1,
-     "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
-    },
-    {
-     "tag": "alternative metal",
-     "count": 2,
-     "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
-    },
-    {
-     "tag": "rock pop",
-     "count": 4
-    }
-   ],
-   "artist": [
-    {
-     "tag": "alternative rock",
-     "count": 1,
-     "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
-    },
-    {
-     "tag": "hard rock",
-     "count": 8,
-     "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
-    },
-    {
-     "tag": "post-grunge",
-     "count": 7,
-     "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
-    },
-    {
-     "tag": "alternative metal",
-     "count": 5,
-     "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
-    },
-    {
-     "tag": "rock",
-     "count": 6,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "grunge",
-     "count": 1,
-     "genre_mbid": "3f08faa9-6c3e-4b6d-b4b8-08eea45954e2"
-    }
-   ]
-  }
- },
- "716f0fa1-c526-4995-a8ad-ff57c44bf9b1": {
-  "artist": "Bruno Mars",
-  "title": "24K Magic",
-  "tags": {
-   "recording": [
-    {
-     "tag": "soul",
-     "count": 2,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "pop",
-     "count": 5,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "hip hop",
-     "count": 1,
-     "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
-    },
-    {
-     "tag": "funk",
-     "count": 1,
-     "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
-    },
-    {
-     "tag": "swing",
-     "count": 1,
-     "genre_mbid": "063d0461-1e12-4246-87bf-69c5ca611cc2"
-    },
-    {
-     "tag": "happy",
-     "count": 1
-    },
-    {
-     "tag": "r&b",
-     "count": 1,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 1,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "synth funk",
-     "count": 1,
-     "genre_mbid": "4dcf868a-cbcb-4969-beff-d75c91d0bd47"
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "electronic",
-     "count": 1,
-     "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
-    },
-    {
-     "tag": "pop",
-     "count": 5,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "funk",
-     "count": 3,
-     "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
-    },
-    {
-     "tag": "dance-pop",
-     "count": 1,
-     "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
-    },
-    {
-     "tag": "boogie",
-     "count": 1,
-     "genre_mbid": "10fd28e3-51aa-4110-a3dd-032d8a141f99"
-    },
-    {
-     "tag": "new jack swing",
-     "count": 2,
-     "genre_mbid": "dd497eac-e915-49a9-b1e4-482792acf397"
-    },
-    {
-     "tag": "pop soul",
-     "count": 1,
-     "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
-    },
-    {
-     "tag": "minneapolis sound",
-     "count": 1,
-     "genre_mbid": "c78afd93-92ee-4330-b9bd-3c610c37c8df"
-    },
-    {
-     "tag": "grammy winner",
-     "count": 1
-    },
-    {
-     "tag": "r&b",
-     "count": 3,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 3,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "rnb/swing",
-     "count": 1
-    },
-    {
-     "tag": "synth funk",
-     "count": 1,
-     "genre_mbid": "4dcf868a-cbcb-4969-beff-d75c91d0bd47"
-    },
-    {
-     "tag": "chart hits;",
-     "count": 2
-    },
-    {
-     "tag": "clean up recordings",
-     "count": 1
-    },
-    {
-     "tag": "clean up isrcs",
-     "count": 1
-    }
-   ],
-   "artist": [
-    {
-     "tag": "new wave",
-     "count": 1,
-     "genre_mbid": "56407f9d-3398-4bf3-bbbd-ea372fa5adeb"
-    },
-    {
-     "tag": "soul",
-     "count": 1,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "rock",
-     "count": 1,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "funk",
-     "count": 6,
-     "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 2,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "music for soccer moms",
-     "count": 1
-    },
-    {
-     "tag": "new jack swing",
-     "count": 1,
-     "genre_mbid": "dd497eac-e915-49a9-b1e4-482792acf397"
-    },
-    {
-     "tag": "relic inn",
-     "count": 1
-    },
-    {
-     "tag": "contemporary pop/rock",
-     "count": 1
-    },
-    {
-     "tag": "reggae",
-     "count": 1,
-     "genre_mbid": "02b2f720-d06e-42ce-85c2-1ecd4191ffcb"
-    },
-    {
-     "tag": "pop",
-     "count": 14,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "2010s",
-     "count": 1
-    },
-    {
-     "tag": "hip hop",
-     "count": 2,
-     "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
-    },
-    {
-     "tag": "r&b",
-     "count": 5,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    }
-   ]
-  }
- },
- "93fb3cb8-a801-4560-952c-e7634e9a6ce0": {
-  "artist": "Mariah Carey",
-  "title": "Don\u2019t Forget About Us",
-  "tags": {
-   "recording": [
-    {
-     "tag": "pop/rock",
-     "count": 2
-    },
-    {
-     "tag": "urban soul",
-     "count": 1
-    },
-    {
-     "tag": "pop",
-     "count": 3,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "hip hop",
-     "count": 1,
-     "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
-    },
-    {
-     "tag": "soul",
-     "count": 2,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "r b",
-     "count": 2
-    },
-    {
-     "tag": "ballad",
-     "count": 1,
-     "genre_mbid": "17b58d38-1110-4f5a-9412-b0314329622b"
-    },
-    {
-     "tag": "dance-pop",
-     "count": 1,
-     "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
-    },
-    {
-     "tag": "adult contemporary",
-     "count": 3
-    },
-    {
-     "tag": "urban",
-     "count": 1
-    },
-    {
-     "tag": "r b pop",
-     "count": 1
-    },
-    {
-     "tag": "r&b",
-     "count": 3,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 1,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "pop",
-     "count": 5,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "contemporary r b",
-     "count": 1
-    },
-    {
-     "tag": "r b",
-     "count": 1
-    },
-    {
-     "tag": "dance-pop",
-     "count": 3,
-     "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
-    },
-    {
-     "tag": "adult contemporary",
-     "count": 3
-    },
-    {
-     "tag": "urban",
-     "count": 1
-    },
-    {
-     "tag": "pop rap",
-     "count": 1,
-     "genre_mbid": "da2fc3b4-b97d-491a-ac0f-8a731bee7237"
-    },
-    {
-     "tag": "pop and chart",
-     "count": 1
-    },
-    {
-     "tag": "pop soul",
-     "count": 1,
-     "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
-    },
-    {
-     "tag": "r b pop",
-     "count": 2
-    },
-    {
-     "tag": "other pop",
-     "count": 1
-    },
-    {
-     "tag": "r&b",
-     "count": 1,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "pop/rock",
-     "count": 1
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 4,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "rnb/swing",
-     "count": 2
-    }
-   ],
-   "artist": [
-    {
-     "tag": "singer-songwriter",
-     "count": 1,
-     "genre_mbid": "455f264b-db00-4716-991d-fbd32dc24523"
-    },
-    {
-     "tag": "christmas music",
-     "count": 4,
-     "genre_mbid": "31aee5bc-c1e8-43d7-a7bc-902df802ccbb"
-    },
-    {
-     "tag": "pop",
-     "count": 15,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "dance-pop",
-     "count": 5,
-     "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
-    },
-    {
-     "tag": "1990s",
-     "count": 2
-    },
-    {
-     "tag": "dance",
-     "count": 1,
-     "genre_mbid": "e5bba957-8c91-496a-a675-c6d0c6b51c33"
-    },
-    {
-     "tag": "2000s",
-     "count": 2
-    },
-    {
-     "tag": "quiet storm",
-     "count": 1,
-     "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a"
-    },
-    {
-     "tag": "r&b",
-     "count": 2,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "hip hop",
-     "count": 1,
-     "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
-    },
-    {
-     "tag": "easy listening",
-     "count": 1,
-     "genre_mbid": "ca06817d-8622-4120-b49d-96921c8bb767"
-    },
-    {
-     "tag": "english",
-     "count": 2
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 12,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "female vocals",
-     "count": 1
-    },
-    {
-     "tag": "soul",
-     "count": 5,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "pop soul",
-     "count": 1,
-     "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
-    }
-   ]
-  }
- },
- "aecc6465-a3c6-42f3-8674-00ad728d461f": {
-  "artist": "Michael Jackson",
-  "title": "Rock With You (single version)",
-  "tags": {
-   "recording": [],
-   "release_group": [
-    {
-     "tag": "rock",
-     "count": 2,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "electronic",
-     "count": 2,
-     "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
-    },
-    {
-     "tag": "pop",
-     "count": 7,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "house",
-     "count": 1,
-     "genre_mbid": "a2782cb6-1cd0-477c-a61d-b3f8b42dd1b3"
-    },
-    {
-     "tag": "disco",
-     "count": 3,
-     "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
-    },
-    {
-     "tag": "ballad",
-     "count": 1,
-     "genre_mbid": "17b58d38-1110-4f5a-9412-b0314329622b"
-    },
-    {
-     "tag": "pop rock",
-     "count": 1,
-     "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
-    },
-    {
-     "tag": "pop soul",
-     "count": 2,
-     "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
-    },
-    {
-     "tag": "funk / soul",
-     "count": 1
-    }
-   ],
-   "artist": [
-    {
-     "tag": "american",
-     "count": 1
-    },
-    {
-     "tag": "pop soul",
-     "count": 9,
-     "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
-    },
-    {
-     "tag": "michael jackson",
-     "count": 1
-    },
-    {
-     "tag": "post-disco",
-     "count": 3
-    },
-    {
-     "tag": "rock",
-     "count": 1,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "pop rap",
-     "count": 1,
-     "genre_mbid": "da2fc3b4-b97d-491a-ac0f-8a731bee7237"
-    },
-    {
-     "tag": "soul",
-     "count": 7,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "hip hop",
-     "count": 1,
-     "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
-    },
-    {
-     "tag": "funk",
-     "count": 1,
-     "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
-    },
-    {
-     "tag": "ballad",
-     "count": 1,
-     "genre_mbid": "17b58d38-1110-4f5a-9412-b0314329622b"
-    },
-    {
-     "tag": "boogie",
-     "count": 1,
-     "genre_mbid": "10fd28e3-51aa-4110-a3dd-032d8a141f99"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 17,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "vocal",
-     "count": 1
-    },
-    {
-     "tag": "pop rock",
-     "count": 3,
-     "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
-    },
-    {
-     "tag": "r&b",
-     "count": 4,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "dance",
-     "count": 2,
-     "genre_mbid": "e5bba957-8c91-496a-a675-c6d0c6b51c33"
-    },
-    {
-     "tag": "pop",
-     "count": 36,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "disco",
-     "count": 19,
-     "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
-    },
-    {
-     "tag": "new jack swing",
-     "count": 3,
-     "genre_mbid": "dd497eac-e915-49a9-b1e4-482792acf397"
-    },
-    {
-     "tag": "dance-pop",
-     "count": 20,
-     "genre_mbid": "b739a895-85ed-4ad3-8717-4e9ef5387dd8"
-    }
-   ]
-  }
- },
- "b14c5f92-8bcf-4764-8021-f5aa4ab42268": {
-  "artist": "Otis Redding",
-  "title": "A Change Is Gonna Come",
-  "tags": {
-   "recording": [
-    {
-     "tag": "r&b",
-     "count": 3,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "blues",
-     "count": 1,
-     "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2"
-    },
-    {
-     "tag": "soul",
-     "count": 4,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "southern soul",
-     "count": 2,
-     "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc"
-    },
-    {
-     "tag": "deep soul",
-     "count": 3,
-     "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1"
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "blues",
-     "count": 2,
-     "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2"
-    },
-    {
-     "tag": "soul",
-     "count": 7,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "southern soul",
-     "count": 1,
-     "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc"
-    },
-    {
-     "tag": "deep soul",
-     "count": 3,
-     "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1"
-    },
-    {
-     "tag": "soul and reggae",
-     "count": 1
-    },
-    {
-     "tag": "r&b",
-     "count": 2,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "rhythm & blues",
-     "count": 1
-    }
-   ],
-   "artist": [
-    {
-     "tag": "southern soul",
-     "count": 6,
-     "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc"
-    },
-    {
-     "tag": "deep soul",
-     "count": 5,
-     "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1"
-    },
-    {
-     "tag": "blues",
-     "count": 3,
-     "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2"
-    },
-    {
-     "tag": "motown",
-     "count": 1,
-     "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e"
-    },
-    {
-     "tag": "r&b",
-     "count": 4,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "blues rock",
-     "count": 1,
-     "genre_mbid": "58e325d5-54fd-4e98-b39a-3aa6bc319273"
-    },
-    {
-     "tag": "soul",
-     "count": 14,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    }
-   ]
-  }
- },
- "e4c54f2e-3161-4dba-aa00-cd47a5b4676b": {
-  "artist": "Walter Egan",
-  "title": "Magnet and Steel",
-  "tags": {
-   "recording": [
-    {
-     "tag": "soft rock",
-     "count": 1,
-     "genre_mbid": "7d0c6a6b-5d56-4b1e-a8c7-e32194f246b9"
-    },
-    {
-     "tag": "rock",
-     "count": 2,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "pop",
-     "count": 1,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "pop rock",
-     "count": 1,
-     "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
-    },
-    {
-     "tag": "classic rock",
-     "count": 2,
-     "genre_mbid": "93244085-20e5-4f16-9067-1d19143b3810"
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "rock",
-     "count": 2,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    }
-   ],
-   "artist": []
-  }
- },
- "e86921bb-70d2-409b-b3a3-fb169842ee74": {
-  "artist": "Queen",
-  "title": "Cool Cat",
-  "tags": {
-   "recording": [
-    {
-     "tag": "hard rock",
-     "count": 1,
-     "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
-    },
-    {
-     "tag": "pop",
-     "count": 6,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "rock",
-     "count": 4,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "pop soul",
-     "count": 1,
-     "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
-    },
-    {
-     "tag": "pop rock",
-     "count": 2,
-     "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
-    },
-    {
-     "tag": "aor classic rock",
-     "count": 1
-    },
-    {
-     "tag": "album rock",
-     "count": 1
-    },
-    {
-     "tag": "classic rock",
-     "count": 2,
-     "genre_mbid": "93244085-20e5-4f16-9067-1d19143b3810"
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "rock",
-     "count": 7,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "electronic",
-     "count": 3,
-     "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4"
-    },
-    {
-     "tag": "pop",
-     "count": 4,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "dance",
-     "count": 1,
-     "genre_mbid": "e5bba957-8c91-496a-a675-c6d0c6b51c33"
-    },
-    {
-     "tag": "new wave",
-     "count": 1,
-     "genre_mbid": "56407f9d-3398-4bf3-bbbd-ea372fa5adeb"
-    },
-    {
-     "tag": "funk",
-     "count": 3,
-     "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514"
-    },
-    {
-     "tag": "funk rock",
-     "count": 1,
-     "genre_mbid": "eca476ac-d63b-431f-9347-c45f530dc15d"
-    },
-    {
-     "tag": "melodic",
-     "count": 1
-    },
-    {
-     "tag": "soul",
-     "count": 1,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "synth-pop",
-     "count": 1,
-     "genre_mbid": "988e91a3-3341-416d-b7f8-7dbef6848dac"
-    },
-    {
-     "tag": "album rock",
-     "count": 2
-    },
-    {
-     "tag": "pop rock",
-     "count": 5,
-     "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
-    },
-    {
-     "tag": "arena rock",
-     "count": 1,
-     "genre_mbid": "26af3760-750a-4b5e-a699-78c87697585a"
-    },
-    {
-     "tag": "sexual",
-     "count": 1
-    },
-    {
-     "tag": "eclectic",
-     "count": 1
-    },
-    {
-     "tag": "party",
-     "count": 1
-    },
-    {
-     "tag": "energetic",
-     "count": 1
-    },
-    {
-     "tag": "electro-funk",
-     "count": 1,
-     "genre_mbid": "4f476710-cd29-400f-98fe-7782e1f00e06"
-    },
-    {
-     "tag": "male vocalist",
-     "count": 1
-    },
-    {
-     "tag": "playful",
-     "count": 1
-    },
-    {
-     "tag": "bittersweet",
-     "count": 1
-    },
-    {
-     "tag": "anthemic",
-     "count": 1
-    },
-    {
-     "tag": "r&b",
-     "count": 1,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "rhythmic",
-     "count": 1
-    },
-    {
-     "tag": "hedonism",
-     "count": 1
-    },
-    {
-     "tag": "electro-disco",
-     "count": 3,
-     "genre_mbid": "f6cd97fb-7c7c-483e-9f98-e5c0abe1b1b2"
-    },
-    {
-     "tag": "non-metal",
-     "count": 1
-    },
-    {
-     "tag": "bisexual",
-     "count": 1
-    }
-   ],
-   "artist": [
-    {
-     "tag": "beholder",
-     "count": 2
-    },
-    {
-     "tag": "british",
-     "count": 15
-    },
-    {
-     "tag": "progressive rock",
-     "count": 6,
-     "genre_mbid": "ae9b8279-3959-48d8-8a88-741a7f6d4a48"
-    },
-    {
-     "tag": "pop",
-     "count": 1,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "uk",
-     "count": 5
-    },
-    {
-     "tag": "classic rock",
-     "count": 8,
-     "genre_mbid": "93244085-20e5-4f16-9067-1d19143b3810"
-    },
-    {
-     "tag": "baroque pop",
-     "count": 1,
-     "genre_mbid": "150eb95a-7739-4fde-a5fe-b62ca576a928"
-    },
-    {
-     "tag": "eclectic",
-     "count": 1
-    },
-    {
-     "tag": "hard rock",
-     "count": 22,
-     "genre_mbid": "51cb9f91-e6a2-41bf-891f-e78e3f1e52ab"
-    },
-    {
-     "tag": "rock",
-     "count": 44,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "vyrzukhisuc-artiest",
-     "count": 1
-    },
-    {
-     "tag": "film soundtrack",
-     "count": 1
-    },
-    {
-     "tag": "pop rock",
-     "count": 11,
-     "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
-    },
-    {
-     "tag": "80's",
-     "count": 1
-    },
-    {
-     "tag": "queer",
-     "count": 1
-    },
-    {
-     "tag": "glorious",
-     "count": 3
-    },
-    {
-     "tag": "80s",
-     "count": 1
-    },
-    {
-     "tag": "medley",
-     "count": 1
-    },
-    {
-     "tag": "70's",
-     "count": 2
-    },
-    {
-     "tag": "symphonic rock",
-     "count": 6,
-     "genre_mbid": "f729e6f8-30dc-4b81-9ff4-f4e7de82225d"
-    },
-    {
-     "tag": "disco",
-     "count": 1,
-     "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea"
-    },
-    {
-     "tag": "glam rock",
-     "count": 25,
-     "genre_mbid": "54d89e62-5bfb-42bc-a321-9230e6fdcd75"
-    },
-    {
-     "tag": "art rock",
-     "count": 15,
-     "genre_mbid": "b7ef058e-6d83-4ca4-8123-9724bff4648b"
-    },
-    {
-     "tag": "united kingdom",
-     "count": 1
-    }
-   ]
-  }
- },
- "eaaf5c69-b3f5-494f-bdb5-5bf0510a5cfc": {
-  "artist": "Daryl Hall & John Oates",
-  "title": "Rich Girl",
-  "tags": {
-   "recording": [
-    {
-     "tag": "blue-eyed soul",
-     "count": 4,
-     "genre_mbid": "650bda08-20ca-4012-b873-3b68c5768bdf"
-    },
-    {
-     "tag": "rock",
-     "count": 2,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "pop",
-     "count": 10,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "classic rock",
-     "count": 1,
-     "genre_mbid": "93244085-20e5-4f16-9067-1d19143b3810"
-    },
-    {
-     "tag": "soft rock",
-     "count": 1,
-     "genre_mbid": "7d0c6a6b-5d56-4b1e-a8c7-e32194f246b9"
-    },
-    {
-     "tag": "adult contemporary",
-     "count": 3
-    },
-    {
-     "tag": "pop rock",
-     "count": 4,
-     "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
-    },
-    {
-     "tag": "yacht rock",
-     "count": 1,
-     "genre_mbid": "6d39ad19-fbd6-407b-baf3-ad6ad46a5518"
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "pop",
-     "count": 1,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "soul",
-     "count": 1,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "pop rock",
-     "count": 2,
-     "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
-    },
-    {
-     "tag": "blue-eyed soul",
-     "count": 4,
-     "genre_mbid": "650bda08-20ca-4012-b873-3b68c5768bdf"
-    },
-    {
-     "tag": "pop soul",
-     "count": 1,
-     "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
-    },
-    {
-     "tag": "philly soul",
-     "count": 1,
-     "genre_mbid": "779b2d38-deb0-4838-a0e2-18170323ca13"
-    },
-    {
-     "tag": "yacht rock",
-     "count": 2,
-     "genre_mbid": "6d39ad19-fbd6-407b-baf3-ad6ad46a5518"
-    }
-   ],
-   "artist": [
-    {
-     "tag": "pop soul",
-     "count": 1,
-     "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1"
-    },
-    {
-     "tag": "pop",
-     "count": 3,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "soft rock",
-     "count": 3,
-     "genre_mbid": "7d0c6a6b-5d56-4b1e-a8c7-e32194f246b9"
-    },
-    {
-     "tag": "blue-eyed soul",
-     "count": 2,
-     "genre_mbid": "650bda08-20ca-4012-b873-3b68c5768bdf"
-    },
-    {
-     "tag": "new wave",
-     "count": 2,
-     "genre_mbid": "56407f9d-3398-4bf3-bbbd-ea372fa5adeb"
-    },
-    {
-     "tag": "pop rock",
-     "count": 6,
-     "genre_mbid": "797e2e85-5ffd-495c-a757-8b4079052f0e"
-    }
-   ]
-  }
- },
- "f1840b90-98d1-4db9-9b69-bd012db16216": {
-  "artist": "Chevelle",
-  "title": "Saferwaters",
-  "tags": {
-   "recording": [
-    {
-     "tag": "alternative rock",
-     "count": 1,
-     "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "rock",
-     "count": 1,
-     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
-    },
-    {
-     "tag": "alternative rock",
-     "count": 3,
-     "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
-    },
-    {
-     "tag": "post-grunge",
-     "count": 1,
-     "genre_mbid": "bbb1310c-24cb-4fc9-97c4-f93e4549f1e2"
-    },
-    {
-     "tag": "alternative metal",
-     "count": 2,
-     "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
-    }
-   ],
-   "artist": [
-    {
-     "tag": "alternative metal",
-     "count": 5,
-     "genre_mbid": "7983ff25-ddf9-411e-a7f9-6cca238bff79"
-    },
-    {
-     "tag": "alternative rock",
-     "count": 3,
-     "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
-    },
-    {
-     "tag": "nu metal",
-     "count": 1,
-     "genre_mbid": "bbad9cda-bde2-448e-821c-7ebf85a54020"
-    }
-   ]
-  }
- },
- "ff53b338-2e3d-4f2d-aa9e-5c100c79be3f": {
-  "artist": "Frank Ocean",
-  "title": "Bad Religion",
-  "tags": {
-   "recording": [
-    {
-     "tag": "pop",
-     "count": 2,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "soul",
-     "count": 4,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "romantic",
-     "count": 1
-    },
-    {
-     "tag": "r&b",
-     "count": 2,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "neo soul",
-     "count": 2,
-     "genre_mbid": "286f9168-9c46-4e41-94a1-1aa4aeb93b8c"
-    },
-    {
-     "tag": "hip hop",
-     "count": 1,
-     "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 1,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    }
-   ],
-   "release_group": [
-    {
-     "tag": "pop",
-     "count": 1,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "r&b",
-     "count": 1,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 3,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "alternative r&b",
-     "count": 2,
-     "genre_mbid": "4e03fb35-d571-4111-824d-88c9f8a3d0c9"
-    },
-    {
-     "tag": "hip-hop/r&b",
-     "count": 1
-    }
-   ],
-   "artist": [
-    {
-     "tag": "rnb",
-     "count": 2
-    },
-    {
-     "tag": "neo soul",
-     "count": 1,
-     "genre_mbid": "286f9168-9c46-4e41-94a1-1aa4aeb93b8c"
-    },
-    {
-     "tag": "pop",
-     "count": 3,
-     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
-    },
-    {
-     "tag": "soul",
-     "count": 1,
-     "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827"
-    },
-    {
-     "tag": "queer",
-     "count": 1
-    },
-    {
-     "tag": "contemporary r&b",
-     "count": 4,
-     "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0"
-    },
-    {
-     "tag": "hip hop",
-     "count": 1,
-     "genre_mbid": "52faa157-6bad-4d86-a0ab-d4dec7d2513c"
-    },
-    {
-     "tag": "r&b",
-     "count": 3,
-     "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3"
-    },
-    {
-     "tag": "alternative r&b",
-     "count": 2,
-     "genre_mbid": "4e03fb35-d571-4111-824d-88c9f8a3d0c9"
-    }
-   ]
-  }
- }
 }
