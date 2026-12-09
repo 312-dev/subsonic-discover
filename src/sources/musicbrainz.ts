@@ -94,6 +94,21 @@ export class MusicBrainzClient {
     }
   }
 
+  /** The year a recording was first released, or null when MusicBrainz has no date for it. */
+  async firstReleaseYear(mbid: string): Promise<number | null> {
+    try {
+      const body = await this.getJson<{ 'first-release-date'?: string }>(
+        `/recording/${mbid}?fmt=json`,
+      );
+      return Number(body['first-release-date']?.slice(0, 4)) || null;
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 404) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   private async relations(mbid: string): Promise<MbRelation[]> {
     const body = await this.getJson<{ relations?: MbRelation[] }>(
       `/artist/${mbid}?inc=artist-rels&fmt=json`,

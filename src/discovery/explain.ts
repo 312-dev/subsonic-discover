@@ -4,7 +4,7 @@
  * without waiting for one.
  */
 import type { GenrePlaylistSpec } from './build.ts';
-import { decideBucket, type Tag, type TagScopes } from './genre.ts';
+import { decideBucket, type Tag, type TagScopes, type YearEvidence } from './genre.ts';
 import type { Vocabulary } from './vocabulary.ts';
 
 const SCOPES = [
@@ -50,7 +50,7 @@ export function parseTagArgument(text: string): TagScopes {
 /** The explanation, line by line, as `classify` prints it. */
 export function explainBucket(
   tags: TagScopes,
-  year: number | null,
+  year: YearEvidence | number | null,
   vocabulary: Vocabulary,
   playlists: GenrePlaylistSpec[],
 ): string {
@@ -68,8 +68,9 @@ export function explainBucket(
     });
     lines.push(`  ${label.padEnd(14)}${described.join(', ') || '(none)'}`);
   }
-  lines.push(`year ${year ?? 'unknown'}`);
+  lines.push(`year ${describeYear(year)}`);
   const decision = decideBucket(tags, null, year, vocabulary);
+  const used = typeof year === 'number' ? year : (year?.confirmed ?? year?.bound ?? null);
   lines.push('votes (strongest tag per scope; recording x3, release group x2, artist x1)');
   const ranked = [...decision.votes].sort(
     (a, b) => b[1].score - a[1].score || b[1].sum - a[1].sum || a[0].localeCompare(b[0]),
@@ -86,8 +87,16 @@ export function explainBucket(
     const claim = vocabulary
       .byName(decision.claimedBy)
       ?.claims?.find((c) => c.from.toLowerCase() === decision.leader?.toLowerCase());
+    const when = [
+      claim?.yearBefore !== undefined ? `year ${used} is before ${claim.yearBefore}` : '',
+      claim?.yearFrom !== undefined ? `year ${used} is ${claim.yearFrom} or later` : '',
+      claim?.whenTagged === 'self' ? `the record has a ${decision.claimedBy} vote` : '',
+    ].filter(Boolean);
+    lines.push(`claimed by ${decision.claimedBy} (from ${decision.leader}: ${when.join(' and ')})`);
+  }
+  for (const name of decision.uncertainClaims) {
     lines.push(
-      `claimed by ${decision.claimedBy} (from ${decision.leader}: year ${year} is before ${claim?.yearBefore} and the record has a ${decision.claimedBy} vote)`,
+      `year uncertain: ${name}'s claim on ${decision.leader} needs the first-release year, so it is not applied`,
     );
   }
   lines.push(`bucket ${decision.bucket ?? 'none'}`);
@@ -100,9 +109,9 @@ export function explainBucket(
     const range = spec.years;
     const outside =
       range &&
-      (year === null ||
-        (range.from !== null && year < range.from) ||
-        (range.to !== null && year > range.to));
+      (used === null ||
+        (range.from !== null && used < range.from) ||
+        (range.to !== null && used > range.to));
     return `${spec.name} (${spec.id})${outside ? ', but outside its years' : ''}`;
   });
   const auto = playlists.find((spec) => spec.kind === 'auto');
@@ -111,4 +120,17 @@ export function explainBucket(
   }
   lines.push(`playlists ${fits.join('; ') || 'none'}`);
   return `${lines.join('\n')}\n`;
+}
+
+function describeYear(year: YearEvidence | number | null): string {
+  if (typeof year === 'number') {
+    return `${year} (given)`;
+  }
+  if (year?.confirmed != null) {
+    return `${year.confirmed} (${year.source})`;
+  }
+  if (year?.bound != null) {
+    return `${year.bound} at most (${year.source}; it may be a reissue's)`;
+  }
+  return 'unknown';
 }

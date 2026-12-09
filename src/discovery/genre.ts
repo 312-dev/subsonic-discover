@@ -13,7 +13,7 @@
  * with no curated genre at all.
  */
 
-import { defaultVocabulary, type Vocabulary } from './vocabulary.ts';
+import { defaultVocabulary, type GenreClaim, type Vocabulary } from './vocabulary.ts';
 
 /** A tag as ListenBrainz reports it. Only entries with `genre_mbid` are curated genres. */
 export interface Tag {
@@ -244,6 +244,18 @@ function hasCuratedGenre(tags: TagScopes | undefined): boolean {
   );
 }
 
+/**
+ * What is known of a record's year. `confirmed` is its first release (MusicBrainz or
+ * ListenBrainz report one). `bound` is the earliest year seen anywhere (a release, the store);
+ * a reissue can only be later than the original, so the true year is no later than it.
+ * `source` says where the year used came from, for `classify`.
+ */
+export interface YearEvidence {
+  confirmed: number | null;
+  bound: number | null;
+  source: string;
+}
+
 /** Why a record lands where it does: every bucket's vote, the leader, and any claim. */
 export interface BucketDecision {
   bucket: string | null;
@@ -253,37 +265,95 @@ export interface BucketDecision {
   claimedBy: string | null;
   /** True when the store genre decided, for lack of curated tags. */
   fromStoreGenre: boolean;
+  /**
+   * True when a claim could act on the record but its year is not known well enough (no
+   * year, or only one that may be a reissue's); the claim is then not applied.
+   */
+  yearUncertain: boolean;
+  /** The definitions whose claims were left unapplied for want of a year. */
+  uncertainClaims: string[];
+}
+
+function evidence(year: YearEvidence | number | null | undefined): YearEvidence {
+  if (typeof year === 'number') {
+    return { confirmed: year, bound: year, source: 'given' };
+  }
+  return year ?? { confirmed: null, bound: null, source: 'unknown' };
+}
+
+/**
+ * Whether a year condition holds: true, false, or null when the evidence cannot tell. A bound
+ * below `yearBefore` settles it (the song is no later than that); anything else about
+ * `yearBefore` or `yearFrom` needs the confirmed first-release year.
+ */
+function yearHolds(claim: GenreClaim, year: YearEvidence): boolean | null {
+  const checks: Array<boolean | null> = [];
+  if (claim.yearBefore !== undefined) {
+    checks.push(
+      year.confirmed !== null
+        ? year.confirmed < claim.yearBefore
+        : year.bound !== null && year.bound < claim.yearBefore
+          ? true
+          : null,
+    );
+  }
+  if (claim.yearFrom !== undefined) {
+    checks.push(
+      year.confirmed !== null
+        ? year.confirmed >= claim.yearFrom
+        : year.bound !== null && year.bound < claim.yearFrom
+          ? false
+          : null,
+    );
+  }
+  if (checks.includes(false)) {
+    return false;
+  }
+  return checks.includes(null) ? null : true;
 }
 
 /**
  * The winning bucket for a record and how it was reached. `year` lets a definition claim an
- * era (`GenreDefinition.claims`). The store genre decides only without curated tags, and
- * Apple's catch-all names only when the record has no curated genre at all.
+ * era (`GenreDefinition.claims`); a plain number counts as a confirmed year. The store genre
+ * decides only without curated tags, and Apple's catch-all names only when the record has no
+ * curated genre at all.
  */
 export function decideBucket(
   tags: TagScopes | undefined,
   fallbackGenre?: string | null,
-  year?: number | null,
+  year?: YearEvidence | number | null,
   vocabulary: Vocabulary = defaultVocabulary(),
 ): BucketDecision {
   const votes = bucketVotes(tags, vocabulary);
   const best = leading(votes);
+  const known = evidence(year);
   if (best) {
-    const claimant = vocabulary.definitions.find((definition) =>
-      (definition.claims ?? []).some(
-        (claim) =>
-          claim.from.toLowerCase() === best[0].toLowerCase() &&
-          year != null &&
-          year < claim.yearBefore &&
-          votes.has(definition.name),
-      ),
-    );
+    let claimedBy: string | null = null;
+    const uncertainClaims: string[] = [];
+    for (const definition of vocabulary.definitions) {
+      for (const claim of definition.claims ?? []) {
+        if (
+          claim.from.toLowerCase() !== best[0].toLowerCase() ||
+          (claim.whenTagged === 'self' && !votes.has(definition.name))
+        ) {
+          continue;
+        }
+        const holds = yearHolds(claim, known);
+        if (holds === null) {
+          uncertainClaims.push(definition.name);
+        } else if (holds && claimedBy === null) {
+          claimedBy = definition.name;
+        }
+      }
+    }
     return {
-      bucket: claimant?.name ?? best[0],
+      bucket: claimedBy ?? best[0],
       votes,
       leader: best[0],
-      claimedBy: claimant?.name ?? null,
+      claimedBy,
       fromStoreGenre: false,
+      yearUncertain: claimedBy === null && uncertainClaims.length > 0,
+      uncertainClaims: claimedBy === null ? uncertainClaims : [],
     };
   }
   const catchAll =
@@ -296,6 +366,8 @@ export function decideBucket(
     leader: null,
     claimedBy: null,
     fromStoreGenre: !catchAll && Boolean(fallbackGenre),
+    yearUncertain: false,
+    uncertainClaims: [],
   };
 }
 
@@ -303,7 +375,7 @@ export function decideBucket(
 export function primaryBucket(
   tags: TagScopes | undefined,
   fallbackGenre?: string | null,
-  year?: number | null,
+  year?: YearEvidence | number | null,
   vocabulary: Vocabulary = defaultVocabulary(),
 ): string | null {
   return decideBucket(tags, fallbackGenre, year, vocabulary).bucket;

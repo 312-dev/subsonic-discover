@@ -160,6 +160,14 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (username, client)
   );
   `,
+  // First-release years looked up on MusicBrainz, so a recording is asked about once.
+  `
+  CREATE TABLE release_years (
+    recording_mbid TEXT PRIMARY KEY,
+    year INTEGER,
+    checked_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 /**

@@ -19,16 +19,23 @@
  *   is too broad to choose between children, so it votes for whichever child the record
  *   leans to, and for the parent only when the record has no child vote.
  * - `claims`: a record the `from` definition would win goes to this one instead when its
- *   year is before `yearBefore` and it has any vote for this definition (`whenTagged: "self"`).
+ *   year is before `yearBefore` or from `yearFrom` on, and, with `whenTagged: "self"`, when it
+ *   has any vote for this definition.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/**
+ * Records `from` would win that this definition takes instead: those released before
+ * `yearBefore`, or in or after `yearFrom`. With `whenTagged: "self"` only records that also
+ * have a vote for this definition are taken.
+ */
 export interface GenreClaim {
   from: string;
-  whenTagged: 'self';
-  yearBefore: number;
+  whenTagged?: 'self';
+  yearBefore?: number;
+  yearFrom?: number;
 }
 
 export interface GenreDefinition {
@@ -121,13 +128,23 @@ export function parseDefinition(entry: unknown, where: string): GenreDefinition 
       if (typeof c.from !== 'string' || !c.from) {
         throw new VocabularyError(`${label}: a claim needs "from", a definition name`);
       }
-      if (c.whenTagged !== 'self') {
+      if (c.whenTagged !== undefined && c.whenTagged !== 'self') {
         throw new VocabularyError(`${label}: a claim's "whenTagged" must be "self"`);
       }
-      if (typeof c.yearBefore !== 'number' || !Number.isInteger(c.yearBefore)) {
-        throw new VocabularyError(`${label}: a claim's "yearBefore" must be a year`);
+      for (const key of ['yearBefore', 'yearFrom'] as const) {
+        if (c[key] !== undefined && (typeof c[key] !== 'number' || !Number.isInteger(c[key]))) {
+          throw new VocabularyError(`${label}: a claim's "${key}" must be a year`);
+        }
       }
-      return { from: c.from, whenTagged: 'self', yearBefore: c.yearBefore };
+      if (c.yearBefore === undefined && c.yearFrom === undefined) {
+        throw new VocabularyError(`${label}: a claim needs "yearBefore" or "yearFrom"`);
+      }
+      return {
+        from: c.from,
+        ...(c.whenTagged === 'self' ? { whenTagged: 'self' as const } : {}),
+        ...(typeof c.yearBefore === 'number' ? { yearBefore: c.yearBefore } : {}),
+        ...(typeof c.yearFrom === 'number' ? { yearFrom: c.yearFrom } : {}),
+      };
     });
   }
   return {

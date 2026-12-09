@@ -11,8 +11,8 @@
  *   Earlier picks       a tail of last cycle's tracks; see `ensureCountChanges`
  */
 import type { Playlist, Track } from '../catalog/types.ts';
-import { candidateKey, pickDiverse, type Candidate } from './candidates.ts';
-import { primaryBucket } from './genre.ts';
+import { candidateKey, candidateYears, pickDiverse, type Candidate } from './candidates.ts';
+import { primaryBucket, type YearEvidence } from './genre.ts';
 import type { Vocabulary } from './vocabulary.ts';
 
 export const DISCOVER_WEEKLY = { id: 'pl-discover-weekly', name: 'Discover Weekly' };
@@ -116,16 +116,22 @@ interface Picker {
  * rule in `primaryBucket` needs the year the song came out, not a reissue's.
  */
 function bucketFor(candidate: Candidate, input: BuildInput, track?: Track): string | null {
-  const year = yearOf(candidate, input, track);
-  return primaryBucket(candidate.tags, candidate.genre ?? track?.genre, year, input.vocabulary);
+  return primaryBucket(
+    candidate.tags,
+    candidate.genre ?? track?.genre,
+    yearsOf(candidate, input, track),
+    input.vocabulary,
+  );
 }
 
-/** The earliest year known for a candidate, or null. */
+function yearsOf(candidate: Candidate, input: BuildInput, track?: Track): YearEvidence {
+  return candidateYears(candidate, [input.cachedYear?.(candidate), track?.year]);
+}
+
+/** The year a playlist's `years` range is checked against: the first release, else the earliest seen. */
 function yearOf(candidate: Candidate, input: BuildInput, track?: Track): number | null {
-  const years = [candidate.year, input.cachedYear?.(candidate), track?.year].filter(
-    (year): year is number => typeof year === 'number' && year > 0,
-  );
-  return years.length > 0 ? Math.min(...years) : null;
+  const years = yearsOf(candidate, input, track);
+  return years.confirmed ?? years.bound;
 }
 
 type GenreEntry = Extract<GenrePlaylistSpec, { kind: 'genre' }>;

@@ -25,7 +25,7 @@ import { buildPlaylists, EARLIER_PICKS } from './discovery/build.ts';
 import { candidateKey, type Candidate } from './discovery/candidates.ts';
 import { expandGenre, userGenres, type UserGenres } from './discovery/genres.ts';
 import { hasHolidayTag, isExcludedAppleGenre, isHolidayAppleGenre } from './discovery/genre.ts';
-import { gatherCandidates, type GatherContext } from './discovery/sources.ts';
+import { confirmYears, gatherCandidates, type GatherContext } from './discovery/sources.ts';
 import type { HookDispatcher } from './hooks/dispatcher.ts';
 import { logger } from './log.ts';
 import { DeezerClient } from './preview/deezer.ts';
@@ -221,6 +221,47 @@ function offeredKeys(db: Db, windowDays: number, now: number): Set<string> {
     .prepare('SELECT match_key FROM offered WHERE offered_at < ?')
     .all(now - windowDays * 86_400_000) as Array<{ match_key: string }>;
   return new Set(rows.map((row) => row.match_key));
+}
+
+/** How long an unknown first-release year is remembered before MusicBrainz is asked again. */
+const UNKNOWN_YEAR_DAYS = 30;
+
+/**
+ * First-release years for recordings: from the `release_years` cache, else MusicBrainz (one
+ * request a second), whose answers are cached. A known year never changes; an unknown one is
+ * asked again after `UNKNOWN_YEAR_DAYS`.
+ */
+async function firstReleaseYears(
+  db: Db,
+  mb: MusicBrainzClient,
+  mbids: string[],
+): Promise<Map<string, number | null>> {
+  const years = new Map<string, number | null>();
+  const now = Date.now();
+  const read = db.prepare('SELECT year, checked_at FROM release_years WHERE recording_mbid = ?');
+  const write = db.prepare(
+    `INSERT INTO release_years (recording_mbid, year, checked_at) VALUES (?, ?, ?)
+     ON CONFLICT (recording_mbid) DO UPDATE SET year = excluded.year, checked_at = excluded.checked_at`,
+  );
+  let asked = 0;
+  for (const mbid of mbids) {
+    const row = read.get(mbid) as { year: number | null; checked_at: number } | undefined;
+    if (row && (row.year !== null || now - row.checked_at < UNKNOWN_YEAR_DAYS * 86_400_000)) {
+      years.set(mbid, row.year);
+      continue;
+    }
+    asked += 1;
+    try {
+      const year = await mb.firstReleaseYear(mbid);
+      write.run(mbid, year, now);
+      years.set(mbid, year);
+    } catch (error) {
+      log.warn('first-release year lookup failed', { mbid, error });
+      years.set(mbid, null);
+    }
+  }
+  log.info('first-release years', { wanted: mbids.length, fromCache: mbids.length - asked, asked });
+  return years;
 }
 
 export class RefreshJob {
@@ -442,6 +483,7 @@ export class RefreshJob {
     this.phase = 'candidates';
     const ctx: GatherContext = {
       vocabulary: config.vocabulary,
+      firstReleaseYears: (mbids) => firstReleaseYears(db, services.mb, mbids),
       lb: services.lb,
       mb: services.mb,
       user,
@@ -480,6 +522,12 @@ export class RefreshJob {
       return reason === null;
     };
     const candidates = gathered.merged.filter((candidate) => keep(candidate, true));
+    // Genres that hang on a year are decided with the year the song first came out.
+    await confirmYears(ctx, candidates).catch((error: unknown) =>
+      log.warn('first-release years could not be looked up; year claims stay unapplied', {
+        error,
+      }),
+    );
     const exploration = gathered.exploration.filter((candidate) => {
       const key = candidateKey(candidate);
       return (

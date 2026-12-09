@@ -32,6 +32,7 @@ import {
   bySeed,
   fromMetadata,
   fromPlaylistTrack,
+  candidateYears,
   fromPopularRecording,
   fromRecordingStat,
   fromSimilarRecording,
@@ -41,7 +42,7 @@ import {
   spread,
   type Candidate,
 } from './candidates.ts';
-import { hasExcludedGenre } from './genre.ts';
+import { decideBucket, hasExcludedGenre } from './genre.ts';
 import type { Vocabulary } from './vocabulary.ts';
 import { artistVariants, normalizeName } from './normalize.ts';
 
@@ -63,6 +64,11 @@ export interface GatherContext {
   lb: ListenBrainzClient;
   /** The genre definitions; the shipped ones when not given. */
   vocabulary?: Vocabulary;
+  /**
+   * First-release years of recordings, by MBID (null when not known), for `confirmYears`;
+   * a refresh answers from its cache and MusicBrainz.
+   */
+  firstReleaseYears?: (mbids: string[]) => Promise<Map<string, number | null>>;
   mb: MusicBrainzClient;
   user: string;
   library: LibraryIndex | null;
@@ -526,4 +532,38 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
     topArtistsAllTime,
     artistMbidByName,
   };
+}
+
+/**
+ * Establishes the first-release year of each candidate whose genre depends on it: one with a
+ * claim that could act on it ("hard rock before 1990") and no year that settles the claim (no
+ * year, or only one that may be a reissue's). Only those are asked about. A candidate whose
+ * year stays unknown keeps its leading genre: the claim is not applied. Returns how many
+ * candidates were asked about.
+ */
+export async function confirmYears(ctx: GatherContext, candidates: Candidate[]): Promise<number> {
+  const unsure = candidates.filter(
+    (candidate) =>
+      candidate.firstReleaseYear == null &&
+      isMbid(candidate.recordingMbid) &&
+      decideBucket(candidate.tags, candidate.genre, candidateYears(candidate), ctx.vocabulary)
+        .yearUncertain,
+  );
+  if (unsure.length === 0 || !ctx.firstReleaseYears) {
+    return 0;
+  }
+  const years = await ctx.firstReleaseYears([
+    ...new Set(unsure.map((candidate) => candidate.recordingMbid as string)),
+  ]);
+  for (const candidate of unsure) {
+    const year = years.get(candidate.recordingMbid as string);
+    if (typeof year === 'number') {
+      candidate.firstReleaseYear = year;
+    }
+  }
+  log.info('first-release years asked for', {
+    candidates: unsure.length,
+    found: unsure.filter((candidate) => candidate.firstReleaseYear != null).length,
+  });
+  return unsure.length;
 }

@@ -68,12 +68,13 @@ and deliver hook events.
 6. **Genres.** Your top artists' tags, weighted by listen count, rank genre buckets. For each
    bucket the candidates are topped up from similar artists and ListenBrainz tag radio. A
    record's bucket is that of its strongest curated tag per scope (recording 3, release group
-   2, artist 1), not the sum of all its tags. "pop rock" counts for Pop; a record from 1989 or
-   earlier that Pop wins but that carries a Classic Rock tag ("soft rock") is Classic Rock. The
-   year is the earliest known: the recording's first release on ListenBrainz (often absent,
-   when the release it names can be a later reissue) or the cached preview's store year. A track found through an artist without a
-   recording MBID uses the artist's tags; Apple's broad genre names decide only when there are
-   no curated genres.
+   2, artist 1), not the sum of all its tags. The definitions' `claims` move records by era
+   (pop and hard rock before 1990 to Classic Rock, Classic Rock from 2000 to Rock). A claim
+   needs the year the song first came out; when a record's genre hangs on one and that year
+   is not known (only a release or store year, which may be a reissue's), its first-release
+   date is looked up on MusicBrainz and cached in `release_years`, for those records only.
+   A track found through an artist without a recording MBID uses the artist's tags; Apple's
+   broad genre names decide only when there are no curated genres.
 7. **Previews.** Candidates with an Apple Music link are looked up in batches; the rest are
    searched one by one, lazily, only as far as the playlists need. A token bucket keeps iTunes
    requests under `SD_ITUNES_RATE` per minute. Hits and misses are cached.
@@ -215,4 +216,6 @@ failed rows. See
 | `plays`, `stars`, `ratings`, `blocklist` | user actions                                            |
 | `preview_cache`                          | resolver hits and misses with expiry                    |
 | `deliveries`                             | the hook outbox                                         |
+| `release_years`                          | first-release years looked up on MusicBrainz            |
+| `now_playing`                            | each user's client's current track, to time plays       |
 | `meta`, `locks`                          | schema version, settings, the refresh lock              |

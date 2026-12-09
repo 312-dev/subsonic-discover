@@ -9,6 +9,7 @@ import {
   hasHolidayTag,
   isHolidayAppleGenre,
   bucketOf,
+  decideBucket,
   findBucket,
   genreLabel,
   hasExcludedGenre,
@@ -216,4 +217,65 @@ test("a record's year is its first release, not the reissue ListenBrainz names",
     'similar-recordings',
   );
   assert.equal(candidate?.year, 1977);
+});
+
+const byMbid = (prefix: string) => {
+  const entry = Object.entries(REAL).find(([mbid]) => mbid.startsWith(prefix))?.[1];
+  assert.ok(entry, prefix);
+  return entry;
+};
+/** The bucket with a first-release year that is known (confirmed). */
+const confirmedIn = (prefix: string, year: number) =>
+  decideBucket(byMbid(prefix).tags, null, { confirmed: year, bound: year, source: 'test' }).bucket;
+
+test('hard rock before 1990 is Classic Rock; Classic Rock from 2000 on is Rock', () => {
+  assert.equal(confirmedIn('4a04000c', 1974), 'Classic Rock', 'Queen, "Some Day One Day"');
+  assert.equal(
+    confirmedIn('5458bd09', 1973),
+    'Classic Rock',
+    'Alice Cooper, "Raped and Freezin\'"',
+  );
+  // An outtake first released in 2026 is dated by that release.
+  assert.equal(confirmedIn('d111a0a8', 2026), 'Hard Rock', 'Queen, "Takes 4 & 9"');
+  assert.equal(confirmedIn('ec87b2e6', 2025), 'Rock', 'Tame Impala, "Loser"');
+  assert.equal(confirmedIn('ed8e1355', 2021), 'Rock', 'Greta Van Fleet, "Built by Nations"');
+  assert.equal(confirmedIn('0ef71f4a', 2008), 'Hard Rock', 'Staind');
+  assert.equal(confirmedIn('624437e6', 2002), 'Hard Rock', 'Seether');
+  assert.equal(confirmedIn('3e009ceb', 1974), 'Pop', 'Maria Muldaur has no rock tag');
+});
+
+test('a year that may be a reissue decides only what it can; the rest asks for the first release', () => {
+  // ListenBrainz dates these by reissues (1990, 1996, 1990); their first releases are 1976,
+  // 1976 and 1982 (MusicBrainz).
+  for (const [prefix, reissue, first] of [
+    ['eaaf5c69', 1990, 1976],
+    ['57151267', 1996, 1976],
+    ['eb686af1', 1990, 1982],
+  ] as const) {
+    const unsure = decideBucket(byMbid(prefix).tags, null, {
+      confirmed: null,
+      bound: reissue,
+      source: 'release',
+    });
+    assert.equal(unsure.bucket, 'Pop', prefix);
+    assert.equal(unsure.yearUncertain, true, `${prefix} needs its first-release year`);
+    assert.equal(confirmedIn(prefix, first), 'Classic Rock', prefix);
+  }
+  // A release year before 1990 is enough for a "before 1990" claim: the song is no later.
+  const early = decideBucket(byMbid('5458bd09').tags, null, {
+    confirmed: null,
+    bound: 1975,
+    source: 'store',
+  });
+  assert.deepEqual([early.bucket, early.yearUncertain], ['Classic Rock', false]);
+  // A late release year is not enough for a "from 2000" claim: it may be a reissue.
+  const late = decideBucket(byMbid('ec87b2e6').tags, null, {
+    confirmed: null,
+    bound: 2025,
+    source: 'store',
+  });
+  assert.equal(late.yearUncertain, true);
+  // With no year at all the claims are not applied, and that is reported.
+  const none = decideBucket(byMbid('4a04000c').tags, null, null);
+  assert.deepEqual([none.bucket, none.yearUncertain], ['Hard Rock', true]);
 });

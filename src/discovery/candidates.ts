@@ -2,7 +2,7 @@
  * Discovery candidates: the shape every source is reduced to, the adapters that produce it,
  * and the merge that interleaves sources into one ranked list.
  */
-import { primaryBucket, type TagScopes } from './genre.ts';
+import { primaryBucket, type TagScopes, type YearEvidence } from './genre.ts';
 import type { Vocabulary } from './vocabulary.ts';
 import { matchKey, normalizeName } from './normalize.ts';
 import type {
@@ -32,7 +32,13 @@ export interface Candidate {
   artistMbid?: string | null;
   /** A store genre name (Apple's `primaryGenreName`), used when there are no tags. */
   genre?: string | null;
+  /** The earliest year known for it; it may be a reissue's (see `firstReleaseYear`). */
   year: number | null;
+  /**
+   * The year the recording was first released, when ListenBrainz or MusicBrainz report it.
+   * Unlike `year`, never a reissue's.
+   */
+  firstReleaseYear?: number | null;
   /** Which source lane produced this, e.g. "recommendations" or "weekly-jams". */
   source: string;
 }
@@ -52,12 +58,33 @@ export function recordingMbidFromIdentifier(
   return segment && UUID.test(segment) ? segment : null;
 }
 
+/**
+ * What is known of a candidate's year: its first release when reported, and the earliest of
+ * every year seen (its own, and `more`: the cached preview's, the resolved track's).
+ */
+export function candidateYears(
+  candidate: Pick<Candidate, 'year' | 'firstReleaseYear'>,
+  more: Array<number | null | undefined> = [],
+): YearEvidence {
+  const confirmed = candidate.firstReleaseYear ?? null;
+  const seen = [confirmed, candidate.year, ...more].filter(
+    (year): year is number => typeof year === 'number' && year > 0,
+  );
+  const bound = seen.length > 0 ? Math.min(...seen) : null;
+  return {
+    confirmed,
+    bound,
+    source:
+      confirmed !== null ? 'first release' : bound !== null ? 'earliest release seen' : 'unknown',
+  };
+}
+
 /** The genre bucket of a candidate: its curated tags and year, else its store genre. */
 export function candidateBucket(
-  candidate: Pick<Candidate, 'tags' | 'genre' | 'year'>,
+  candidate: Pick<Candidate, 'tags' | 'genre' | 'year' | 'firstReleaseYear'>,
   vocabulary?: Vocabulary,
 ): string | null {
-  return primaryBucket(candidate.tags, candidate.genre, candidate.year, vocabulary);
+  return primaryBucket(candidate.tags, candidate.genre, candidateYears(candidate), vocabulary);
 }
 
 export function candidateKey(candidate: Pick<Candidate, 'artist' | 'title'>): string {
@@ -96,8 +123,8 @@ export function fromMetadata(
   }
   // The release ListenBrainz names is often a later compilation or reissue; the recording's
   // first release date, when known, is the year the song came out.
-  const year =
-    Number(entry.recording.first_release_date?.slice(0, 4)) || (entry.release?.year ?? NaN);
+  const first = Number(entry.recording.first_release_date?.slice(0, 4)) || null;
+  const year = first ?? entry.release?.year ?? NaN;
   return {
     artist: entry.artist.name,
     title: entry.recording.name,
@@ -107,6 +134,7 @@ export function fromMetadata(
     urlRels: entry.recording.url_rels ?? [],
     tags: entry.tag,
     year: Number.isFinite(year) && year ? year : null,
+    firstReleaseYear: first,
     source,
   };
 }

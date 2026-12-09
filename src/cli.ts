@@ -23,7 +23,8 @@ import sharp from 'sharp';
 import { Catalog, latestCycle } from './catalog/store.ts';
 import { ConfigError, loadConfig } from './config.ts';
 import type { GenrePlaylistSpec } from './discovery/build.ts';
-import { fromMetadata } from './discovery/candidates.ts';
+import { candidateYears, fromMetadata } from './discovery/candidates.ts';
+import { decideBucket } from './discovery/genre.ts';
 import { explainBucket, parseTagArgument } from './discovery/explain.ts';
 import { checkDataDir, openDb } from './db.ts';
 import { HookDispatcher, listDeliveries } from './hooks/dispatcher.ts';
@@ -38,6 +39,7 @@ import { upstreamHosts } from './upstream.ts';
 import { createServices, RefreshBusyError, RefreshJob } from './refresh.ts';
 import { readListenState } from './sources/listen-index.ts';
 import { ListenBrainzClient } from './sources/listenbrainz.ts';
+import { MusicBrainzClient } from './sources/musicbrainz.ts';
 import { VERSION } from './version.ts';
 
 const USAGE = `subsonic-discover ${VERSION}
@@ -351,7 +353,7 @@ async function classify(args: string[], config: Config): Promise<number> {
     process.stderr.write('classify needs --tags or --mbid\n');
     return 2;
   }
-  let year = yearText ? Number(yearText) : null;
+  const year = yearText ? Number(yearText) : null;
   if (yearText && !Number.isInteger(year)) {
     process.stderr.write(`--year must be a year, got "${yearText}"\n`);
     return 2;
@@ -372,7 +374,28 @@ async function classify(args: string[], config: Config): Promise<number> {
     }
     header = `recording ${mbid} ${candidate.artist} - ${candidate.title}\n`;
     tags = candidate.tags ?? {};
-    year ??= candidate.year;
+    if (year === null) {
+      let years = candidateYears(candidate);
+      if (years.confirmed !== null) {
+        years = { ...years, source: 'first release, ListenBrainz' };
+      } else if (decideBucket(tags, null, years, config.vocabulary).yearUncertain) {
+        // As a refresh does: the first-release year from MusicBrainz when ListenBrainz's may be
+        // a reissue's.
+        const mb = new MusicBrainzClient({ api: config.endpoints.musicbrainz });
+        const first = await mb.firstReleaseYear(mbid).catch(() => null);
+        if (first !== null) {
+          years = {
+            confirmed: first,
+            bound: Math.min(first, years.bound ?? first),
+            source: 'first release, MusicBrainz',
+          };
+        }
+      }
+      process.stdout.write(
+        header + explainBucket(tags, years, config.vocabulary, config.genrePlaylists),
+      );
+      return 0;
+    }
   } else {
     try {
       tags = parseTagArgument(tagText as string);

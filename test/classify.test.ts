@@ -68,7 +68,7 @@ test('classify explains tags given on the command line, the era claim included',
       '  recording     pop 4 (Pop), soft rock 2 (Classic Rock), ballad 1 (no definition)',
       '  release group soft rock 2 (Classic Rock), rock 1 (Rock, sides with a child), pop 1 (Pop), pop rock 1 (Pop)',
       '  artist        rock 1 (Rock, sides with a child)',
-      'year 1976',
+      'year 1976 (given)',
       'votes (strongest tag per scope; recording x3, release group x2, artist x1)',
       '  Pop             14  (sum 16)',
       '  Classic Rock    13  (sum 13)',
@@ -99,6 +99,16 @@ test('classify names the configured playlist a record feeds, and looks up a reco
     new RegExp(`^recording ${mbid} ${artistName(3)} - ${trackTitle(3, 1)}$`, 'm'),
   );
   assert.match(looked.stdout, new RegExp(`^  artist        ${genreOf(3)} 3 \\(`, 'm'));
+});
+
+test('classify says when a year may be a reissue and a claim is left unapplied', async () => {
+  const run = await classify(['--tags', 'recording: pop 4, soft rock 2']);
+  assert.match(run.stdout, /^year unknown$/m);
+  assert.match(
+    run.stdout,
+    /^year uncertain: Classic Rock's claim on Pop needs the first-release year, so it is not applied$/m,
+  );
+  assert.match(run.stdout, /^bucket Pop$/m);
 });
 
 test('classify refuses a call without tags or a recording', async () => {

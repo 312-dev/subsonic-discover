@@ -22,7 +22,12 @@ function notes(definition: GenreDefinition): string {
     parts.push(`except ${definition.except.map(code).join(', ')}`);
   }
   for (const claim of definition.claims ?? []) {
-    parts.push(`claims ${claim.from} before ${claim.yearBefore}`);
+    const years = [
+      claim.yearBefore !== undefined ? `before ${claim.yearBefore}` : '',
+      claim.yearFrom !== undefined ? `from ${claim.yearFrom}` : '',
+    ].filter(Boolean);
+    const tagged = claim.whenTagged === 'self' ? ` tagged ${definition.name}` : '';
+    parts.push(`claims ${claim.from}${tagged} ${years.join(' and ')}`);
   }
   return parts.join('; ');
 }

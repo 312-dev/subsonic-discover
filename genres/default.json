@@ -39,6 +39,10 @@
         "from": "Pop",
         "whenTagged": "self",
         "yearBefore": 1990
+      },
+      {
+        "from": "Hard Rock",
+        "yearBefore": 1990
       }
     ]
   },
@@ -169,7 +173,13 @@
       "krautrock",
       "/prog/"
     ],
-    "except": ["pop rock"]
+    "except": ["pop rock"],
+    "claims": [
+      {
+        "from": "Classic Rock",
+        "yearFrom": 2000
+      }
+    ]
   },
   {
     "name": "Pop",

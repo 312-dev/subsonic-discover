@@ -17,7 +17,13 @@ import type { LbArtistStat } from '../sources/listenbrainz-types.ts';
 import { candidateBucket, fromMetadata, type Candidate } from './candidates.ts';
 import { bucketOf, hasExcludedGenre, primaryBucket, type Tag } from './genre.ts';
 import { defaultVocabulary } from './vocabulary.ts';
-import { hydrate, pickSimilarArtists, tracksForArtists, type GatherContext } from './sources.ts';
+import {
+  confirmYears,
+  hydrate,
+  pickSimilarArtists,
+  tracksForArtists,
+  type GatherContext,
+} from './sources.ts';
 
 const log = logger('genres');
 
@@ -146,16 +152,15 @@ export async function expandGenre(
       const radio = await ctx.lb.tagRadio(tag, RADIO_COUNT);
       const mbids = radio.map((entry) => entry.recording_mbid);
       const metadata = await ctx.lb.recordingMetadata(mbids);
-      for (const mbid of mbids) {
-        const candidate = fromMetadata(mbid, metadata, `genre:${bucket}`);
-        if (
-          candidate &&
-          !hasExcludedGenre(candidate.tags) &&
-          primaryBucket(candidate.tags, null, candidate.year, ctx.vocabulary) === bucket
-        ) {
-          out.push(candidate);
-        }
-      }
+      const found = mbids
+        .map((mbid) => fromMetadata(mbid, metadata, `genre:${bucket}`))
+        .filter((candidate): candidate is Candidate => candidate !== null)
+        .filter((candidate) => !hasExcludedGenre(candidate.tags));
+      // A genre that hangs on a year is decided with the year the song first came out.
+      await confirmYears(ctx, found);
+      out.push(
+        ...found.filter((candidate) => candidateBucket(candidate, ctx.vocabulary) === bucket),
+      );
     } catch (error) {
       log.warn('tag radio failed', { bucket, tag, error });
     }
