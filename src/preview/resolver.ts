@@ -115,6 +115,12 @@ export class PreviewResolver {
     return `v1:${matchKey(candidate.artist, candidate.title)}`;
   }
 
+  /** The release year of a candidate's cached preview, or null; never asks the store. */
+  cachedYear(candidate: Candidate): number | null {
+    const cached = this.readCache(this.cacheKey(candidate));
+    return cached?.year ?? null;
+  }
+
   /** The cached answer: a track, null for a cached miss, or undefined when not cached. */
   private readCache(key: string): CachedTrack | null | undefined {
     const row = this.db

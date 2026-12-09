@@ -561,6 +561,7 @@ export class RefreshJob {
         }
         return true;
       },
+      cachedYear: (candidate) => services.resolver.cachedYear(candidate),
       expandGenre: async (bucket) => {
         const extra = await expandGenre(ctx, genres, bucket);
         const kept = extra.filter((candidate) => keep(candidate, false));

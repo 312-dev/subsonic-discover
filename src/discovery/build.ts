@@ -11,7 +11,7 @@
  *   Earlier picks       a tail of last cycle's tracks; see `ensureCountChanges`
  */
 import type { Playlist, Track } from '../catalog/types.ts';
-import { candidateBucket, candidateKey, pickDiverse, type Candidate } from './candidates.ts';
+import { candidateKey, pickDiverse, type Candidate } from './candidates.ts';
 import { findBucket, primaryBucket } from './genre.ts';
 
 export const DISCOVER_WEEKLY = { id: 'pl-discover-weekly', name: 'Discover Weekly' };
@@ -62,6 +62,12 @@ export interface BuildInput {
   accept: (track: Track, use: 'new' | 'earlier') => boolean;
   /** Extra candidates for a genre bucket. */
   expandGenre: (bucket: string) => Promise<Candidate[]>;
+  /**
+   * The release year of a candidate's preview when it is already cached, else null. It is
+   * read without a network call. ListenBrainz often dates a single by a later reissue, and the
+   * store's year is used when it is earlier (see `bucketFor`).
+   */
+  cachedYear?: (candidate: Candidate) => number | null;
   options: BuildOptions;
 }
 
@@ -80,6 +86,19 @@ interface Picker {
   tracks: Map<string, Track>;
   /** Track id to the key of the candidate it was resolved from. */
   candidateKeys: Map<string, string>;
+}
+
+/**
+ * A candidate's genre bucket, dated by the earliest year known for it: its own (from
+ * ListenBrainz), the cached preview's, and the resolved track's when there is one. The era
+ * rule in `primaryBucket` needs the year the song came out, not a reissue's.
+ */
+function bucketFor(candidate: Candidate, input: BuildInput, track?: Track): string | null {
+  const years = [candidate.year, input.cachedYear?.(candidate), track?.year].filter(
+    (year): year is number => typeof year === 'number' && year > 0,
+  );
+  const year = years.length > 0 ? Math.min(...years) : null;
+  return primaryBucket(candidate.tags, candidate.genre ?? track?.genre, year);
 }
 
 /**
@@ -124,9 +143,7 @@ async function fill(
     perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1);
     picker.tracks.set(track.id, {
       ...track,
-      bucket:
-        wantBucket ??
-        primaryBucket(candidate.tags, candidate.genre ?? track.genre, candidate.year ?? track.year),
+      bucket: wantBucket ?? bucketFor(candidate, input, track),
     });
     picked.push(track);
   }
@@ -234,7 +251,7 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
       }
       const inBucket = input.candidates.filter(
         (candidate) =>
-          !picker.usedKeys.has(candidateKey(candidate)) && candidateBucket(candidate) === bucket,
+          !picker.usedKeys.has(candidateKey(candidate)) && bucketFor(candidate, input) === bucket,
       );
       let tracks = await fill(
         picker,

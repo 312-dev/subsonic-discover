@@ -340,7 +340,7 @@ Rock, Indie, Pop, Electronic, Hip Hop, R&B and Soul, Jazz, Blues, Country, Folk,
 Classical, Reggae, Latin, Soundtrack and World. A track goes to the bucket of its strongest
 MusicBrainz genre; "rock" alone sides with Hard Rock or Classic Rock when the track has either,
 "pop rock" counts as Pop, and a pop record from 1989 or earlier that is also tagged "soft rock"
-or similar goes to Classic Rock.
+or similar goes to Classic Rock (dated by the earliest of the ListenBrainz and store years).
 
 ### Admin endpoints
 

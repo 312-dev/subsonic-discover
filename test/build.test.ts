@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import type { Playlist, Track } from '../src/catalog/types.ts';
@@ -236,4 +237,51 @@ test('genre playlists in list mode are published even when short, with stable id
     // Empty playlists (Discover Weekly with size 0, Classical, Earlier picks) are left out.
     [['pl-discover-hip-hop', 'Discover: Hip Hop', 1]],
   );
+});
+
+/** Real tags; the years are those of the reissues ListenBrainz names for these recordings. */
+const REAL = JSON.parse(
+  readFileSync(new URL('./fixtures/lb-genre-tags.json', import.meta.url), 'utf8'),
+) as Record<string, { artist: string; title: string; tags: Candidate['tags'] }>;
+const REISSUED: Array<[mbid: string, listenBrainzYear: number, appleYear: number]> = [
+  ['eaaf5c69-b3f5-494f-bdb5-5bf0510a5cfc', 1990, 1976], // Hall & Oates, "Rich Girl"
+  ['57151267-3479-4173-96d2-01761c0761b8', 1996, 1976], // Andrew Gold, "Lonely Boy"
+  ['eb686af1-889a-4065-90b8-fec847e87a5e', 1990, 1980], // Michael McDonald, "I Keep Forgettin'"
+];
+
+async function eraPlaylists(cachedYear?: BuildInput['cachedYear']) {
+  const candidates = REISSUED.map(([mbid, year]) => {
+    const real = REAL[mbid];
+    assert.ok(real, mbid);
+    return { ...candidate(real.artist, real.title), recordingMbid: mbid, tags: real.tags, year };
+  });
+  const years = new Map(REISSUED.map(([mbid, , apple]) => [mbid, apple]));
+  const result = await buildPlaylists(
+    input({
+      candidates,
+      cachedYear: cachedYear ?? undefined,
+      options: {
+        ...input().options,
+        playlistSize: 0,
+        genreMode: 'list',
+        genres: ['Classic Rock', 'Pop'],
+        genrePlaylistSize: 3,
+      },
+    }),
+  );
+  const size = (id: string) => result.playlists.find((p) => p.id === id)?.trackIds.length ?? 0;
+  return { classic: size('pl-discover-classic-rock'), pop: size('pl-discover-pop'), years };
+}
+
+test("the era rule uses the store's original year when ListenBrainz names a reissue", async () => {
+  const before = await eraPlaylists();
+  assert.deepEqual([before.classic, before.pop], [0, 3], 'reissue years leave them in Pop');
+  const after = await eraPlaylists(
+    (c) =>
+      new Map(REISSUED.map(([mbid, , apple]) => [mbid, apple])).get(c.recordingMbid ?? '') ?? null,
+  );
+  assert.deepEqual([after.classic, after.pop], [3, 0], 'original years put them in Classic Rock');
+  // A cache miss leaves the ListenBrainz year, and so the bucket, as it was.
+  const miss = await eraPlaylists(() => null);
+  assert.deepEqual([miss.classic, miss.pop], [0, 3]);
 });

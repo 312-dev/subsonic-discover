@@ -64,7 +64,9 @@ and deliver hook events.
    bucket the candidates are topped up from similar artists and ListenBrainz tag radio. A
    record's bucket is that of its strongest curated tag per scope (recording 3, release group
    2, artist 1), not the sum of all its tags. "pop rock" counts for Pop; a record from 1989 or
-   earlier that Pop wins but that carries a Classic Rock tag ("soft rock") is Classic Rock. A track found through an artist without a
+   earlier that Pop wins but that carries a Classic Rock tag ("soft rock") is Classic Rock. The
+   year is the earliest known: the recording's first release on ListenBrainz (often absent,
+   when the release it names can be a later reissue) or the cached preview's store year. A track found through an artist without a
    recording MBID uses the artist's tags; Apple's broad genre names decide only when there are
    no curated genres.
 7. **Previews.** Candidates with an Apple Music link are looked up in batches; the rest are
