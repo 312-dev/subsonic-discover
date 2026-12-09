@@ -59,7 +59,7 @@ export interface FakeWorld {
   requests: string[];
   /** Upstream audio requests that were aborted by the client side. */
   abortedAudio: number;
-  /** Bodies received by `/hook` and `/wishlist/api/want`. */
+  /** Bodies received by `/hook`, `/wishlist/api/want` and `/wishlist/api/unwant`. */
   hookBodies: Array<{ path: string; body: string; headers: IncomingMessage['headers'] }>;
   /** Status the wishlist receiver answers with next (then 201). */
   wishlistStatus: number[];
@@ -195,7 +195,7 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     }
 
     // Hook receivers.
-    if (p === '/hook' || p === '/wishlist/api/want') {
+    if (p === '/hook' || p === '/wishlist/api/want' || p === '/wishlist/api/unwant') {
       const chunks: Buffer[] = [];
       for await (const chunk of req) {
         chunks.push(chunk as Buffer);
@@ -205,9 +205,14 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
         body: Buffer.concat(chunks).toString('utf8'),
         headers: req.headers,
       });
-      const status = p === '/hook' ? 200 : (world.wishlistStatus.shift() ?? 201);
-      res.writeHead(status);
-      res.end();
+      // The wishlist answers a want with 201 (200 when already listed) and an unwant with 200,
+      // whether or not the song was on the list.
+      const ok = p === '/wishlist/api/want' ? 201 : 200;
+      const status = p === '/hook' ? 200 : (world.wishlistStatus.shift() ?? ok);
+      res.writeHead(status, { 'Content-Type': 'application/json' });
+      res.end(
+        p === '/wishlist/api/unwant' ? JSON.stringify({ removed: true, status: 'queued' }) : '',
+      );
       return;
     }
 

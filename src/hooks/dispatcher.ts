@@ -65,8 +65,9 @@ export interface Delivery {
 export type Outcome = 'delivered' | 'retry' | 'permanent';
 
 /**
- * How a response status is treated. The wishlist preset documents 200 and 201 as success and
- * 422 (it could not parse the song) as permanent; 408, 429 and 5xx are worth retrying.
+ * How a response status is treated. The wishlist preset documents 200 and 201 as success
+ * (an unwant answers 200 whether or not the song was listed) and 400 and 422 (a body or a
+ * song it cannot use) as permanent; 408, 429 and 5xx are worth retrying.
  */
 export function classify(status: number, preset: HookConfig['preset']): Outcome {
   if (preset === 'navidrome-wishlist') {
@@ -111,19 +112,20 @@ export function hookBody(hook: HookConfig, data: HookEventData): unknown {
     return renderTemplate(hook.body, templateVars(data));
   }
   if (hook.preset === 'navidrome-wishlist') {
-    return {
-      artist: data.track?.artist ?? null,
-      title: data.track?.title ?? null,
-      heard_at: data.timestamp,
-    };
+    const song = { artist: data.track?.artist ?? null, title: data.track?.title ?? null };
+    return data.event === 'track.unstarred' ? song : { ...song, heard_at: data.timestamp };
   }
   return data;
 }
 
-/** The URL a hook posts to. The wishlist preset takes the server's base URL. */
-export function hookUrl(hook: HookConfig): string {
+/**
+ * The URL a hook posts to. The wishlist preset takes the server's base URL: a star puts the
+ * song on the want list (`/api/want`), an unstar takes it back off (`/api/unwant`).
+ */
+export function hookUrl(hook: HookConfig, event: string): string {
   if (hook.preset === 'navidrome-wishlist') {
-    return `${hook.url.replace(/\/+$/, '')}/api/want`;
+    const route = event === 'track.unstarred' ? 'unwant' : 'want';
+    return `${hook.url.replace(/\/+$/, '')}/api/${route}`;
   }
   return hook.url;
 }
@@ -315,7 +317,7 @@ export class HookDispatcher {
       }
       headers['X-SD-Event'] = delivery.event;
       headers['X-SD-Delivery'] = String(delivery.id);
-      const response = await request(hookUrl(hook), {
+      const response = await request(hookUrl(hook, delivery.event), {
         method: hook.method,
         headers,
         body: hook.method === 'GET' || hook.method === 'HEAD' ? undefined : delivery.body,

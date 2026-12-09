@@ -653,6 +653,32 @@ test('coverArt ids from last week still resolve after a refresh (a client mid-sy
   }
 });
 
+test('unstarring takes the song back off the wishlist, retrying through the outbox', async () => {
+  const song = app.catalog.songs[3];
+  assert.ok(song);
+  world.hookBodies.length = 0;
+  await api('star', `id=${song.id}`);
+  await app.hooks.runDue();
+  world.wishlistStatus.push(503);
+  await api('unstar', `id=${song.id}`);
+  await app.hooks.runDue();
+  const unwants = () => world.hookBodies.filter((entry) => entry.path === '/wishlist/api/unwant');
+  assert.equal(unwants().length, 1, 'the unwant was not sent');
+  assert.deepEqual(JSON.parse(unwants()[0]?.body ?? '{}'), {
+    artist: song.artist,
+    title: song.title,
+  });
+  // The receiver answered 503; the delivery waits in the outbox and goes again.
+  app.db.prepare("UPDATE deliveries SET next_attempt_at = 0 WHERE status = 'pending'").run();
+  await app.hooks.runDue();
+  assert.equal(unwants().length, 2, 'the failed unwant was not retried');
+  const statuses = app.db
+    .prepare("SELECT status FROM deliveries WHERE event = 'track.unstarred' AND body = ?")
+    .all(JSON.stringify({ artist: song.artist, title: song.title }))
+    .map((row) => row.status);
+  assert.deepEqual(statuses, ['delivered']);
+});
+
 test("star and rate work on last week's tracks that left the catalog", async () => {
   const gone = app.db
     .prepare(

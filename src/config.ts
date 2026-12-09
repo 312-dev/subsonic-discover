@@ -363,7 +363,8 @@ export function parseHook(entry: unknown, where: string, defaultName: string): H
   } catch {
     throw new ConfigError(`${where}.url is not a valid URL: "${hook.url}"`);
   }
-  const defaultEvents: HookEvent[] = preset === 'navidrome-wishlist' ? ['track.starred'] : [];
+  const defaultEvents: HookEvent[] =
+    preset === 'navidrome-wishlist' ? ['track.starred', 'track.unstarred'] : [];
   const events = hook.events ?? defaultEvents;
   if (!Array.isArray(events) || events.length === 0) {
     throw new ConfigError(`${where}.events must be a non-empty list of events`);

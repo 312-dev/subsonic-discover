@@ -114,13 +114,24 @@ Requests always carry `Content-Type: application/json`, the server's user agent,
 
 ### `navidrome-wishlist`
 
-For a wishlist service that accepts `POST {base}/api/want`:
+For a wishlist service that accepts `POST {base}/api/want` and `POST {base}/api/unwant`. A
+star puts the song on the want list:
 
 ```json
 { "artist": "Big Thief", "title": "Simulation Swarm", "heard_at": 1765000000 }
 ```
 
-- Events default to `["track.starred"]`.
+Removing the star takes it back off, with `POST {base}/api/unwant`:
+
+```json
+{ "artist": "Big Thief", "title": "Simulation Swarm" }
+```
+
+The wishlist deletes the song only while it is still just wanted; a song already bought or
+owned stays. When this server finds a starred track in your library (you bought it), it
+drops the star without an `unstarred` event, so buying a song sends no unwant.
+
+- Events default to `["track.starred", "track.unstarred"]`.
 - `200` and `201` are success. Any other 2xx is treated as a permanent failure, since the
   service did not confirm the want.
 - `422` (the service rejected the track, for example a duplicate) is permanent and never

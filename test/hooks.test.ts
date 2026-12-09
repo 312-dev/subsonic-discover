@@ -11,6 +11,7 @@ import {
   classify,
   HookDispatcher,
   hookBody,
+  hookUrl,
   type HookEventData,
 } from '../src/hooks/dispatcher.ts';
 import { renderTemplate } from '../src/hooks/template.ts';
@@ -58,18 +59,24 @@ test('templates replace whole-value placeholders with raw values and embed the r
   });
 });
 
-test('the wishlist preset posts artist, title and heard_at to /api/want', () => {
+test('the wishlist preset wants a starred song and unwants an unstarred one', () => {
   const hook = parseHook(
     { url: 'http://wishlist.local:8080/', preset: 'navidrome-wishlist' },
     'h',
     'h',
   );
-  assert.deepEqual(hook.events, ['track.starred']);
+  assert.deepEqual(hook.events, ['track.starred', 'track.unstarred']);
   assert.deepEqual(hookBody(hook, event), {
     artist: 'Big Thief',
     title: 'Simulation Swarm',
     heard_at: 1_765_000_000,
   });
+  assert.equal(hookUrl(hook, 'track.starred'), 'http://wishlist.local:8080/api/want');
+  assert.deepEqual(hookBody(hook, { ...event, event: 'track.unstarred' }), {
+    artist: 'Big Thief',
+    title: 'Simulation Swarm',
+  });
+  assert.equal(hookUrl(hook, 'track.unstarred'), 'http://wishlist.local:8080/api/unwant');
   const generic = parseHook(
     { url: 'http://x.local/', events: ['track.starred'], preset: 'generic-json' },
     'g',
