@@ -73,6 +73,9 @@ export interface FakeWorld {
   htmlMatch: RegExp;
   /** HTML pages served so far. */
   htmlServed: number;
+  /** Requests whose path matches `slowMatch` are answered after `slowMs` milliseconds. */
+  slowMs: number;
+  slowMatch: RegExp;
   close(): Promise<void>;
 }
 
@@ -152,6 +155,8 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     htmlPages: 0,
     htmlMatch: /^\/(1|ws\/2)\/|\/json$/,
     htmlServed: 0,
+    slowMs: 0,
+    slowMatch: /\/listens$/,
     close: () => new Promise((resolve) => world.server.close(() => resolve())),
   };
 
@@ -166,6 +171,9 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
       (p.startsWith('/1/') || p.startsWith('/ws/2/') || p.endsWith('/json'))
     ) {
       return json(res, { error: 'down' }, 404);
+    }
+    if (world.slowMs > 0 && world.slowMatch.test(p)) {
+      await new Promise((resolve) => setTimeout(resolve, world.slowMs));
     }
     if (world.htmlPages > 0 && world.htmlMatch.test(p)) {
       world.htmlPages -= 1;

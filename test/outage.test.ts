@@ -128,13 +128,17 @@ test('a failed history walk keeps the refresh and resumes the walk later', async
     );
     const cycle = app.catalog.cycle?.id;
     world.htmlPages = 0;
-    await until(() => app.status().refresh.walkResume === null, 'the walk to resume');
-    assert.equal(app.catalog.cycle?.id, cycle, 'resuming the walk does not refresh');
-    assert.ok(
-      (app.status().history?.complete ?? false) === true,
-      `${JSON.stringify(app.status().history)}\n${logged.join('\n')}`,
+    // A slow page keeps the resumed walk running for a while. `walkResume` turns null when the
+    // resume starts, not when it ends, so the test waits for the walk's own end state.
+    world.slowMs = 300;
+    await until(
+      () => app.status().history?.complete === true,
+      `the resumed walk to finish\n${logged.join('\n')}`,
     );
+    assert.equal(app.status().refresh.walkResume, null, 'no further resume is scheduled');
+    assert.equal(app.catalog.cycle?.id, cycle, 'resuming the walk does not refresh');
   } finally {
+    world.slowMs = 0;
     world.htmlPages = 0;
     world.htmlMatch = /^\/(1|ws\/2)\/|\/json$/;
   }
