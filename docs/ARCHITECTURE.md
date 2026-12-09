@@ -167,7 +167,11 @@ covers the cycle id, the template's name, version and content hash, and the colo
 only the badge: `BADGE_VERSION`, `SD_BADGE`, `SD_BADGE_POSITION` and the preview length, since
 their art does not change. A new week, an edited template or a new badge gives new ids, and
 clients fetch the new pictures. Handlers emit plain ids and `CoverService.versionCoverIds`
-rewrites the response before it is serialised. The entity `id` fields never change, and
+rewrites the response before it is serialised. A client keeps a playlist's entries, with the
+`coverArt` ids they came with, until the playlist's `changed` moves (Symfonium sends
+`getPlaylist` only then). So the same pass moves `changed` to the time the covers last changed
+for a reason other than a refresh (badge, template or colour), kept in `meta` as
+`cover_signature` and `cover_changed_at` so it survives restarts. The entity `id` fields never change, and
 `getCoverArt` drops anything after the `_`, so a current, stale or missing version all return
 the current cover.
 

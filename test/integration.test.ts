@@ -525,6 +525,50 @@ test('track, album and artist coverArt ids carry the badge version; their ids do
   await api('scrobble', `id=${song.id}&submission=false`);
 });
 
+/** Playlist id to `changed`, from getPlaylists on a server. */
+async function playlistChanged(server = base): Promise<Map<string, string>> {
+  const response = await fetch(`${server}/rest/getPlaylists?${auth}&f=json`);
+  const body = (await response.json()) as Json;
+  const list = body['subsonic-response'].playlists.playlist as Array<{
+    id: string;
+    changed: string;
+  }>;
+  return new Map(list.map((playlist) => [playlist.id, playlist.changed]));
+}
+
+test('a playlist counts as changed when its covers change, so clients refetch its entries', async () => {
+  // Clients keep a playlist's entries, with their coverArt ids, until `changed` moves.
+  // Earlier tests ran servers with other settings on this data, so the baseline comes from a
+  // fresh server with the suite's own settings.
+  const first = await sameData();
+  let before: Map<string, string>;
+  try {
+    before = await playlistChanged(first.base);
+    assert.ok(before.size > 0);
+    assert.deepEqual(await playlistChanged(first.base), before, 'stable between requests');
+  } finally {
+    await first.app.close();
+  }
+  const restarted = await sameData();
+  try {
+    assert.deepEqual(await playlistChanged(restarted.base), before, 'stable across a restart');
+  } finally {
+    await restarted.app.close();
+  }
+  const moved = await sameData({ badgePosition: 'top-right' });
+  try {
+    const after = await playlistChanged(moved.base);
+    for (const [id, changed] of before) {
+      assert.ok(
+        Date.parse(after.get(id) ?? '') > Date.parse(changed),
+        `${id}: ${changed} -> ${after.get(id)}`,
+      );
+    }
+  } finally {
+    await moved.app.close();
+  }
+});
+
 test('getCoverArt without a size is 1200 px, and never larger than the source art', async () => {
   const [one, two] = app.catalog.songs.slice(5, 7);
   assert.ok(one && two);

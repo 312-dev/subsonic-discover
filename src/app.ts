@@ -182,6 +182,7 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     badge: config.badge,
     badgePosition: config.badgePosition,
     previewSeconds: PREVIEW_SECONDS,
+    db,
     hosts,
     covers: config.covers,
     templates: new TemplateStore(path.join(config.dataDir, 'templates')),

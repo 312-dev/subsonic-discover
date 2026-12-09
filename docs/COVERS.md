@@ -29,7 +29,9 @@ are drawn on first request; two requests for the same cover share one render.
 The playlist's `coverArt` value carries a version made from the same things (for example
 `pl-discover-weekly_3f9a2c1e`), so clients that cache covers by id fetch the new picture after
 a refresh or a template change. Track, album and artist covers carry a version of the badge
-settings the same way. `getCoverArt` serves the current cover for any version of the
+settings the same way. A change of template or badge also moves each playlist's `changed`
+time, because clients fetch a playlist's entries again, with their new cover ids, only when it
+moves. `getCoverArt` serves the current cover for any version of the
 id, an old one or none.
 
 ## Choosing a template

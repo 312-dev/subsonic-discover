@@ -22,6 +22,7 @@ import sharp, { type OverlayOptions, type Sharp } from 'sharp';
 import type { Catalog } from '../catalog/store.ts';
 import type { Playlist, Track } from '../catalog/types.ts';
 import type { BadgePosition, CoverConfig } from '../config.ts';
+import { getMeta, setMeta, type Db } from '../db.ts';
 import { BADGE_VERSION, badgeFor } from '../covers/badge.ts';
 import { renderTemplate } from '../covers/render.ts';
 import { playlistSubject } from '../covers/subject.ts';
@@ -60,6 +61,11 @@ export interface CoverOptions {
   previewSeconds: number;
   /** Hosts artwork may be fetched from, redirects included. */
   hosts: HostAllowlist;
+  /**
+   * Where the time the covers last changed is kept (see `coversChangedAt`); without it a
+   * playlist's `changed` is its refresh time alone.
+   */
+  db?: Db;
   /** Playlist cover templates; without it playlists get a plain mosaic. */
   covers?: CoverConfig;
   templates?: TemplateStore;
@@ -170,18 +176,51 @@ export class CoverService {
    * the current cover (see `baseCoverId`).
    */
   playlistCoverId(catalog: Catalog, playlist: Pick<Playlist, 'id'>): string {
+    const parts = [...this.pictureParts(playlist), catalog.cycle?.id ?? 0];
+    return `${playlist.id}${VERSION_SEPARATOR}${shortHash(parts)}`;
+  }
+
+  /** What draws a playlist's cover, apart from the refresh that filled it. */
+  private pictureParts(playlist: Pick<Playlist, 'id'>): unknown[] {
     const choice = this.templateFor(playlist);
-    const parts = choice
+    return choice
       ? [
           'template',
           choice.template.id,
           choice.template.version,
           choice.template.hash,
           choice.color ?? '',
-          catalog.cycle?.id ?? 0,
         ]
-      : ['mosaic', this.badgeVersion, catalog.cycle?.id ?? 0];
-    return `${playlist.id}${VERSION_SEPARATOR}${shortHash(parts)}`;
+      : ['mosaic', this.badgeVersion];
+  }
+
+  private changedSignature = '';
+  private changedAt = 0;
+
+  /**
+   * When the covers last changed for a reason other than a refresh: the badge, a template or
+   * a colour override. A client keeps a playlist's entries, with the `coverArt` ids they had,
+   * until the playlist's `changed` moves, so `versionCoverIds` moves it to this time. The
+   * time is kept in the database, so it survives restarts and changes only with the covers.
+   */
+  coversChangedAt(catalog: Catalog): number {
+    const db = this.options.db;
+    if (!db) {
+      return 0;
+    }
+    const signature = shortHash([
+      this.badgeVersion,
+      catalog.playlists.map((playlist) => [playlist.id, this.pictureParts(playlist)]),
+    ]);
+    if (signature !== this.changedSignature) {
+      if (getMeta(db, 'cover_signature') !== signature) {
+        setMeta(db, 'cover_signature', signature);
+        setMeta(db, 'cover_changed_at', String(Date.now()));
+      }
+      this.changedSignature = signature;
+      this.changedAt = Number(getMeta(db, 'cover_changed_at') ?? 0);
+    }
+    return this.changedAt;
   }
 
   /** The `coverArt` id for a catalog id: a playlist's as above, any other with the badge version. */
@@ -192,10 +231,12 @@ export class CoverService {
   }
 
   /**
-   * Replaces every `coverArt` value in an API response with its versioned id. The handlers
-   * emit plain ids; the response passes through here before it is serialised.
+   * Replaces every `coverArt` value in an API response with its versioned id, and moves a
+   * playlist's `changed` to `coversChangedAt` when that is later. The handlers emit plain ids
+   * and the refresh time; the response passes through here before it is serialised.
    */
   versionCoverIds<T>(catalog: Catalog, payload: T): T {
+    let changedAt: number | null = null;
     const visit = (value: unknown): void => {
       if (Array.isArray(value)) {
         value.forEach(visit);
@@ -206,6 +247,16 @@ export class CoverService {
             record[key] = this.coverId(catalog, baseCoverId(item));
           } else {
             visit(item);
+          }
+        }
+        if (
+          typeof record.coverArt === 'string' &&
+          record.coverArt.startsWith('pl-') &&
+          typeof record.changed === 'string'
+        ) {
+          changedAt ??= this.coversChangedAt(catalog);
+          if (changedAt > Date.parse(record.changed)) {
+            record.changed = new Date(changedAt).toISOString();
           }
         }
       }
