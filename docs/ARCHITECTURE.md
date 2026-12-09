@@ -155,6 +155,14 @@ version and content hash, the playlist, the refresh (cycle id) and the size. A t
 fails to load falls back to `duotone`; one that fails to render falls back to the plain
 mosaic.
 
+Clients cache covers by their `coverArt` id, so a playlist's `coverArt` is its id plus a
+version: `pl-discover-weekly_3f9a2c1e`, an 8-digit hash of the cycle id, the template's name,
+version and content hash, and the colour override (for the plain mosaic, the badge settings).
+A new week or an edited template gives a new id, and clients fetch the new picture. The
+playlist's own `id` never changes. `getCoverArt` drops anything after the `_` of a `pl-` id,
+so a current, stale or missing version all return the current cover. Track, album and artist
+art never changes, so their ids carry no version.
+
 ## Hooks
 
 API handlers call `HookDispatcher.emit`, which renders the body and inserts one `deliveries`

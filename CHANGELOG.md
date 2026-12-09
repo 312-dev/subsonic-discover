@@ -23,6 +23,8 @@ First release.
 - Stream relay with Range support and one re-lookup of expired preview links.
 - Cover art with a PREVIEW badge, cached on disk, also for album and artist ids from earlier
   weeks.
+- Playlist `coverArt` ids carry a version, so clients fetch the new cover after a refresh or a
+  template change.
 - Playlist covers from SVG templates: `duotone` (default), `sleeve` and `mosaic` built in,
   user templates in `/data/templates`, per-playlist template and colour in `config.json`,
   `SD_COVER_TEMPLATE`, size variants for phone lists, text fitted with the template's fonts,

@@ -35,6 +35,15 @@ import { artworkAtSize } from '../preview/itunes.ts';
 import { fetchAllowed, type HostAllowlist } from '../upstream.ts';
 import { USER_AGENT } from '../version.ts';
 
+/** Separates a playlist id from the version in its `coverArt` id. Playlist ids never contain it. */
+const VERSION_SEPARATOR = '_';
+
+/** The id a `coverArt` value names: a playlist id loses its version suffix, others are kept. */
+export function baseCoverId(id: string): string {
+  const cut = id.indexOf(VERSION_SEPARATOR);
+  return id.startsWith('pl-') && cut > 0 ? id.slice(0, cut) : id;
+}
+
 const log = logger('cover');
 
 const DEFAULT_SIZE = 600;
@@ -103,11 +112,12 @@ export class CoverService {
    */
   async cover(
     catalog: Catalog,
-    id: string,
+    requestedId: string,
     requestedSize: number | undefined,
     lookup: (id: string) => Track | null,
   ): Promise<Buffer | null> {
     const size = Math.min(MAX_SIZE, Math.max(MIN_SIZE, requestedSize ?? DEFAULT_SIZE));
+    const id = baseCoverId(requestedId);
     const sources = this.sourcesFor(catalog, id, lookup);
     if (sources === null) {
       return null;
@@ -159,8 +169,33 @@ export class CoverService {
     return work;
   }
 
+  /**
+   * The `coverArt` id for a playlist: its id, `_`, and a short hash of everything that draws
+   * its picture (the refresh cycle, the template's name, version and content hash, the colour
+   * override, and for the plain mosaic the badge settings). Clients cache covers by this id,
+   * so a new week or an edited template gives them a new id to fetch. Any suffix resolves to
+   * the current cover (see `baseCoverId`).
+   */
+  playlistCoverId(catalog: Catalog, playlist: Pick<Playlist, 'id'>): string {
+    const choice = this.templateFor(playlist);
+    const parts = choice
+      ? [
+          'template',
+          choice.template.id,
+          choice.template.version,
+          choice.template.hash,
+          choice.color ?? '',
+          catalog.cycle?.id ?? 0,
+        ]
+      : ['mosaic', this.options.badge, this.options.badgePosition, catalog.cycle?.id ?? 0];
+    const version = createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 8);
+    return `${playlist.id}${VERSION_SEPARATOR}${version}`;
+  }
+
   /** The template and colour override for a playlist, or null for a plain mosaic. */
-  private templateFor(playlist: Playlist): { template: Template; color?: string } | null {
+  private templateFor(
+    playlist: Pick<Playlist, 'id'>,
+  ): { template: Template; color?: string } | null {
     const { covers, templates } = this.options;
     if (!covers || !templates) {
       return null;

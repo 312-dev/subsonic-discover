@@ -9,7 +9,7 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 
 import { createApp, type App } from '../src/app.ts';
-import { loadConfig } from '../src/config.ts';
+import { loadConfig, type Config } from '../src/config.ts';
 import { setLogSink } from '../src/log.ts';
 import {
   AUDIO_BYTES,
@@ -31,6 +31,7 @@ let world: FakeWorld;
 let app: App;
 let base = '';
 let dataDir = '';
+let appConfig: Config;
 
 const auth = 'u=alice&p=sesame&v=1.16.1&c=test';
 
@@ -85,6 +86,7 @@ before(async () => {
       SD_EARLIER_PICKS: '5',
     }),
   );
+  appConfig = config;
   app = createApp(config, { background: false, walkOptions: { pauseMs: 0, failurePauseMs: 0 } });
   const port = await app.listen();
   base = `http://127.0.0.1:${port}`;
@@ -420,6 +422,56 @@ test('every coverArt id the API emits resolves to an image', async () => {
   firstWalkCovers = [...ids];
 });
 
+/** Playlist id to emitted coverArt id, from getPlaylists on a server. */
+async function playlistCovers(server = base): Promise<Map<string, string>> {
+  const response = await fetch(`${server}/rest/getPlaylists?${auth}&f=json`);
+  const body = (await response.json()) as Json;
+  const list = body['subsonic-response'].playlists.playlist as Array<{
+    id: string;
+    coverArt: string;
+  }>;
+  return new Map(list.map((playlist) => [playlist.id, playlist.coverArt]));
+}
+
+/** Another server on the same data, as after a restart, optionally with other settings. */
+async function sameData(change: Partial<Config> = {}): Promise<{ app: App; base: string }> {
+  const other = createApp({ ...appConfig, ...change }, { background: false });
+  const port = await other.listen();
+  return { app: other, base: `http://127.0.0.1:${port}` };
+}
+
+let firstPlaylistCovers = new Map<string, string>();
+
+test('playlist coverArt ids carry a version; any suffix, a stale one or none resolves', async () => {
+  const covers = await playlistCovers();
+  assert.ok(covers.size > 0);
+  for (const [id, coverArt] of covers) {
+    assert.match(id, /^pl-[a-z0-9-]+$/, 'the playlist id itself has no suffix');
+    assert.match(coverArt, new RegExp(`^${id}_[0-9a-f]{8}$`));
+    for (const asked of [coverArt, id, `${id}_00000000`, `${id}_old`]) {
+      assert.equal(await coverStatus(asked, '126'), '200 image/jpeg', `getCoverArt id=${asked}`);
+    }
+  }
+  // The same picture after a restart keeps the same id.
+  const restarted = await sameData();
+  try {
+    assert.deepEqual(await playlistCovers(restarted.base), covers);
+  } finally {
+    await restarted.app.close();
+  }
+  // Another template draws another picture, so every playlist gets a new id.
+  const sleeve = await sameData({ covers: { ...appConfig.covers, template: 'sleeve' } });
+  try {
+    const changed = await playlistCovers(sleeve.base);
+    for (const [id, coverArt] of covers) {
+      assert.notEqual(changed.get(id), coverArt, `${id} after a template change`);
+    }
+  } finally {
+    await sleeve.app.close();
+  }
+  firstPlaylistCovers = covers;
+});
+
 test('rating 1 blocks the song; a second refresh never repeats and changes the song count', async () => {
   const before = app.catalog.songCount;
   const firstIds = new Set(
@@ -440,6 +492,14 @@ test('rating 1 blocks the song; a second refresh never repeats and changes the s
   assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM stars').get()?.n, 3);
 
   const stats = await app.refresh.start('test-2');
+  // A new cycle draws new playlist covers (lead art and date), so their ids change.
+  const covers = await playlistCovers();
+  assert.ok(firstPlaylistCovers.size > 0);
+  for (const [id, coverArt] of firstPlaylistCovers) {
+    if (covers.has(id)) {
+      assert.notEqual(covers.get(id), coverArt, `${id} after a refresh`);
+    }
+  }
   assert.notEqual(stats.songCount, before);
   assert.equal(app.catalog.songCount, stats.songCount);
 

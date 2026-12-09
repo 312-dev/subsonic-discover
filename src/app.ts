@@ -489,7 +489,7 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         fail(ErrorCode.NotFound, `Method not supported: ${method}`);
         return;
       }
-      const ctx: ApiContext = { db, catalog, config, hooks, lb: services.lb, user, params };
+      const ctx: ApiContext = { db, catalog, config, hooks, lb: services.lb, covers, user, params };
       const { body, contentType } = okBody(handler(ctx), format);
       send(res, 200, contentType, body);
     } catch (error) {

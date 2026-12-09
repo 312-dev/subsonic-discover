@@ -26,6 +26,11 @@ includes the template's version and a hash of its manifest and SVGs, the playlis
 that built it, and the size, so a new refresh or an edited template draws a new cover. Covers
 are drawn on first request; two requests for the same cover share one render.
 
+The playlist's `coverArt` value carries a version made from the same things (for example
+`pl-discover-weekly_3f9a2c1e`), so clients that cache covers by id fetch the new picture after
+a refresh or a template change. `getCoverArt` serves the current cover for any version of the
+id, an old one or none.
+
 ## Choosing a template
 
 | Setting                                                   | Effect                                                     |
@@ -403,8 +408,8 @@ node dist/cli.js cover --template stamp --playlist discover-weekly --out weekly.
 SD_COVER_TEMPLATE=stamp
 ```
 
-Clients cache cover art themselves; a client may need its image cache cleared (or the next
-refresh) before it shows the new design.
+Changing the template changes every playlist's `coverArt` id, so clients show the new design
+at their next sync.
 
 ## Command line
 
