@@ -59,7 +59,12 @@ and deliver hook events.
    on the match key, then one batched metadata call adds MBIDs, ISRCs, Apple Music links and
    genre tags.
 5. **Filters.** Holiday (unless `SD_EXCLUDE_HOLIDAY=false`), blocked, owned, heard and
-   already-offered candidates are dropped.
+   already-offered candidates are dropped. "Already offered" means first offered more than
+   `SD_OFFER_WINDOW_DAYS` (6) days ago: six, not seven, so a weekly refresh that starts a little
+   early still counts last week's offers as old, while any rebuild within the week offers the
+   same tracks again. Earlier picks draws from the previous cycle's tracks regardless of the
+   window; after a rebuild in the same week, those are this week's tracks the new build did
+   not use.
 6. **Genres.** Your top artists' tags, weighted by listen count, rank genre buckets. For each
    bucket the candidates are topped up from similar artists and ListenBrainz tag radio. A
    record's bucket is that of its strongest curated tag per scope (recording 3, release group
@@ -205,7 +210,7 @@ failed rows. See
 | `tracks`                                 | every track ever offered, with preview URL and metadata |
 | `cycles`                                 | one row per refresh: status, timing, stats              |
 | `playlists`, `playlist_entries`          | the playlists of each cycle                             |
-| `offered`                                | match keys already offered (never repeated)             |
+| `offered`                                | match keys and when first offered (not repeated later)  |
 | `heard`, `listen_state`                  | the listen index and the walk position                  |
 | `plays`, `stars`, `ratings`, `blocklist` | user actions                                            |
 | `preview_cache`                          | resolver hits and misses with expiry                    |

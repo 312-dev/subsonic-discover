@@ -4,7 +4,7 @@
  *   1. owned index from the library server (optional)
  *   2. heard index from ListenBrainz history (incremental)
  *   3. candidates from every source, hydrated and merged
- *   4. filters: blocked, owned, heard, offered before (never repeat)
+ *   4. filters: blocked, owned, heard, offered in an earlier week (outside SD_OFFER_WINDOW_DAYS)
  *   5. playlists, resolving previews lazily
  *   6. one transaction writes tracks, playlists and the never-repeat keys, and un-stars
  *      starred tracks that are now in the library
@@ -204,9 +204,22 @@ export function isRetryable(error: unknown): boolean {
   return !(error instanceof RefreshBusyError || error instanceof RefreshFinalError);
 }
 
-/** Match keys that must never be offered again: blocked songs and earlier offers. */
-function keySet(db: Db, table: 'blocklist' | 'offered'): Set<string> {
-  const rows = db.prepare(`SELECT match_key FROM ${table}`).all() as Array<{ match_key: string }>;
+/** Match keys of blocked songs. */
+function blockedKeys(db: Db): Set<string> {
+  const rows = db.prepare('SELECT match_key FROM blocklist').all() as Array<{ match_key: string }>;
+  return new Set(rows.map((row) => row.match_key));
+}
+
+/**
+ * Match keys of songs first offered more than `windowDays` days ago, which are not offered
+ * again. A song first offered within the window may be: a second refresh in the same week
+ * rebuilds that week instead of replacing it. The first-offer time is kept (`INSERT OR
+ * IGNORE` on the match key), so offering a song again does not extend its window.
+ */
+function offeredKeys(db: Db, windowDays: number, now: number): Set<string> {
+  const rows = db
+    .prepare('SELECT match_key FROM offered WHERE offered_at < ?')
+    .all(now - windowDays * 86_400_000) as Array<{ match_key: string }>;
   return new Set(rows.map((row) => row.match_key));
 }
 
@@ -442,8 +455,8 @@ export class RefreshJob {
     const sourceFailures = warnings.length - warningsBefore;
 
     // 4. Filters.
-    const blocked = keySet(db, 'blocklist');
-    const offered = keySet(db, 'offered');
+    const blocked = blockedKeys(db);
+    const offered = offeredKeys(db, config.offerWindowDays, Date.now());
     const filtered = { blocked: 0, owned: 0, heard: 0, offered: 0, excluded: 0 };
     const holiday = (candidate: Candidate): boolean =>
       config.excludeHoliday &&

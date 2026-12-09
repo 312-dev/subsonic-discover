@@ -36,7 +36,8 @@ starring one can add it to a wishlist through a webhook.
 - **Genre playlists** named `Discover: <Genre>` for your top genres, or for a list you choose.
 - **Weekly Exploration** mirrored from ListenBrainz, and **Earlier picks**: last week's tracks
   you did not play.
-- **Never repeats**: a track offered once is never offered again, and nothing you have
+- **Never repeats**: a track offered in an earlier week is never offered again (a second
+  refresh within `SD_OFFER_WINDOW_DAYS`, 6, rebuilds the same week), and nothing you have
   listened to (on ListenBrainz or here) or own (on your own Subsonic server) is offered.
 - **Previews stream through the server** with Range support, so seeking works and the client
   never talks to Apple directly.
@@ -289,6 +290,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_REFRESH_DAY`                                                                                          | `mon`                  | `mon`..`sun`, `0`..`6` (0 is Sunday) or `daily`.                               |
 | `SD_REFRESH_HOUR`                                                                                         | `5`                    | Hour of the refresh, local time (`TZ`).                                        |
 | `SD_REFRESH_ON_START`                                                                                     | `true`                 | Refresh at start when there is no catalog or a run was missed.                 |
+| `SD_OFFER_WINDOW_DAYS`                                                                                    | `6`                    | Days a first offer may repeat (a rebuild that week); later, never again.       |
 | `SD_OWNED_SWEEP_MINUTES`                                                                                  | `60`                   | Minutes between library reads that drop bought tracks; `0` turns it off.       |
 | `SD_PLAYLIST_SIZE`                                                                                        | `30`                   | Tracks in Discover Weekly.                                                     |
 | `SD_MAX_PER_ARTIST`                                                                                       | `2`                    | Most tracks per artist in a playlist.                                          |
@@ -416,7 +418,7 @@ Deezer fallback is subject to Deezer's API terms.
 | Fewer genre playlists than expected                | A genre needs `SD_GENRE_MIN_TRACKS` playable tracks; lower it, or set `minTracks` on its playlist.                                                                                                                                                                                                               |
 | "ListenBrainz popularity needs a token" in the log | Artist top tracks come from an iTunes artist search instead. Set `SD_LISTENBRAINZ_TOKEN` to use ListenBrainz's data.                                                                                                                                                                                             |
 | Client does not pick up the new week               | Make sure periodic sync is on; the song count changes on every refresh.                                                                                                                                                                                                                                          |
-| Playback fails for one track                       | Its preview link expired and a fresh lookup found nothing; the log says which. Tracks are never offered twice, so it does not come back.                                                                                                                                                                         |
+| Playback fails for one track                       | Its preview link expired and a fresh lookup found nothing; the log says which. A track is not offered again in a later week, so it does not come back.                                                                                                                                                           |
 | Hook not called                                    | `node dist/cli.js deliveries --failed` shows the status and error of each attempt.                                                                                                                                                                                                                               |
 | Wrong refresh time                                 | Set `TZ`, for example `TZ=Europe/Berlin`.                                                                                                                                                                                                                                                                        |
 

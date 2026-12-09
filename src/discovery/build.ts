@@ -77,7 +77,7 @@ export interface BuildInput {
   resolve: (candidate: Candidate) => Promise<Track | null>;
   /**
    * False when a resolved track must not be offered: blocked, owned, heard, or (for new picks,
-   * not for the Earlier picks tail) offered in a previous cycle.
+   * not for the Earlier picks tail) first offered before the offer window (an earlier week).
    */
   accept: (track: Track, use: 'new' | 'earlier') => boolean;
   /** Extra candidates for a genre bucket. */

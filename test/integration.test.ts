@@ -605,6 +605,8 @@ test('rating 1 blocks the song; a second refresh never repeats and changes the s
   await api('star', `albumId=${albumOwner.albumId}&artistId=${albumOwner.artistId}`);
   assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM stars').get()?.n, 3);
 
+  // A week later: the first week's offers are now outside SD_OFFER_WINDOW_DAYS.
+  app.db.prepare('UPDATE offered SET offered_at = offered_at - ?').run(7 * 86_400_000);
   const stats = await app.refresh.start('test-2');
   // A new cycle draws new playlist covers (lead art and date), so their ids change.
   const covers = await playlistCovers();

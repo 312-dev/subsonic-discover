@@ -15,7 +15,7 @@ First release.
   index from your own Subsonic server.
 - Playlists: Discover Weekly, genre playlists (your top genres, a fixed list, or playlist
   definitions of genres and years), Weekly Exploration, Earlier
-  picks. Tracks are never offered twice, and every refresh changes the song count so clients
+  picks. Tracks are not offered again in a later week, and every refresh changes the song count so clients
   that compare it resync.
 - iTunes preview lookup by Apple Music id or search with version rejection, cached, rate
   limited; optional Deezer fallback.
