@@ -685,6 +685,13 @@ export class RefreshJob {
       expandGenre: async (bucket) => {
         const extra = await expandGenre(ctx, genres, bucket);
         const kept = extra.filter((candidate) => keep(candidate, false));
+        const bySource = (list: Candidate[], prefix: string) =>
+          list.filter((candidate) => candidate.source.startsWith(prefix)).length;
+        log.info('genre expansion kept after heard, owned and offered', {
+          bucket,
+          personal: `${bySource(kept, 'genre-artists:')}/${bySource(extra, 'genre-artists:')}`,
+          radio: `${bySource(kept, 'genre-radio:')}/${bySource(extra, 'genre-radio:')}`,
+        });
         await services.resolver.prefetch(kept);
         return kept;
       },

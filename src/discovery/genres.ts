@@ -119,6 +119,9 @@ export async function expandGenre(
 ): Promise<Candidate[]> {
   const out: Candidate[] = [];
   const seeds = (genres.seeds.get(bucket) ?? []).slice(0, SEEDS_PER_GENRE);
+  if (seeds.length === 0) {
+    log.info('genre artists', { bucket, seeds: 0 });
+  }
   if (seeds.length > 0) {
     try {
       const seedMbids = seeds.map((seed) => seed.mbid);
@@ -133,9 +136,17 @@ export async function expandGenre(
         similar.map((artist) => ({ mbid: artist.artist_mbid, name: artist.name })),
         `genre-artists:${bucket}`,
       );
-      out.push(
-        ...tracks.filter((candidate) => candidateBucket(candidate, ctx.vocabulary) === bucket),
+      const inBucket = tracks.filter(
+        (candidate) => candidateBucket(candidate, ctx.vocabulary) === bucket,
       );
+      out.push(...inBucket);
+      log.info('genre artists', {
+        bucket,
+        seeds: seeds.length,
+        similarArtists: similar.length,
+        tracks: tracks.length,
+        inBucket: inBucket.length,
+      });
     } catch (error) {
       log.warn('similar-artist expansion failed', { bucket, error });
     }
@@ -158,9 +169,11 @@ export async function expandGenre(
         .filter((candidate) => !hasExcludedGenre(candidate.tags));
       // A genre that hangs on a year is decided with the year the song first came out.
       await confirmYears(ctx, found);
-      out.push(
-        ...found.filter((candidate) => candidateBucket(candidate, ctx.vocabulary) === bucket),
+      const inBucket = found.filter(
+        (candidate) => candidateBucket(candidate, ctx.vocabulary) === bucket,
       );
+      out.push(...inBucket);
+      log.info('genre tag radio', { bucket, tag, tracks: found.length, inBucket: inBucket.length });
     } catch (error) {
       log.warn('tag radio failed', { bucket, tag, error });
     }
