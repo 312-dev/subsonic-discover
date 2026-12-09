@@ -48,12 +48,41 @@ import { artistVariants, normalizeName } from './normalize.ts';
 
 const log = logger('sources');
 
-const SIMILARITY_SEED_COUNT = 5;
-const PEER_COUNT = 8;
-const PEER_TRACK_COUNT = 50;
+/**
+ * How deep the lanes reach. Each value is what one request returns, so a deeper lane costs
+ * metadata lookups (75 recordings a request) and nothing per extra track otherwise.
+ */
+export interface LaneDepth {
+  /** Collaborative-filtering recommendations (ListenBrainz returns at most 1,000). */
+  recommendations: number;
+  /** Similar users whose month's top recordings are a lane each (ListenBrainz lists 25). */
+  peers: number;
+  /** Top recordings per similar user. */
+  peerTracks: number;
+  /** Recordings that seed the similar-recordings lane. */
+  similaritySeeds: number;
+}
+
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+
+/**
+ * Lane depths for `slots` playlist places (Discover Weekly and the genre playlists). Most
+ * candidates are dropped as already heard (about 70 percent of the pool for a listener with a
+ * long history), so the pool is sized at several times the slots: recommendations 5 per slot,
+ * a similar user per 10 slots taking a track per 2 slots, a similarity seed per 30. Each stays
+ * between the depth used before (200, 8, 50, 5) and what the endpoint returns. Settings
+ * override any value.
+ */
+export function laneDepth(slots: number, overrides: Partial<LaneDepth> = {}): LaneDepth {
+  return {
+    recommendations: overrides.recommendations ?? clamp(slots * 5, 200, 1000),
+    peers: overrides.peers ?? clamp(Math.ceil(slots / 10), 8, 25),
+    peerTracks: overrides.peerTracks ?? clamp(Math.ceil(slots / 2), 50, 200),
+    similaritySeeds: overrides.similaritySeeds ?? clamp(Math.ceil(slots / 30), 5, 10),
+  };
+}
 const MISSED_YEARS = 2;
 const TOP_ARTIST_COUNT = 40;
-const RECOMMENDATION_COUNT = 200;
 const ARTIST_MBID_LOOKUP_COUNT = 1000;
 const FRESH_RELEASE_COUNT = 10;
 /** Artists expanded into tracks per artist lane, and tracks taken per artist. */
@@ -64,6 +93,8 @@ export interface GatherContext {
   lb: ListenBrainzClient;
   /** The genre definitions; the shipped ones when not given. */
   vocabulary?: Vocabulary;
+  /** How deep the lanes reach; when not given, the shallowest (`laneDepth(0)`). */
+  depth?: LaneDepth;
   /**
    * First-release years of recordings, by MBID (null when not known), for `confirmYears`;
    * a refresh answers from its cache and MusicBrainz.
@@ -279,6 +310,7 @@ function mergeTags(a: Candidate['tags'], b: Candidate['tags']): Candidate['tags'
 
 export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
   const { lb, user } = ctx;
+  const depth = ctx.depth ?? laneDepth(0);
   log.info('gathering candidates', { user });
 
   const [
@@ -300,7 +332,7 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
       [],
     ),
     safe(ctx, 'top recordings', () => lb.topRecordings(user, 'month', 20), []),
-    safe(ctx, 'recommendations', () => lb.recommendations(user, RECOMMENDATION_COUNT), []),
+    safe(ctx, 'recommendations', () => lb.recommendations(user, depth.recommendations), []),
     safe(ctx, 'fresh releases', () => lb.freshReleases(user), []),
     safe(ctx, 'similar users', () => lb.similarUsers(user), []),
     safe(
@@ -368,7 +400,7 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
   // Similar recordings, seeded from five spread top recordings.
   const recordingSeeds = spread(
     topRecordings.map((recording) => recording.recording_mbid).filter(isMbid),
-    SIMILARITY_SEED_COUNT,
+    depth.similaritySeeds,
   );
   const similarRecordings = rankSimilar(
     (await safe(ctx, 'similar recordings', () => lb.similarRecordings(recordingSeeds), [])).filter(
@@ -379,13 +411,13 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
 
   // Similar listeners: one lane per peer so the interleave alternates between them. Tracks
   // ListenBrainz could not map are dropped, because the children's-music check needs an MBID.
-  const peers = similarUsers.slice(0, PEER_COUNT);
+  const peers = similarUsers.slice(0, depth.peers);
   const peerLanes: Candidate[][] = [];
   for (const [index, peer] of peers.entries()) {
     const stats = await safe(
       ctx,
       `peer ${index + 1}`,
-      () => lb.topRecordings(peer.user_name, 'month', PEER_TRACK_COUNT),
+      () => lb.topRecordings(peer.user_name, 'month', depth.peerTracks),
       [],
     );
     peerLanes.push(
@@ -429,12 +461,12 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
   // Similar artists, seeded from both the month and the whole history.
   const month = spread(
     topArtists.filter((artist) => artist.artist_mbid),
-    Math.ceil(SIMILARITY_SEED_COUNT / 2),
+    Math.ceil(depth.similaritySeeds / 2),
   );
   const monthMbids = new Set(month.map((artist) => artist.artist_mbid));
   const allTime = spread(
     topArtistsAllTime.filter((artist) => artist.artist_mbid && !monthMbids.has(artist.artist_mbid)),
-    SIMILARITY_SEED_COUNT - month.length,
+    depth.similaritySeeds - month.length,
   );
   const artistSeeds = [...month, ...allTime].map((artist) => artist.artist_mbid as string);
   const similarArtists = pickSimilarArtists(
@@ -463,7 +495,7 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
     }
     cornerGenres.add(genre);
     cornerSeeds.push(mbid);
-    if (cornerSeeds.length >= SIMILARITY_SEED_COUNT) {
+    if (cornerSeeds.length >= depth.similaritySeeds) {
       break;
     }
   }
@@ -484,7 +516,7 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
   // Related bands through shared members (MusicBrainz, one request per second).
   const relatedSeeds = spread(
     topArtistsAllTime.filter((artist) => artist.artist_mbid),
-    SIMILARITY_SEED_COUNT,
+    depth.similaritySeeds,
   ).map((artist) => ({ mbid: artist.artist_mbid as string, name: artist.artist_name }));
   const relatedBands = (
     await safe(ctx, 'related bands', () => ctx.mb.relatedBands(relatedSeeds), [])

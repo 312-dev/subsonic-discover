@@ -30,6 +30,7 @@ import {
   confirmYears,
   gatherCandidates,
   hydrate,
+  laneDepth,
   type GatherContext,
 } from './discovery/sources.ts';
 import { eligibleReleases, newReleaseCandidates } from './discovery/new-releases.ts';
@@ -535,7 +536,20 @@ export class RefreshJob {
     // 3. Candidates.
     signal.throwIfAborted();
     this.phase = 'candidates';
+    // Pool depth follows the places the playlists ask for: Discover Weekly and the genre
+    // playlists (new releases and Weekly Exploration have sources of their own).
+    const slots =
+      config.playlistSize +
+      config.genrePlaylists.reduce(
+        (sum, spec) =>
+          sum +
+          (spec.kind === 'genre' ? spec.size : spec.kind === 'auto' ? spec.size * spec.count : 0),
+        0,
+      );
+    const depth = laneDepth(slots, config.laneDepth);
+    log.info('lane depth', { slots, ...depth });
     const ctx: GatherContext = {
+      depth,
       vocabulary: config.vocabulary,
       firstReleaseYears: (mbids) => firstReleaseYears(db, services.mb, mbids),
       lb: services.lb,

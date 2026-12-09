@@ -108,6 +108,13 @@ export interface Config {
    * that it is never offered again. 0 bars every earlier offer.
    */
   offerWindowDays: number;
+  /** Lane depths set by hand; the rest are sized from the playlists (see `laneDepth`). */
+  laneDepth: {
+    recommendations?: number;
+    peers?: number;
+    peerTracks?: number;
+    similaritySeeds?: number;
+  };
   /** Share of a preview, 0 to 100, a client must play for the server to count it played. */
   playedPercent: number;
   /** Minutes between owned sweeps (bought tracks leave the playlists); 0 turns it off. */
@@ -179,6 +186,10 @@ export const ENV_VARS = [
   'SD_OWNED_SWEEP_MINUTES',
   'SD_OFFER_WINDOW_DAYS',
   'SD_PLAYED_PERCENT',
+  'SD_RECOMMENDATIONS',
+  'SD_PEERS',
+  'SD_PEER_TRACKS',
+  'SD_SIMILARITY_SEEDS',
   'SD_PLAYLIST_SIZE',
   'SD_MAX_PER_ARTIST',
   'SD_GENRE_MODE',
@@ -267,6 +278,11 @@ class Reader {
       throw new ConfigError(`${key} must be between ${min} and ${max}, got ${parsed}`);
     }
     return parsed;
+  }
+
+  /** A whole number in range, or null when the variable is not set. */
+  optionalInt(key: EnvName, min: number, max: number): number | null {
+    return this.raw(key) === undefined ? null : this.int(key, 0, min, max);
   }
 
   bool(key: EnvName, fallback: boolean): boolean {
@@ -764,6 +780,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ownedSweepMinutes: read.int('SD_OWNED_SWEEP_MINUTES', 60, 0, 10_080),
     offerWindowDays: read.int('SD_OFFER_WINDOW_DAYS', 6, 0, 365),
     playedPercent: read.int('SD_PLAYED_PERCENT', 50, 0, 100),
+    laneDepth: Object.fromEntries(
+      (
+        [
+          ['recommendations', read.optionalInt('SD_RECOMMENDATIONS', 1, 1000)],
+          ['peers', read.optionalInt('SD_PEERS', 1, 25)],
+          ['peerTracks', read.optionalInt('SD_PEER_TRACKS', 1, 1000)],
+          ['similaritySeeds', read.optionalInt('SD_SIMILARITY_SEEDS', 1, 25)],
+        ] as const
+      ).filter(([, value]) => value !== null),
+    ),
 
     playlistSize: read.int('SD_PLAYLIST_SIZE', 30, 1, 500),
     maxPerArtist: read.int('SD_MAX_PER_ARTIST', 2, 1, 50),
