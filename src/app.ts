@@ -78,6 +78,8 @@ export interface AppOptions {
   retryDelaysMs?: number[];
   /** Delays before resuming a failed history walk (default `WALK_RETRY_MS`). */
   walkRetryDelaysMs?: number[];
+  /** The clock for play timing; tests replace it. */
+  now?: () => number;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -522,7 +524,16 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         fail(ErrorCode.NotFound, `Method not supported: ${method}`);
         return;
       }
-      const ctx: ApiContext = { db, catalog, config, hooks, lb: services.lb, user, params };
+      const ctx: ApiContext = {
+        db,
+        catalog,
+        config,
+        hooks,
+        lb: services.lb,
+        user,
+        params,
+        now: options.now ?? Date.now,
+      };
       const { body, contentType } = okBody(covers.versionCoverIds(catalog, handler(ctx)), format);
       send(res, 200, contentType, body);
     } catch (error) {

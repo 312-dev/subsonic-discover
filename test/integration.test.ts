@@ -761,7 +761,7 @@ test('a bought track leaves the playlists at the next owned sweep, not at the ne
     assert.ok(
       Date.parse(changed.get('pl-discover-weekly') ?? '') >
         Date.parse(before.get('pl-discover-weekly') ?? ''),
-      'Discover Weekly counts as changed, so clients fetch it again',
+      `Discover Weekly counts as changed, so clients fetch it again: ${before.get('pl-discover-weekly')} -> ${changed.get('pl-discover-weekly')}`,
     );
     // A second sweep finds nothing new.
     assert.deepEqual(await app.sweepOwned(), []);

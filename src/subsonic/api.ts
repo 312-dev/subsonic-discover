@@ -31,6 +31,8 @@ export interface ApiContext {
   lb: ListenBrainzClient | null;
   user: UserConfig;
   params: Params;
+  /** The time, in milliseconds; tests replace it. */
+  now: () => number;
 }
 
 type Payload = Record<string, unknown>;
@@ -402,6 +404,31 @@ function setRating(ctx: ApiContext): Payload {
   return {};
 }
 
+/** Extra time a preview may take to play, for buffering and short pauses. */
+const PLAY_GRACE_MS = 60_000;
+
+function recordPlay(ctx: ApiContext, song: Track, time: number): void {
+  ctx.db
+    .prepare('INSERT INTO plays (username, track_id, played_at) VALUES (?, ?, ?)')
+    .run(ctx.user.username, song.id, time);
+  addLocalPlay(ctx.db, song.artist, song.title);
+  emit(ctx, {
+    event: 'track.played',
+    track: trackInfo(ctx, song),
+    timestamp: Math.floor(time / 1000),
+  });
+}
+
+/**
+ * `scrobble`. A played report (`submission=true`, the default) is a play. A now-playing
+ * report (`submission=false`) starts timing the track for this user and client; the next
+ * now-playing report from them ends it, and the earlier track is a play when it ran at least
+ * SD_PLAYED_PERCENT of the preview. Nothing else is seen while a track plays: a pause counts as
+ * listening, and a stop, a closed app or the last track of a session sends nothing, so a gap
+ * longer than the preview plus `PLAY_GRACE_MS` is not counted, and a session's last track
+ * counts only by the client's own played report. One start is counted once, however it is
+ * seen. Stream requests (clients fetch the next track ahead) are never plays.
+ */
 function scrobble(ctx: ApiContext): Payload {
   const ids = ctx.params.getAll('id');
   if (ids.length === 0) {
@@ -409,25 +436,60 @@ function scrobble(ctx: ApiContext): Payload {
   }
   const times = ctx.params.getAll('time');
   const submission = ctx.params.bool('submission', true);
+  const client = ctx.params.get('c') ?? '';
+  const percent = ctx.config.playedPercent;
+  const current = () =>
+    ctx.db
+      .prepare(
+        'SELECT track_id, started_at, counted FROM now_playing WHERE username = ? AND client = ?',
+      )
+      .get(ctx.user.username, client) as
+      { track_id: string; started_at: number; counted: number } | undefined;
+  const markCounted = () =>
+    ctx.db
+      .prepare('UPDATE now_playing SET counted = 1 WHERE username = ? AND client = ?')
+      .run(ctx.user.username, client);
   for (const [index, id] of ids.entries()) {
     const song = anySong(ctx, id);
     if (!song) {
       continue;
     }
-    const time = Number(times[index]) || Date.now();
+    const now = ctx.now();
     if (submission) {
-      ctx.db
-        .prepare('INSERT INTO plays (username, track_id, played_at) VALUES (?, ?, ?)')
-        .run(ctx.user.username, id, time);
-      addLocalPlay(ctx.db, song.artist, song.title);
-      emit(ctx, {
-        event: 'track.played',
-        track: trackInfo(ctx, song),
-        timestamp: Math.floor(time / 1000),
-      });
-    } else {
-      emit(ctx, { event: 'track.nowplaying', track: trackInfo(ctx, song) });
+      const playing = current();
+      if (playing?.track_id === id) {
+        if (playing.counted) {
+          continue;
+        }
+        markCounted();
+      }
+      recordPlay(ctx, song, Number(times[index]) || now);
+      continue;
     }
+    const previous = current();
+    if (previous && !previous.counted) {
+      const elapsed = now - previous.started_at;
+      const before = anySong(ctx, previous.track_id);
+      if (
+        before &&
+        elapsed <= PREVIEW_SECONDS * 1000 + PLAY_GRACE_MS &&
+        elapsed >= (percent / 100) * PREVIEW_SECONDS * 1000
+      ) {
+        recordPlay(ctx, before, previous.started_at);
+      }
+    }
+    ctx.db
+      .prepare(
+        `INSERT INTO now_playing (username, client, track_id, started_at, counted) VALUES (?, ?, ?, ?, 0)
+         ON CONFLICT (username, client) DO UPDATE SET track_id = excluded.track_id,
+           started_at = excluded.started_at, counted = 0`,
+      )
+      .run(ctx.user.username, client, id, now);
+    if (percent === 0) {
+      markCounted();
+      recordPlay(ctx, song, now);
+    }
+    emit(ctx, { event: 'track.nowplaying', track: trackInfo(ctx, song) });
   }
   return {};
 }

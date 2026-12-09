@@ -169,7 +169,10 @@ nothing else differs. Your client sees the new week without a manual full sync.
   scrobbling a track from an earlier week (a client that has not synced yet) works the same
   way. Starring a track that is already starred fires no second hook.
 - **Scrobbles.** `scrobble` with `submission=true` (the default) records a play and fires
-  `track.played`; `submission=false` is "now playing". Streaming alone is not a play. A played
+  `track.played`; `submission=false` is "now playing". The server also counts a track as
+  played when the next now-playing report comes after `SD_PLAYED_PERCENT` (50) of the
+  preview; see [docs/CLIENTS.md](docs/CLIENTS.md) for what it can and cannot measure.
+  Streaming alone is not a play. A played
   track never comes back in a later week, Earlier picks included.
 - **Bought tracks.** With a library server configured, the library is read again every
   `SD_OWNED_SWEEP_MINUTES` (60) and tracks you have since bought leave the current playlists;
@@ -290,6 +293,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_REFRESH_DAY`                                                                                          | `mon`                  | `mon`..`sun`, `0`..`6` (0 is Sunday) or `daily`.                               |
 | `SD_REFRESH_HOUR`                                                                                         | `5`                    | Hour of the refresh, local time (`TZ`).                                        |
 | `SD_REFRESH_ON_START`                                                                                     | `true`                 | Refresh at start when there is no catalog or a run was missed.                 |
+| `SD_PLAYED_PERCENT`                                                                                       | `50`                   | Share of a preview, 0 to 100, played before the next start to count it.        |
 | `SD_OFFER_WINDOW_DAYS`                                                                                    | `6`                    | Days a first offer may repeat (a rebuild that week); later, never again.       |
 | `SD_OWNED_SWEEP_MINUTES`                                                                                  | `60`                   | Minutes between library reads that drop bought tracks; `0` turns it off.       |
 | `SD_PLAYLIST_SIZE`                                                                                        | `30`                   | Tracks in Discover Weekly.                                                     |

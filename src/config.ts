@@ -108,6 +108,8 @@ export interface Config {
    * that it is never offered again. 0 bars every earlier offer.
    */
   offerWindowDays: number;
+  /** Share of a preview, 0 to 100, a client must play for the server to count it played. */
+  playedPercent: number;
   /** Minutes between owned sweeps (bought tracks leave the playlists); 0 turns it off. */
   ownedSweepMinutes: number;
 
@@ -176,6 +178,7 @@ export const ENV_VARS = [
   'SD_REFRESH_ON_START',
   'SD_OWNED_SWEEP_MINUTES',
   'SD_OFFER_WINDOW_DAYS',
+  'SD_PLAYED_PERCENT',
   'SD_PLAYLIST_SIZE',
   'SD_MAX_PER_ARTIST',
   'SD_GENRE_MODE',
@@ -760,6 +763,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     refreshOnStart: read.bool('SD_REFRESH_ON_START', true),
     ownedSweepMinutes: read.int('SD_OWNED_SWEEP_MINUTES', 60, 0, 10_080),
     offerWindowDays: read.int('SD_OFFER_WINDOW_DAYS', 6, 0, 365),
+    playedPercent: read.int('SD_PLAYED_PERCENT', 50, 0, 100),
 
     playlistSize: read.int('SD_PLAYLIST_SIZE', 30, 1, 500),
     maxPerArtist: read.int('SD_MAX_PER_ARTIST', 2, 1, 50),

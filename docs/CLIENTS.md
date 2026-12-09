@@ -36,14 +36,24 @@ stream, scrobble and star. Setup steps are in the README. Notes:
   provider keeps previews out of the library while the Discover playlists stay playable.
 - Ratings: one star blocks the track. Symfonium sends `setRating` for star ratings, and
   `star`/`unstar` for the heart.
-- A played report (`scrobble` with `submission=true`) counts as a listen: the track is treated
-  as heard and never comes back in a later week's playlists, Earlier picks included. A
-  now-playing report and a stream request do not count; Symfonium fetches the next track's
-  audio ahead of time, so a stream says nothing about listening.
-- Symfonium sends the played report when the track changes or ends, and only when it played
-  for at least "Min. play percentage before marking as played" (Settings, Playback, Mixes,
-  progress and history). The default is 95%, about 28 s of a 30 second preview. The lowest
-  value is 20%, 6 seconds; set it there to count a short listen. Measured on 16.0.0B8.
+- **What counts as listened.** A played track is treated as heard and never comes back in a
+  later week's playlists, Earlier picks included. The server decides "played" itself:
+  - a client's played report (`scrobble` with `submission=true`) always counts;
+  - otherwise the server times each track from its now-playing report (`submission=false`) to
+    the next now-playing report from the same user and client (the `c` parameter), and counts
+    it when that reaches `SD_PLAYED_PERCENT` (default 50) of the 30 second preview. `0` counts
+    every start; `100` only a track played to its end.
+  - Stream requests never count: Symfonium fetches the next track's audio ahead of time.
+- **What the server cannot see.** Symfonium sends nothing on pause, resume, stop, seek or when
+  the app is closed, and a skip back that restarts the same track sends no new now-playing
+  report (measured on 16.0.0B8). So a pause counts as listening; a gap between two starts
+  longer than the preview plus a minute is not counted (it may be a stop and a later
+  session); and the last track of a session, which no later start closes, counts only by the
+  client's own played report.
+- Symfonium's own played report is sent when the track changes or ends, if it played for at
+  least "Min. play percentage before marking as played" (Settings, Playback, Mixes, progress
+  and history): 95% by default, 20% at least. The server's measurement makes that setting
+  matter only for the last track of a session.
 
 ## Feishin
 

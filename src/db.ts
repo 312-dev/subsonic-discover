@@ -149,6 +149,17 @@ const MIGRATIONS: string[] = [
   CREATE INDEX tracks_album ON tracks (album_id);
   CREATE INDEX tracks_artist ON tracks (artist_id);
   `,
+  // The track each user's client last reported as playing, to time how long it played.
+  `
+  CREATE TABLE now_playing (
+    username TEXT NOT NULL,
+    client TEXT NOT NULL,
+    track_id TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    counted INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (username, client)
+  );
+  `,
 ];
 
 /**
