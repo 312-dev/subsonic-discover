@@ -56,6 +56,10 @@ export type GenrePlaylistSpec =
       /** May repeat tracks that earlier genre playlists hold, without reserving its own. */
       shared: boolean;
       color: string | null;
+      /** Seeds for each personal lane that widens it (your top recordings and artists in it). */
+      seeds: number;
+      /** Whether ListenBrainz tag radio may fill what the personal lanes leave. */
+      tagRadio: boolean;
     }
   | { kind: 'auto'; count: number; size: number; minTracks: number }
   | {
@@ -101,8 +105,11 @@ export interface BuildInput {
   accept: (track: Track, use: 'new' | 'earlier') => boolean;
   /** New releases, in playlist order, for a `newReleases` playlist (see new-releases.ts). */
   newReleases?: Candidate[];
-  /** Extra candidates for a genre bucket. */
-  expandGenre: (bucket: string) => Promise<Candidate[]>;
+  /** Extra candidates for a genre bucket, personal lanes first, tag radio last if allowed. */
+  expandGenre: (
+    bucket: string,
+    options?: { seeds: number; tagRadio: boolean },
+  ) => Promise<Candidate[]>;
   /**
    * The release year of a candidate's preview when it is already cached, else null. It is
    * read without a network call. ListenBrainz often dates a single by a later reissue, and the
@@ -216,9 +223,9 @@ async function makeGenrePlaylist(
     if (tracks.length >= spec.size) {
       break;
     }
-    const extra = (await input.expandGenre(genre)).filter((candidate) =>
-      inYears(yearOf(candidate, input), spec.years),
-    );
+    const extra = (
+      await input.expandGenre(genre, { seeds: spec.seeds, tagRadio: spec.tagRadio })
+    ).filter((candidate) => inYears(yearOf(candidate, input), spec.years));
     tracks = tracks.concat(
       await fill(own, extra, spec.size - tracks.length, maxPerArtist, input, genre),
     );
@@ -442,6 +449,8 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
           minTracks: spec.minTracks,
           shared: false,
           color: null,
+          seeds: 5,
+          tagRadio: true,
         },
         picker,
         input,

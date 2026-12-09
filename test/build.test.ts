@@ -338,6 +338,8 @@ const genrePlaylist = (
   minTracks: 1,
   shared: false,
   color: null,
+  seeds: 5,
+  tagRadio: true,
   ...extra,
 });
 
@@ -407,4 +409,15 @@ test('a year range keeps only records of those years; too few tracks is no playl
   ]);
   const tooFew = await genreRun([{ ...seventies, minTracks: 3 }], candidates);
   assert.equal(tooFew.has('pl-seventies'), false);
+});
+
+test("a genre playlist's seeds and tag radio setting reach its expansion", async () => {
+  const asked: unknown[] = [];
+  await genreRun([genrePlaylist(['Rock'], { seeds: 2, tagRadio: false })], [], {
+    expandGenre: async (bucket, options) => {
+      asked.push([bucket, options]);
+      return [];
+    },
+  });
+  assert.deepEqual(asked, [['Rock', { seeds: 2, tagRadio: false }]]);
 });

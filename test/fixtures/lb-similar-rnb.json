@@ -1,0 +1,2816 @@
+{
+  "similar": [
+    {
+      "recording_mbid": "2f82aad5-728a-4094-b266-a201e065390d",
+      "recording_name": "A Change Is Gonna Come",
+      "artist_credit_name": "Sam Cooke",
+      "artist_credit_mbids": null,
+      "release_name": "Ain’t That Good News",
+      "release_mbid": "f9bfd0bf-0432-43b5-9001-f1e2003ef39d",
+      "caa_id": 19922831749,
+      "caa_release_mbid": "e3038485-8585-4169-9060-916ee5611d74",
+      "score": 34,
+      "reference_mbid": "b14c5f92-8bcf-4764-8021-f5aa4ab42268"
+    },
+    {
+      "recording_mbid": "4855f9bc-1189-4915-aeba-1871cf6016c9",
+      "recording_name": "Respect",
+      "artist_credit_name": "Aretha Franklin",
+      "artist_credit_mbids": null,
+      "release_name": "I Never Loved a Man the Way I Love You",
+      "release_mbid": "9097f746-5073-4768-a5d6-ae1a1c51cdf7",
+      "caa_id": 26503165857,
+      "caa_release_mbid": "dab4a1dc-e7d1-4e8b-b39a-5573a310f974",
+      "score": 31,
+      "reference_mbid": "b14c5f92-8bcf-4764-8021-f5aa4ab42268"
+    },
+    {
+      "recording_mbid": "b3384c19-483c-49ae-94d8-ec00ab56a25b",
+      "recording_name": "Let’s Stay Together",
+      "artist_credit_name": "Al Green",
+      "artist_credit_mbids": null,
+      "release_name": "Let’s Stay Together",
+      "release_mbid": "1879c89a-f739-4911-ad2b-b2fb876e6201",
+      "caa_id": 2264109941,
+      "caa_release_mbid": "8a88c9a7-f5c0-4c41-a87d-4d7415e41981",
+      "score": 27,
+      "reference_mbid": "b14c5f92-8bcf-4764-8021-f5aa4ab42268"
+    },
+    {
+      "recording_mbid": "b67ad252-5ddf-4519-aeca-5dcaac86934f",
+      "recording_name": "I Say a Little Prayer",
+      "artist_credit_name": "Aretha Franklin",
+      "artist_credit_mbids": null,
+      "release_name": "Aretha Now",
+      "release_mbid": "6ac8e882-4d1d-4c45-84ac-e1fd4c970022",
+      "caa_id": 10556248258,
+      "caa_release_mbid": "f5ebf6cf-830a-4f3e-ba83-e6f7bbfd5fec",
+      "score": 26,
+      "reference_mbid": "b14c5f92-8bcf-4764-8021-f5aa4ab42268"
+    },
+    {
+      "recording_mbid": "3442b706-8cef-4053-ab3e-dca0283c41dc",
+      "recording_name": "Ain’t No Sunshine",
+      "artist_credit_name": "Bill Withers",
+      "artist_credit_mbids": null,
+      "release_name": "Just As I Am",
+      "release_mbid": "3e9fdf77-190d-3548-9bfa-4de8f7ffdc57",
+      "caa_id": 12027277674,
+      "caa_release_mbid": "d7538ee8-0ccb-466e-9fef-67a96f7c2ec9",
+      "score": 22,
+      "reference_mbid": "b14c5f92-8bcf-4764-8021-f5aa4ab42268"
+    },
+    {
+      "recording_mbid": "1d9a8f3b-e7b7-44b0-a004-04bc62f9755b",
+      "recording_name": "Superstition",
+      "artist_credit_name": "Stevie Wonder",
+      "artist_credit_mbids": null,
+      "release_name": "Talking Book",
+      "release_mbid": "6e5d0f56-e821-4693-8754-9bd2ccccf3e9",
+      "caa_id": 4254007853,
+      "caa_release_mbid": "31137e7a-dce1-4066-9c7a-05de177f1163",
+      "score": 21,
+      "reference_mbid": "b14c5f92-8bcf-4764-8021-f5aa4ab42268"
+    },
+    {
+      "recording_mbid": "22f6a5f5-4378-4e61-965a-19066ec17e74",
+      "recording_name": "Soul Man",
+      "artist_credit_name": "Sam & Dave",
+      "artist_credit_mbids": null,
+      "release_name": "Soul Men",
+      "release_mbid": "cb510fae-ce2b-4198-b325-8d27ee556b7e",
+      "caa_id": 26650285291,
+      "caa_release_mbid": "5fc1eaa8-1842-4f7c-9963-6d7bb9518dc6",
+      "score": 18,
+      "reference_mbid": "b14c5f92-8bcf-4764-8021-f5aa4ab42268"
+    },
+    {
+      "recording_mbid": "ff109218-a975-4051-9b5b-2e2a55ec0126",
+      "recording_name": "Save Me",
+      "artist_credit_name": "Aretha Franklin",
+      "artist_credit_mbids": null,
+      "release_name": "I Never Loved a Man the Way I Love You",
+      "release_mbid": "9097f746-5073-4768-a5d6-ae1a1c51cdf7",
+      "caa_id": 9245863212,
+      "caa_release_mbid": "4b43b2a7-2cab-4f87-9a7e-dfc0913c39ab",
+      "score": 18,
+      "reference_mbid": "b14c5f92-8bcf-4764-8021-f5aa4ab42268"
+    },
+    {
+      "recording_mbid": "641f1382-ed05-473d-9ad5-24138b9149ba",
+      "recording_name": "Chain of Fools",
+      "artist_credit_name": "Aretha Franklin",
+      "artist_credit_mbids": null,
+      "release_name": "Lady Soul",
+      "release_mbid": "14d8da2b-95e5-338e-bcc8-850a4bd1c537",
+      "caa_id": 15463598991,
+      "caa_release_mbid": "5c9b9213-c85c-43fd-8522-de03df8e0b1d",
+      "score": 17,
+      "reference_mbid": "b14c5f92-8bcf-4764-8021-f5aa4ab42268"
+    },
+    {
+      "recording_mbid": "876d4068-4b64-4e88-9c45-b438a0f7cc01",
+      "recording_name": "Do Right Woman – Do Right Man",
+      "artist_credit_name": "Aretha Franklin",
+      "artist_credit_mbids": null,
+      "release_name": "I Never Loved a Man the Way I Love You",
+      "release_mbid": "9097f746-5073-4768-a5d6-ae1a1c51cdf7",
+      "caa_id": 9245863212,
+      "caa_release_mbid": "4b43b2a7-2cab-4f87-9a7e-dfc0913c39ab",
+      "score": 17,
+      "reference_mbid": "b14c5f92-8bcf-4764-8021-f5aa4ab42268"
+    },
+    {
+      "recording_mbid": "cfa318d3-d3ab-48e7-9b78-4f3383ed0ddd",
+      "recording_name": "Tired of Being Alone",
+      "artist_credit_name": "Al Green",
+      "artist_credit_mbids": null,
+      "release_name": "Al Green Gets Next to You",
+      "release_mbid": "1646f235-d548-3388-81ed-418e3d177f60",
+      "caa_id": 4328952557,
+      "caa_release_mbid": "793769de-0650-4fa6-8247-11cd509f4562",
+      "score": 16,
+      "reference_mbid": "b14c5f92-8bcf-4764-8021-f5aa4ab42268"
+    }
+  ],
+  "metadata": {
+    "1d9a8f3b-e7b7-44b0-a004-04bc62f9755b": {
+      "artist": {
+        "artist_credit_id": 29,
+        "artists": [
+          {
+            "area": "United States",
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "begin_year": 1950,
+            "gender": "Male",
+            "join_phrase": "",
+            "name": "Stevie Wonder",
+            "rels": {
+              "free streaming": "https://www.deezer.com/artist/268175382",
+              "lyrics": "https://genius.com/artists/Stevie-wonder",
+              "official homepage": "http://steviewonder.net/",
+              "purchase for download": "https://www.qobuz.com/us-en/interpreter/stevie-wonder/22195",
+              "social network": "https://www.tiktok.com/@steviewonder",
+              "streaming": "https://www.qobuz.com/us-en/interpreter/stevie-wonder/22195",
+              "wikidata": "https://www.wikidata.org/wiki/Q714",
+              "youtube": "https://www.youtube.com/channel/UCGD7CfG3JgZF52QpIRivV1Q"
+            },
+            "type": "Person"
+          }
+        ],
+        "name": "Stevie Wonder"
+      },
+      "recording": {
+        "first_release_date": "1972-10-27",
+        "isrcs": ["USMO17200984", "USMO10000310"],
+        "length": 266000,
+        "name": "Superstition",
+        "rels": [
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "artist_name": "Stevie Wonder",
+            "instrument": "clavinet",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "d2647ab8-3472-4c4c-8413-94975283aa06",
+            "artist_name": "Steve Madaio",
+            "instrument": "trumpet",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "artist_name": "Stevie Wonder",
+            "instrument": "drums (drum set)",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "10073dc1-4067-4777-aaba-e1c8ec83ed45",
+            "artist_name": "Trevor Lawrence",
+            "instrument": "saxophone",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "artist_name": "Stevie Wonder",
+            "instrument": "Moog",
+            "type": "instrument"
+          }
+        ],
+        "url_rels": [
+          {
+            "type": "free streaming",
+            "url": "https://www.deezer.com/track/729586072"
+          },
+          {
+            "type": "free streaming",
+            "url": "https://open.spotify.com/track/1R5CIAk6wlloVuSV0eCaau"
+          },
+          {
+            "type": "streaming",
+            "url": "https://tidal.com/track/115095017"
+          },
+          {
+            "type": "purchase for download",
+            "url": "https://music.apple.com/fr/song/1471565782"
+          },
+          {
+            "type": "streaming",
+            "url": "https://music.apple.com/fr/song/1471565782"
+          }
+        ]
+      },
+      "release": {
+        "album_artist_name": "Stevie Wonder",
+        "caa_id": 4254007853,
+        "caa_release_mbid": "31137e7a-dce1-4066-9c7a-05de177f1163",
+        "mbid": "6e5d0f56-e821-4693-8754-9bd2ccccf3e9",
+        "name": "Talking Book",
+        "release_group_mbid": "58c6d809-bfa7-3b25-acf3-a99d53402b08",
+        "year": 1986
+      },
+      "tag": {
+        "artist": [
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 3,
+            "tag": "rhythm & blues"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 1,
+            "tag": "vegan"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 3,
+            "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0",
+            "tag": "contemporary r&b"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 2,
+            "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1",
+            "tag": "pop soul"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 1,
+            "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e",
+            "tag": "motown"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 1,
+            "genre_mbid": "455f264b-db00-4716-991d-fbd32dc24523",
+            "tag": "singer-songwriter"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 1,
+            "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798",
+            "tag": "rock"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 3,
+            "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791",
+            "tag": "pop"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 4,
+            "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514",
+            "tag": "funk"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 2,
+            "tag": "film soundtrack"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 11,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "artist_mbid": "1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e",
+            "count": 1,
+            "tag": "grammy winner"
+          }
+        ],
+        "recording": [
+          {
+            "count": 3,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791",
+            "tag": "pop"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b",
+            "tag": "jazz"
+          },
+          {
+            "count": 5,
+            "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514",
+            "tag": "funk"
+          },
+          {
+            "count": 10,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 1,
+            "tag": "rhythm and blues"
+          },
+          {
+            "count": 1,
+            "tag": "rock music"
+          },
+          {
+            "count": 1,
+            "tag": "soul music"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "4bb4043a-0ee5-4b84-93fa-6ba4567a6ba0",
+            "tag": "contemporary r&b"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e",
+            "tag": "motown"
+          }
+        ],
+        "release_group": [
+          {
+            "count": 1,
+            "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798",
+            "tag": "rock"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791",
+            "tag": "pop"
+          },
+          {
+            "count": 6,
+            "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514",
+            "tag": "funk"
+          },
+          {
+            "count": 11,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 2,
+            "tag": "r b"
+          },
+          {
+            "count": 4,
+            "tag": "album rock"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1",
+            "tag": "pop soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c",
+            "tag": "smooth soul"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          }
+        ]
+      }
+    },
+    "22f6a5f5-4378-4e61-965a-19066ec17e74": {
+      "artist": {
+        "artist_credit_id": 6447,
+        "artists": [
+          {
+            "area": "United States",
+            "artist_mbid": "f1d7f1fd-8883-47e9-ad2b-e9ec9ff61aac",
+            "begin_year": 1961,
+            "end_year": 1981,
+            "join_phrase": "",
+            "name": "Sam & Dave",
+            "rels": {
+              "free streaming": "https://www.deezer.com/artist/62360",
+              "lyrics": "http://muzikum.eu/en/122-5565/sam-&lt;-dave/lyrics.html",
+              "purchase for download": "https://open.qobuz.com/artist/26687",
+              "social network": "https://www.facebook.com/pages/Sam-Dave/107966012559669",
+              "streaming": "https://tidal.com/artist/13393",
+              "wikidata": "https://www.wikidata.org/wiki/Q1545232"
+            },
+            "type": "Group"
+          }
+        ],
+        "name": "Sam & Dave"
+      },
+      "recording": {
+        "isrcs": null,
+        "length": 178000,
+        "name": "Soul Man",
+        "rels": []
+      },
+      "release": {
+        "album_artist_name": "Sam & Dave",
+        "caa_id": 26650285291,
+        "caa_release_mbid": "5fc1eaa8-1842-4f7c-9963-6d7bb9518dc6",
+        "mbid": "cb510fae-ce2b-4198-b325-8d27ee556b7e",
+        "name": "Soul Men",
+        "release_group_mbid": "e5d26a1a-9da9-3f3d-8fcb-730aec1bd4d8",
+        "year": 1989
+      },
+      "tag": {
+        "artist": [
+          {
+            "artist_mbid": "f1d7f1fd-8883-47e9-ad2b-e9ec9ff61aac",
+            "count": 1,
+            "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514",
+            "tag": "funk"
+          },
+          {
+            "artist_mbid": "f1d7f1fd-8883-47e9-ad2b-e9ec9ff61aac",
+            "count": 1,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "artist_mbid": "f1d7f1fd-8883-47e9-ad2b-e9ec9ff61aac",
+            "count": 3,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "artist_mbid": "f1d7f1fd-8883-47e9-ad2b-e9ec9ff61aac",
+            "count": 1,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "artist_mbid": "f1d7f1fd-8883-47e9-ad2b-e9ec9ff61aac",
+            "count": 1,
+            "tag": "rhythm & blues"
+          },
+          {
+            "artist_mbid": "f1d7f1fd-8883-47e9-ad2b-e9ec9ff61aac",
+            "count": 2,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          }
+        ],
+        "recording": [],
+        "release_group": [
+          {
+            "count": 2,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 1,
+            "tag": "funk soul"
+          }
+        ]
+      }
+    },
+    "2f82aad5-728a-4094-b266-a201e065390d": {
+      "artist": {
+        "artist_credit_id": 1344,
+        "artists": [
+          {
+            "area": "United States",
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "begin_year": 1931,
+            "end_year": 1964,
+            "gender": "Male",
+            "join_phrase": "",
+            "name": "Sam Cooke",
+            "rels": {
+              "free streaming": "https://www.deezer.com/artist/900",
+              "lyrics": "http://muzikum.eu/en/122-6132/sam-cooke/lyrics.html",
+              "purchase for download": "https://www.qobuz.com/us-en/interpreter/sam-cooke/47405",
+              "social network": "https://www.facebook.com/SamCooke",
+              "streaming": "https://www.qobuz.com/us-en/interpreter/sam-cooke/47405",
+              "wikidata": "https://www.wikidata.org/wiki/Q295919"
+            },
+            "type": "Person"
+          }
+        ],
+        "name": "Sam Cooke"
+      },
+      "recording": {
+        "isrcs": ["USA176420220", "USA171520017"],
+        "length": 193400,
+        "name": "A Change Is Gonna Come",
+        "rels": [
+          {
+            "artist_mbid": "28a567b1-edd6-4a34-8f44-239eba50a766",
+            "artist_name": "Arnold Belnick",
+            "instrument": "violin",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "artist_name": "Sam Cooke",
+            "instrument": "lead vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "d6d9e342-3160-43e0-a59d-8e68c87810dd",
+            "artist_name": "Irving Lipschultz",
+            "instrument": "violin",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "5370b311-1fad-48a6-9a39-e8e6f679bce5",
+            "artist_name": "William Hinshaw",
+            "instrument": "French horn",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "56ff6310-8158-476a-b13d-e9ec8ccea633",
+            "artist_name": "Norman Bartold",
+            "instrument": "guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "11cb30c7-5ad6-4c7d-b6ec-ad7d2334d189",
+            "artist_name": "Harold Battiste",
+            "instrument": "piano",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "fcc63757-2617-4764-8861-3dbfebb8cb66",
+            "artist_name": "Sid Sharp",
+            "instrument": "violin",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "9f88bfc8-9eda-4512-85e5-0adb9cb98aaa",
+            "artist_name": "Darrel Terwillinger",
+            "instrument": "violin",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "571f9fc3-5cc7-40f0-be4a-01deb5e4f523",
+            "artist_name": "Emmet Sargeant",
+            "instrument": "cello",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "4a8a0f6d-3aef-41c8-b9f5-e19a851a50dd",
+            "artist_name": "Lou Blackburn",
+            "instrument": "trombone",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "7da6e87c-7daf-4076-af69-a6a58bc7c76d",
+            "artist_name": "William Kurasch",
+            "instrument": "violin",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "4d8148ad-4157-482b-a751-9ab760b1b396",
+            "artist_name": "Ralph Schaeffer",
+            "instrument": "violin",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "a1f2fb6f-b80b-4a21-ae52-f76ad162d721",
+            "artist_name": "Emil Radocchia",
+            "instrument": "timpani",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "a1f2fb6f-b80b-4a21-ae52-f76ad162d721",
+            "artist_name": "Emil Radocchia",
+            "instrument": "marimba",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "a1f2fb6f-b80b-4a21-ae52-f76ad162d721",
+            "artist_name": "Emil Radocchia",
+            "instrument": "percussion",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "5dc47b82-4d7b-43a2-9399-23d4acf5e4a0",
+            "artist_name": "Jack Pepper",
+            "instrument": "violin",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "a4c717c6-fda3-4707-aa82-34345c85ae94",
+            "artist_name": "Earl Palmer",
+            "instrument": "drums (drum set)",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "c543cce5-8391-4fd0-9ecb-1f7020e35f8e",
+            "artist_name": "Dave Wells",
+            "instrument": "trombone",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "f128bbda-906b-46b4-b42e-2473f10b2f89",
+            "artist_name": "Alexander Neiman",
+            "instrument": "viola",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "d7428cd3-8ee3-4fb6-84d0-c19ccf99d54d",
+            "artist_name": "René Hall",
+            "type": "conductor"
+          },
+          {
+            "artist_mbid": "5a8364af-d021-47d0-a27a-c96f6df7cfde",
+            "artist_name": "Chuck Badie",
+            "instrument": "bass",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "42bb7047-efc1-4863-8a80-04858b7b7841",
+            "artist_name": "Leonard Malarsky",
+            "instrument": "violin",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "54a470ab-26dc-4f85-aa3f-a85598fb756f",
+            "artist_name": "Clifton White",
+            "instrument": "guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "48e78462-2f0b-4a1a-9fa4-0585e2991e80",
+            "artist_name": "Bobby Womack",
+            "instrument": "guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "d0c15a02-c272-4825-b8d8-549a635348a8",
+            "artist_name": "Tibor Zelig",
+            "instrument": "violin",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "f9788891-3b61-43b3-9eeb-79f34cb682bf",
+            "artist_name": "Israel Baker",
+            "instrument": "violin",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "6a134c71-15f3-47b4-850f-3f2456ab7b01",
+            "artist_name": "Harry Hyams",
+            "instrument": "viola",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "d7428cd3-8ee3-4fb6-84d0-c19ccf99d54d",
+            "artist_name": "René Hall",
+            "instrument": "guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "3afe9f17-2c12-45a5-b07a-1998a9f99a50",
+            "artist_name": "John Ewing",
+            "instrument": "trombone",
+            "type": "instrument"
+          }
+        ]
+      },
+      "release": {
+        "album_artist_name": "Sam Cooke",
+        "caa_id": 19922831749,
+        "caa_release_mbid": "e3038485-8585-4169-9060-916ee5611d74",
+        "mbid": "f9bfd0bf-0432-43b5-9001-f1e2003ef39d",
+        "name": "Ain’t That Good News",
+        "release_group_mbid": "9e46abfc-1267-350f-b2d3-600ec3fc7d85",
+        "year": 2003
+      },
+      "tag": {
+        "artist": [
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 1,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 1,
+            "tag": "black gospel"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 1,
+            "tag": "early r&b"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 1,
+            "genre_mbid": "782dc157-d1a5-42b9-9174-d329c24a7ef3",
+            "tag": "vocal jazz"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 1,
+            "tag": "standards"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 1,
+            "tag": "classic soul"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 2,
+            "tag": "rhythm & blues"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 1,
+            "genre_mbid": "70c145aa-fed6-4b20-9d75-48b2c3b208f2",
+            "tag": "traditional pop"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 1,
+            "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1",
+            "tag": "pop soul"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 4,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 1,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 9,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 1,
+            "tag": "rhythm and blues"
+          },
+          {
+            "artist_mbid": "6c8fd0be-d961-454c-aee0-4366a6dbc993",
+            "count": 1,
+            "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2",
+            "tag": "blues"
+          }
+        ],
+        "recording": [
+          {
+            "count": 7,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1",
+            "tag": "pop soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "e4581b76-a842-440b-9b0f-1aa7a00a5c57",
+            "tag": "rock and roll"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "count": 2,
+            "tag": "r b"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e",
+            "tag": "motown"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          }
+        ],
+        "release_group": [
+          {
+            "count": 5,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 1,
+            "tag": "r b"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1",
+            "tag": "pop soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "70c145aa-fed6-4b20-9d75-48b2c3b208f2",
+            "tag": "traditional pop"
+          },
+          {
+            "count": 1,
+            "tag": "r&b/soul / gospel"
+          }
+        ]
+      }
+    },
+    "3442b706-8cef-4053-ab3e-dca0283c41dc": {
+      "artist": {
+        "artist_credit_id": 12779,
+        "artists": [
+          {
+            "area": "United States",
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "begin_year": 1938,
+            "end_year": 2020,
+            "gender": "Male",
+            "join_phrase": "",
+            "name": "Bill Withers",
+            "rels": {
+              "free streaming": "https://www.deezer.com/artist/1118",
+              "lyrics": "https://genius.com/artists/Bill-withers",
+              "official homepage": "https://billwithers.com/",
+              "purchase for download": "https://open.qobuz.com/artist/42265",
+              "purchase for mail-order": "https://tower.jp/artist/174771",
+              "social network": "https://www.instagram.com/RealBillWithers/",
+              "streaming": "https://tidal.com/artist/73",
+              "wikidata": "https://www.wikidata.org/wiki/Q346565",
+              "youtube": "https://www.youtube.com/channel/UCBTrTXbSiv4Pq7As_tcB0UA"
+            },
+            "type": "Person"
+          }
+        ],
+        "name": "Bill Withers"
+      },
+      "recording": {
+        "isrcs": ["USSM17200492", "USSM17200460", "USSM17100268", "USSM10000372", "USSM19925139"],
+        "length": 124840,
+        "name": "Ain’t No Sunshine",
+        "rels": [
+          {
+            "artist_mbid": "1a3be88e-ace6-47e2-b092-66f9314b7e35",
+            "artist_name": "Al Jackson, Jr.",
+            "instrument": "drums (drum set)",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "4b0ef982-f53f-4178-a279-c9533e9abdfb",
+            "artist_name": "Donald “Duck” Dunn",
+            "instrument": "electric bass guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "artist_name": "Bill Withers",
+            "instrument": "lead vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "5642774a-72c0-4099-8da4-7c1ab36378a8",
+            "artist_name": "Stephen Stills",
+            "instrument": "acoustic guitar",
+            "type": "instrument"
+          }
+        ]
+      },
+      "release": {
+        "album_artist_name": "Bill Withers",
+        "caa_id": 12027277674,
+        "caa_release_mbid": "d7538ee8-0ccb-466e-9fef-67a96f7c2ec9",
+        "mbid": "3e9fdf77-190d-3548-9bfa-4de8f7ffdc57",
+        "name": "Just As I Am",
+        "release_group_mbid": "a72ee504-15b5-343c-bfd7-e71f9272e0e5",
+        "year": 2010
+      },
+      "tag": {
+        "artist": [
+          {
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "count": 2,
+            "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1",
+            "tag": "pop soul"
+          },
+          {
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "count": 1,
+            "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e",
+            "tag": "motown"
+          },
+          {
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "count": 5,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "count": 1,
+            "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c",
+            "tag": "smooth soul"
+          },
+          {
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "count": 1,
+            "tag": "1970s"
+          },
+          {
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "count": 1,
+            "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2",
+            "tag": "blues"
+          },
+          {
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "count": 1,
+            "genre_mbid": "455f264b-db00-4716-991d-fbd32dc24523",
+            "tag": "singer-songwriter"
+          },
+          {
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "count": 1,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "count": 1,
+            "tag": "rhythm & blues"
+          },
+          {
+            "artist_mbid": "fd1a2d9d-9bb6-44de-83a3-41560658aba9",
+            "count": 2,
+            "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514",
+            "tag": "funk"
+          }
+        ],
+        "recording": [
+          {
+            "count": 1,
+            "tag": "funk / soul"
+          },
+          {
+            "count": 10,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "a04d680b-b5c5-4f6a-87a3-f9f1ff98e3ea",
+            "tag": "disco"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "count": 1,
+            "tag": "sole"
+          },
+          {
+            "count": 1,
+            "tag": "pop music"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c",
+            "tag": "smooth soul"
+          },
+          {
+            "count": 1,
+            "tag": "classic soul r b"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "count": 1,
+            "tag": "classic soul / r&b"
+          },
+          {
+            "count": 1,
+            "tag": "rhythm & blues"
+          },
+          {
+            "count": 1,
+            "tag": "singer/songwriter"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791",
+            "tag": "pop"
+          },
+          {
+            "count": 3,
+            "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2",
+            "tag": "blues"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514",
+            "tag": "funk"
+          }
+        ],
+        "release_group": [
+          {
+            "count": 7,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c",
+            "tag": "smooth soul"
+          },
+          {
+            "count": 2,
+            "tag": "classic soul r b"
+          },
+          {
+            "count": 1,
+            "tag": "classic soul / r&b"
+          }
+        ]
+      }
+    },
+    "4855f9bc-1189-4915-aeba-1871cf6016c9": {
+      "artist": {
+        "artist_credit_id": 1460,
+        "artists": [
+          {
+            "area": "United States",
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "begin_year": 1942,
+            "end_year": 2018,
+            "gender": "Female",
+            "join_phrase": "",
+            "name": "Aretha Franklin",
+            "rels": {
+              "free streaming": "https://www.deezer.com/artist/5293441",
+              "lyrics": "https://genius.com/artists/Aretha-franklin",
+              "official homepage": "http://www.arethafranklin.net/",
+              "purchase for download": "https://www.qobuz.com/us-en/interpreter/aretha-franklin/62309",
+              "purchase for mail-order": "https://tower.jp/artist/175999",
+              "social network": "https://www.instagram.com/arethafranklin/",
+              "streaming": "https://www.qobuz.com/us-en/interpreter/aretha-franklin/62309",
+              "wikidata": "https://www.wikidata.org/wiki/Q125121",
+              "youtube": "https://www.youtube.com/user/ArethaFranklinVEVO"
+            },
+            "type": "Person"
+          }
+        ],
+        "name": "Aretha Franklin"
+      },
+      "recording": {
+        "first_release_date": "1967-03-10",
+        "isrcs": [
+          "USAT20504467",
+          "USSM10026969",
+          "USRH10652588",
+          "USLIC0601851",
+          "USAT21201313",
+          "USAT21203979",
+          "DELJ81808923",
+          "USAT21205797",
+          "USAT20801249",
+          "USRH12000996",
+          "TCJPN2170853",
+          "AUXN22142334",
+          "USAT21403673",
+          "USAT21203966",
+          "USAT20302295",
+          "USAT29902241",
+          "USAT21001028",
+          "USAT20801240",
+          "USAT20102330"
+        ],
+        "length": 145920,
+        "name": "Respect",
+        "rels": [
+          {
+            "artist_mbid": "115d8e48-22b0-431b-a8c0-33f6cfc1e9dc",
+            "artist_name": "Tommy Cogbill",
+            "instrument": "bass guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "0b6e9dd2-3871-4091-a9a7-6d7ad61f6bcf",
+            "artist_name": "Willie Bridges",
+            "instrument": "baritone saxophone",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "151231cb-fca6-42e0-976a-66b07193d657",
+            "artist_name": "King Curtis",
+            "instrument": "tenor saxophone",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "ba170eca-541b-4ee5-b332-54ff954b75ea",
+            "artist_name": "Spooner Oldham",
+            "instrument": "organ",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "6d3e8dbb-38c7-437c-b1a6-389b28191a2e",
+            "artist_name": "Jimmy Johnson",
+            "instrument": "guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "dc5d1d43-4275-43b5-b32d-e0f8702cceb4",
+            "artist_name": "Roger Hawkins",
+            "instrument": "drums (drum set)",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "4ba12614-fcce-462b-8784-8dd1a92fbf2b",
+            "artist_name": "Erma Franklin",
+            "instrument": "background vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "f7e8bede-c700-4091-8bf2-5d72d5b7a9d1",
+            "artist_name": "Carolyn Franklin",
+            "instrument": "background vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "0008e4bc-f800-4de9-a753-fc8dd4c278a6",
+            "artist_name": "Melvin Lastie",
+            "instrument": "cornet",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "44823452-ad02-4854-8929-7753f71e1c09",
+            "artist_name": "Tom Dowd",
+            "type": "conductor"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "artist_name": "Aretha Franklin",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "artist_name": "Aretha Franklin",
+            "instrument": "piano",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "16a9ff3c-50a3-45a7-8449-f4d3b23e37a9",
+            "artist_name": "Charles Chalmers",
+            "instrument": "tenor saxophone",
+            "type": "instrument"
+          }
+        ],
+        "url_rels": [
+          {
+            "type": "free streaming",
+            "url": "https://www.deezer.com/track/893012362"
+          },
+          {
+            "type": "free streaming",
+            "url": "https://open.spotify.com/track/4l27IKUiLsK2KnEmzYd7kr"
+          }
+        ]
+      },
+      "release": {
+        "album_artist_name": "Aretha Franklin",
+        "caa_id": 26503165857,
+        "caa_release_mbid": "dab4a1dc-e7d1-4e8b-b39a-5573a310f974",
+        "mbid": "9097f746-5073-4768-a5d6-ae1a1c51cdf7",
+        "name": "I Never Loved a Man the Way I Love You",
+        "release_group_mbid": "7d8f07a7-4c64-3afb-8daf-8f1d4df89a78",
+        "year": 1988
+      },
+      "tag": {
+        "artist": [
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 5,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 8,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "tag": "rhythm & blues"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 2,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a",
+            "tag": "quiet storm"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "tag": "aln-sh"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b",
+            "tag": "jazz"
+          }
+        ],
+        "recording": [
+          {
+            "count": 1,
+            "tag": "am pop"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "count": 1,
+            "tag": "funk / soul"
+          },
+          {
+            "count": 2,
+            "tag": "rhythm & blues"
+          },
+          {
+            "count": 1,
+            "tag": "pop / rock"
+          },
+          {
+            "count": 9,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b",
+            "tag": "jazz"
+          },
+          {
+            "count": 4,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "608b0471-7531-4854-a348-e698c69cb699",
+            "tag": "ambient"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791",
+            "tag": "pop"
+          },
+          {
+            "count": 1,
+            "tag": "soundtrack"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798",
+            "tag": "rock"
+          },
+          {
+            "count": 1,
+            "tag": "rhythm and blues"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "0c44a04f-f7ba-46a0-9dbe-1a21359cfa1e",
+            "tag": "motown"
+          },
+          {
+            "count": 1,
+            "tag": "funk soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          }
+        ],
+        "release_group": [
+          {
+            "count": 10,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 4,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "count": 3,
+            "tag": "funk soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "count": 2,
+            "tag": "rhythm & blues"
+          }
+        ]
+      }
+    },
+    "641f1382-ed05-473d-9ad5-24138b9149ba": {
+      "artist": {
+        "artist_credit_id": 1460,
+        "artists": [
+          {
+            "area": "United States",
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "begin_year": 1942,
+            "end_year": 2018,
+            "gender": "Female",
+            "join_phrase": "",
+            "name": "Aretha Franklin",
+            "rels": {
+              "free streaming": "https://www.deezer.com/artist/5293441",
+              "lyrics": "https://genius.com/artists/Aretha-franklin",
+              "official homepage": "http://www.arethafranklin.net/",
+              "purchase for download": "https://www.qobuz.com/us-en/interpreter/aretha-franklin/62309",
+              "purchase for mail-order": "https://tower.jp/artist/175999",
+              "social network": "https://www.instagram.com/arethafranklin/",
+              "streaming": "https://www.qobuz.com/us-en/interpreter/aretha-franklin/62309",
+              "wikidata": "https://www.wikidata.org/wiki/Q125121",
+              "youtube": "https://www.youtube.com/user/ArethaFranklinVEVO"
+            },
+            "type": "Person"
+          }
+        ],
+        "name": "Aretha Franklin"
+      },
+      "recording": {
+        "first_release_date": "1968-01-22",
+        "isrcs": [
+          "USV291394160",
+          "USAT21203983",
+          "USGI19600092",
+          "USAT21200654",
+          "USAT20801215",
+          "DELJ81808925",
+          "USRH12000999",
+          "AUXN22142335",
+          "USAT29902235",
+          "USAT21403651",
+          "USAT21203969"
+        ],
+        "length": 167000,
+        "name": "Chain of Fools",
+        "rels": [
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "artist_name": "Aretha Franklin",
+            "instrument": "piano",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "399fc572-6f08-4dee-b5fc-213c8a4d050b",
+            "artist_name": "Joe South",
+            "instrument": "guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "6d3e8dbb-38c7-437c-b1a6-389b28191a2e",
+            "artist_name": "Jimmy Johnson",
+            "instrument": "guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "ba170eca-541b-4ee5-b332-54ff954b75ea",
+            "artist_name": "Spooner Oldham",
+            "instrument": "electric piano",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "dc5d1d43-4275-43b5-b32d-e0f8702cceb4",
+            "artist_name": "Roger Hawkins",
+            "instrument": "drums (drum set)",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "115d8e48-22b0-431b-a8c0-33f6cfc1e9dc",
+            "artist_name": "Tommy Cogbill",
+            "instrument": "bass guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "ef069340-5d44-4178-9e9f-87989fe79c1f",
+            "artist_name": "The Sweet Inspirations",
+            "instrument": "choir vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "f7e8bede-c700-4091-8bf2-5d72d5b7a9d1",
+            "artist_name": "Carolyn Franklin",
+            "instrument": "choir vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "4c857e19-d9bb-460e-b3ec-2d1ea24c3247",
+            "artist_name": "Ellie Greenwich",
+            "instrument": "choir vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "artist_name": "Aretha Franklin",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "4ba12614-fcce-462b-8784-8dd1a92fbf2b",
+            "artist_name": "Erma Franklin",
+            "instrument": "choir vocals",
+            "type": "vocal"
+          }
+        ],
+        "url_rels": [
+          {
+            "type": "free streaming",
+            "url": "https://www.youtube.com/watch?v=O-QzBeRFtUg"
+          }
+        ]
+      },
+      "release": {
+        "album_artist_name": "Aretha Franklin",
+        "caa_id": 15463598991,
+        "caa_release_mbid": "5c9b9213-c85c-43fd-8522-de03df8e0b1d",
+        "mbid": "14d8da2b-95e5-338e-bcc8-850a4bd1c537",
+        "name": "Lady Soul",
+        "release_group_mbid": "05571372-5b11-39b7-89c5-1c02589a27c8",
+        "year": 1988
+      },
+      "tag": {
+        "artist": [
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a",
+            "tag": "quiet storm"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "tag": "aln-sh"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b",
+            "tag": "jazz"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 2,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "tag": "rhythm & blues"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 8,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 5,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          }
+        ],
+        "recording": [
+          {
+            "count": 2,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b",
+            "tag": "jazz"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "608b0471-7531-4854-a348-e698c69cb699",
+            "tag": "ambient"
+          },
+          {
+            "count": 8,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4",
+            "tag": "electronic"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          }
+        ],
+        "release_group": [
+          {
+            "count": 1,
+            "genre_mbid": "fe12b346-a10e-450f-bf81-fa20894b5ea2",
+            "tag": "blues"
+          },
+          {
+            "count": 8,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "93244085-20e5-4f16-9067-1d19143b3810",
+            "tag": "classic rock"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          }
+        ]
+      }
+    },
+    "876d4068-4b64-4e88-9c45-b438a0f7cc01": {
+      "artist": {
+        "artist_credit_id": 1460,
+        "artists": [
+          {
+            "area": "United States",
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "begin_year": 1942,
+            "end_year": 2018,
+            "gender": "Female",
+            "join_phrase": "",
+            "name": "Aretha Franklin",
+            "rels": {
+              "free streaming": "https://www.deezer.com/artist/5293441",
+              "lyrics": "https://genius.com/artists/Aretha-franklin",
+              "official homepage": "http://www.arethafranklin.net/",
+              "purchase for download": "https://www.qobuz.com/us-en/interpreter/aretha-franklin/62309",
+              "purchase for mail-order": "https://tower.jp/artist/175999",
+              "social network": "https://www.instagram.com/arethafranklin/",
+              "streaming": "https://www.qobuz.com/us-en/interpreter/aretha-franklin/62309",
+              "wikidata": "https://www.wikidata.org/wiki/Q125121",
+              "youtube": "https://www.youtube.com/user/ArethaFranklinVEVO"
+            },
+            "type": "Person"
+          }
+        ],
+        "name": "Aretha Franklin"
+      },
+      "recording": {
+        "first_release_date": "1967-02-10",
+        "isrcs": null,
+        "length": 165000,
+        "name": "Do Right Woman – Do Right Man",
+        "rels": []
+      },
+      "release": {
+        "album_artist_name": "Aretha Franklin",
+        "caa_id": 9245863212,
+        "caa_release_mbid": "4b43b2a7-2cab-4f87-9a7e-dfc0913c39ab",
+        "mbid": "9097f746-5073-4768-a5d6-ae1a1c51cdf7",
+        "name": "I Never Loved a Man the Way I Love You",
+        "release_group_mbid": "7d8f07a7-4c64-3afb-8daf-8f1d4df89a78",
+        "year": 1988
+      },
+      "tag": {
+        "artist": [
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a",
+            "tag": "quiet storm"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 8,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 2,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "tag": "aln-sh"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b",
+            "tag": "jazz"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "tag": "rhythm & blues"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 5,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          }
+        ],
+        "recording": [],
+        "release_group": [
+          {
+            "count": 10,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 4,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "count": 3,
+            "tag": "funk soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "count": 2,
+            "tag": "rhythm & blues"
+          }
+        ]
+      }
+    },
+    "b3384c19-483c-49ae-94d8-ec00ab56a25b": {
+      "artist": {
+        "artist_credit_id": 1677,
+        "artists": [
+          {
+            "area": "United States",
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "begin_year": 1946,
+            "gender": "Male",
+            "join_phrase": "",
+            "name": "Al Green",
+            "rels": {
+              "free streaming": "https://www.deezer.com/artist/2369",
+              "lyrics": "http://muzikum.eu/en/122-3464/al-green/lyrics.html",
+              "official homepage": "http://www.algreenmusic.com/",
+              "purchase for download": "https://www.qobuz.com/us-en/interpreter/al-green/36673",
+              "purchase for mail-order": "https://tower.jp/artist/176173",
+              "social network": "https://www.facebook.com/algreen",
+              "streaming": "https://www.qobuz.com/us-en/interpreter/al-green/36673",
+              "wikidata": "https://www.wikidata.org/wiki/Q313260"
+            },
+            "type": "Person"
+          }
+        ],
+        "name": "Al Green"
+      },
+      "recording": {
+        "isrcs": [
+          "USHI27100002",
+          "GBAFR7100001",
+          "GBAFR7110008",
+          "ARF411800301",
+          "US2HK0913701",
+          "US2HK0914206"
+        ],
+        "length": 197000,
+        "name": "Let’s Stay Together",
+        "rels": [
+          {
+            "artist_mbid": "63d123c4-441b-4830-a4f8-a8154a28d350",
+            "artist_name": "Leroy Hodges",
+            "instrument": "electric bass guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "c5c6c5b6-0809-49d8-ba51-627a862b3395",
+            "artist_name": "Howard Grimes",
+            "instrument": "drums (drum set)",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "f6b260bf-2522-4911-9a3f-ef818e0df350",
+            "artist_name": "Charles Hodges",
+            "instrument": "piano",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "f6b260bf-2522-4911-9a3f-ef818e0df350",
+            "artist_name": "Charles Hodges",
+            "instrument": "organ",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "e9929094-6c2a-4500-8fbe-6e9d54ae01d6",
+            "artist_name": "Wayne Jackson",
+            "instrument": "trumpet",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "979c8535-fa85-4214-bd1b-2ca15ee8196e",
+            "artist_name": "James Mitchell",
+            "instrument": "saxophone",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "2e0f9337-4ab9-43ef-90fc-8ed8f4709eea",
+            "artist_name": "Sandra Rhodes",
+            "instrument": "background vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "2d1e278a-61d6-44c0-8d21-9145a810bfbf",
+            "artist_name": "Mabon Hodges",
+            "instrument": "guitar family",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "artist_name": "Al Green",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "55ef2863-5298-4817-9284-13717caebba5",
+            "artist_name": "Donna Rhodes",
+            "instrument": "background vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "16a9ff3c-50a3-45a7-8449-f4d3b23e37a9",
+            "artist_name": "Charles Chalmers",
+            "instrument": "background vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "88e9afc0-8af1-4b6a-821f-6927ccbd7200",
+            "artist_name": "Ed Logan",
+            "instrument": "tenor saxophone",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "1a3be88e-ace6-47e2-b092-66f9314b7e35",
+            "artist_name": "Al Jackson, Jr.",
+            "instrument": "drums (drum set)",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "dfd0c422-5000-44a4-899a-d0540fc4b140",
+            "artist_name": "Jack Hale",
+            "instrument": "trombone",
+            "type": "instrument"
+          }
+        ],
+        "url_rels": [
+          {
+            "type": "free streaming",
+            "url": "https://open.spotify.com/track/43YXZFad8aVLWojvBLZ62V"
+          }
+        ]
+      },
+      "release": {
+        "album_artist_name": "Al Green",
+        "caa_id": 2264109941,
+        "caa_release_mbid": "8a88c9a7-f5c0-4c41-a87d-4d7415e41981",
+        "mbid": "1879c89a-f739-4911-ad2b-b2fb876e6201",
+        "name": "Let’s Stay Together",
+        "release_group_mbid": "eed9ffe2-5731-3b9a-9906-01728a083d1d",
+        "year": 1986
+      },
+      "tag": {
+        "artist": [
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "genre_mbid": "6aeacd9a-3964-4ca4-9e3c-23ec8bd8848d",
+            "tag": "contemporary gospel"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "tag": "2008 universal fire victim"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "tag": "1980s"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 14,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "genre_mbid": "31aee5bc-c1e8-43d7-a7bc-902df802ccbb",
+            "tag": "christmas music"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "tag": "pop-soul"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 2,
+            "tag": "memphis soul"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "genre_mbid": "83730b31-acac-49c5-b636-4f66231f8e23",
+            "tag": "soul blues"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "tag": "1970s"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 3,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 5,
+            "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c",
+            "tag": "smooth soul"
+          }
+        ],
+        "recording": [
+          {
+            "count": 3,
+            "tag": "classic soul/r&b"
+          },
+          {
+            "count": 2,
+            "tag": "soundtrack"
+          },
+          {
+            "count": 1,
+            "tag": "mellow"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514",
+            "tag": "funk"
+          },
+          {
+            "count": 1,
+            "tag": "relaxed"
+          },
+          {
+            "count": 13,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 2,
+            "tag": "funk soul"
+          },
+          {
+            "count": 1,
+            "tag": "groovy"
+          },
+          {
+            "count": 3,
+            "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c",
+            "tag": "smooth soul"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "count": 1,
+            "tag": "funk / soul"
+          },
+          {
+            "count": 2,
+            "tag": "memphis soul"
+          },
+          {
+            "count": 1,
+            "tag": "rhythm & blues"
+          },
+          {
+            "count": 1,
+            "tag": "soul & r&b"
+          }
+        ],
+        "release_group": [
+          {
+            "count": 8,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "count": 3,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 1,
+            "tag": "rhythm and blues"
+          },
+          {
+            "count": 4,
+            "tag": "funk soul"
+          },
+          {
+            "count": 1,
+            "tag": "rhythm blues"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1",
+            "tag": "pop soul"
+          },
+          {
+            "count": 3,
+            "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c",
+            "tag": "smooth soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "count": 1,
+            "tag": "pop-soul"
+          },
+          {
+            "count": 2,
+            "tag": "memphis soul"
+          },
+          {
+            "count": 4,
+            "tag": "classic soul/r&b"
+          }
+        ]
+      }
+    },
+    "b67ad252-5ddf-4519-aeca-5dcaac86934f": {
+      "artist": {
+        "artist_credit_id": 1460,
+        "artists": [
+          {
+            "area": "United States",
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "begin_year": 1942,
+            "end_year": 2018,
+            "gender": "Female",
+            "join_phrase": "",
+            "name": "Aretha Franklin",
+            "rels": {
+              "free streaming": "https://www.deezer.com/artist/5293441",
+              "lyrics": "https://genius.com/artists/Aretha-franklin",
+              "official homepage": "http://www.arethafranklin.net/",
+              "purchase for download": "https://www.qobuz.com/us-en/interpreter/aretha-franklin/62309",
+              "purchase for mail-order": "https://tower.jp/artist/175999",
+              "social network": "https://www.instagram.com/arethafranklin/",
+              "streaming": "https://www.qobuz.com/us-en/interpreter/aretha-franklin/62309",
+              "wikidata": "https://www.wikidata.org/wiki/Q125121",
+              "youtube": "https://www.youtube.com/user/ArethaFranklinVEVO"
+            },
+            "type": "Person"
+          }
+        ],
+        "name": "Aretha Franklin"
+      },
+      "recording": {
+        "first_release_date": "1968-06-14",
+        "isrcs": [
+          "USAT29902236",
+          "USRC15902236",
+          "USAT20108818",
+          "USAT21302649",
+          "USAT21203988",
+          "DELJ81808927",
+          "USAT20400042",
+          "USAT21205844",
+          "USRH12001003",
+          "AUXN22142354",
+          "USAT21403636",
+          "USAT21203974",
+          "USAT20801207"
+        ],
+        "length": 212733,
+        "name": "I Say a Little Prayer",
+        "rels": [
+          {
+            "artist_mbid": "ef069340-5d44-4178-9e9f-87989fe79c1f",
+            "artist_name": "The Sweet Inspirations",
+            "instrument": "background vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "5fc48b1e-d775-436c-9db8-33de1822ab22",
+            "artist_name": "Jerry Jemmott",
+            "instrument": "bass",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "artist_name": "Aretha Franklin",
+            "instrument": "lead vocals",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "artist_name": "Aretha Franklin",
+            "instrument": "piano",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "115d8e48-22b0-431b-a8c0-33f6cfc1e9dc",
+            "artist_name": "Tommy Cogbill",
+            "instrument": "guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "dc5d1d43-4275-43b5-b32d-e0f8702cceb4",
+            "artist_name": "Roger Hawkins",
+            "instrument": "drums (drum set)",
+            "type": "instrument"
+          }
+        ],
+        "url_rels": [
+          {
+            "type": "free streaming",
+            "url": "https://open.spotify.com/track/54lczjRC7WwriwWnRcbiYS"
+          }
+        ]
+      },
+      "release": {
+        "album_artist_name": "Aretha Franklin",
+        "caa_id": 10556248258,
+        "caa_release_mbid": "f5ebf6cf-830a-4f3e-ba83-e6f7bbfd5fec",
+        "mbid": "6ac8e882-4d1d-4c45-84ac-e1fd4c970022",
+        "name": "Aretha Now",
+        "release_group_mbid": "b26d1ec6-2500-3ecf-9528-7bc5a360efbe",
+        "year": 1993
+      },
+      "tag": {
+        "artist": [
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 8,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b",
+            "tag": "jazz"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "tag": "aln-sh"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "tag": "rhythm & blues"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 5,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a",
+            "tag": "quiet storm"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 2,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          }
+        ],
+        "recording": [
+          {
+            "count": 1,
+            "genre_mbid": "8c5defb4-95b6-42f6-bfee-8791f670f3a8",
+            "tag": "brill building"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b",
+            "tag": "jazz"
+          },
+          {
+            "count": 3,
+            "genre_mbid": "ca06817d-8622-4120-b49d-96921c8bb767",
+            "tag": "easy listening"
+          },
+          {
+            "count": 8,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 1,
+            "tag": "r b"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "608b0471-7531-4854-a348-e698c69cb699",
+            "tag": "ambient"
+          },
+          {
+            "count": 1,
+            "tag": "rhythm and blues"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "64e0bd76-822f-4549-a6fe-9858561282d1",
+            "tag": "pop soul"
+          },
+          {
+            "count": 3,
+            "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791",
+            "tag": "pop"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "89255676-1f14-4dd8-bbad-fca839d6aff4",
+            "tag": "electronic"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 1,
+            "tag": "urban"
+          },
+          {
+            "count": 3,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          }
+        ],
+        "release_group": [
+          {
+            "count": 2,
+            "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791",
+            "tag": "pop"
+          },
+          {
+            "count": 5,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 1,
+            "tag": "funk soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "9702d99a-823f-47ba-b8c2-af0538c9640b",
+            "tag": "jazz blues"
+          }
+        ]
+      }
+    },
+    "cfa318d3-d3ab-48e7-9b78-4f3383ed0ddd": {
+      "artist": {
+        "artist_credit_id": 1677,
+        "artists": [
+          {
+            "area": "United States",
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "begin_year": 1946,
+            "gender": "Male",
+            "join_phrase": "",
+            "name": "Al Green",
+            "rels": {
+              "free streaming": "https://www.deezer.com/artist/2369",
+              "lyrics": "http://muzikum.eu/en/122-3464/al-green/lyrics.html",
+              "official homepage": "http://www.algreenmusic.com/",
+              "purchase for download": "https://www.qobuz.com/us-en/interpreter/al-green/36673",
+              "purchase for mail-order": "https://tower.jp/artist/176173",
+              "social network": "https://www.facebook.com/algreen",
+              "streaming": "https://www.qobuz.com/us-en/interpreter/al-green/36673",
+              "wikidata": "https://www.wikidata.org/wiki/Q313260"
+            },
+            "type": "Person"
+          }
+        ],
+        "name": "Al Green"
+      },
+      "recording": {
+        "first_release_date": "1971-08-14",
+        "isrcs": ["GBAFR7110001", "US2HK0914201"],
+        "length": 170560,
+        "name": "Tired of Being Alone",
+        "rels": [],
+        "url_rels": [
+          {
+            "type": "free streaming",
+            "url": "https://open.spotify.com/track/3Pl49zzZ8Dmy7EEaRSRkvB"
+          }
+        ]
+      },
+      "release": {
+        "album_artist_name": "Al Green",
+        "caa_id": 4328952557,
+        "caa_release_mbid": "793769de-0650-4fa6-8247-11cd509f4562",
+        "mbid": "1646f235-d548-3388-81ed-418e3d177f60",
+        "name": "Al Green Gets Next to You",
+        "release_group_mbid": "b1c9f375-77c4-353b-827e-3dea0cd048f6",
+        "year": 1993
+      },
+      "tag": {
+        "artist": [
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "genre_mbid": "31aee5bc-c1e8-43d7-a7bc-902df802ccbb",
+            "tag": "christmas music"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 5,
+            "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c",
+            "tag": "smooth soul"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 3,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "genre_mbid": "6aeacd9a-3964-4ca4-9e3c-23ec8bd8848d",
+            "tag": "contemporary gospel"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "tag": "1970s"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 14,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "tag": "2008 universal fire victim"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 2,
+            "tag": "memphis soul"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "genre_mbid": "83730b31-acac-49c5-b636-4f66231f8e23",
+            "tag": "soul blues"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "tag": "pop-soul"
+          },
+          {
+            "artist_mbid": "fb7272ba-f130-4f0a-934d-6eeea4c18c9a",
+            "count": 1,
+            "tag": "1980s"
+          }
+        ],
+        "recording": [
+          {
+            "count": 10,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514",
+            "tag": "funk"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 1,
+            "tag": "soul and reggae"
+          },
+          {
+            "count": 1,
+            "tag": "funk soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "d4eafdc7-1a86-422b-b598-79e6bb81745c",
+            "tag": "smooth soul"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "count": 1,
+            "tag": "general r&b"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791",
+            "tag": "pop"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "ca06817d-8622-4120-b49d-96921c8bb767",
+            "tag": "easy listening"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "17b58d38-1110-4f5a-9412-b0314329622b",
+            "tag": "ballad"
+          }
+        ],
+        "release_group": [
+          {
+            "count": 1,
+            "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791",
+            "tag": "pop"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "fe4ba6a1-9873-4fd0-a12b-a70c81818514",
+            "tag": "funk"
+          },
+          {
+            "count": 8,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 3,
+            "tag": "funk soul"
+          }
+        ]
+      }
+    },
+    "ff109218-a975-4051-9b5b-2e2a55ec0126": {
+      "artist": {
+        "artist_credit_id": 1460,
+        "artists": [
+          {
+            "area": "United States",
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "begin_year": 1942,
+            "end_year": 2018,
+            "gender": "Female",
+            "join_phrase": "",
+            "name": "Aretha Franklin",
+            "rels": {
+              "free streaming": "https://www.deezer.com/artist/5293441",
+              "lyrics": "https://genius.com/artists/Aretha-franklin",
+              "official homepage": "http://www.arethafranklin.net/",
+              "purchase for download": "https://www.qobuz.com/us-en/interpreter/aretha-franklin/62309",
+              "purchase for mail-order": "https://tower.jp/artist/175999",
+              "social network": "https://www.instagram.com/arethafranklin/",
+              "streaming": "https://www.qobuz.com/us-en/interpreter/aretha-franklin/62309",
+              "wikidata": "https://www.wikidata.org/wiki/Q125121",
+              "youtube": "https://www.youtube.com/user/ArethaFranklinVEVO"
+            },
+            "type": "Person"
+          }
+        ],
+        "name": "Aretha Franklin"
+      },
+      "recording": {
+        "first_release_date": "1967-03-10",
+        "isrcs": ["USAT21201322", "USAT21003395", "USAT20801247", "AUXN22142337", "USAT21403682"],
+        "length": 139075,
+        "name": "Save Me",
+        "rels": [
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "artist_name": "Aretha Franklin",
+            "type": "vocal"
+          },
+          {
+            "artist_mbid": "16a9ff3c-50a3-45a7-8449-f4d3b23e37a9",
+            "artist_name": "Charles Chalmers",
+            "instrument": "tenor saxophone",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "6d3e8dbb-38c7-437c-b1a6-389b28191a2e",
+            "artist_name": "Jimmy Johnson",
+            "instrument": "guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "0008e4bc-f800-4de9-a753-fc8dd4c278a6",
+            "artist_name": "Melvin Lastie",
+            "instrument": "trumpet",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "44823452-ad02-4854-8929-7753f71e1c09",
+            "artist_name": "Tom Dowd",
+            "type": "conductor"
+          },
+          {
+            "artist_mbid": "0b6e9dd2-3871-4091-a9a7-6d7ad61f6bcf",
+            "artist_name": "Willie Bridges",
+            "instrument": "baritone saxophone",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "115d8e48-22b0-431b-a8c0-33f6cfc1e9dc",
+            "artist_name": "Tommy Cogbill",
+            "instrument": "bass guitar",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "dc5d1d43-4275-43b5-b32d-e0f8702cceb4",
+            "artist_name": "Roger Hawkins",
+            "instrument": "drums (drum set)",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "151231cb-fca6-42e0-976a-66b07193d657",
+            "artist_name": "King Curtis",
+            "instrument": "tenor saxophone",
+            "type": "instrument"
+          },
+          {
+            "artist_mbid": "19fe57dc-9d1a-4598-b116-0b2be2003cce",
+            "artist_name": "Chips Moman",
+            "instrument": "guitar",
+            "type": "instrument"
+          }
+        ]
+      },
+      "release": {
+        "album_artist_name": "Aretha Franklin",
+        "caa_id": 9245863212,
+        "caa_release_mbid": "4b43b2a7-2cab-4f87-9a7e-dfc0913c39ab",
+        "mbid": "9097f746-5073-4768-a5d6-ae1a1c51cdf7",
+        "name": "I Never Loved a Man the Way I Love You",
+        "release_group_mbid": "7d8f07a7-4c64-3afb-8daf-8f1d4df89a78",
+        "year": 1988
+      },
+      "tag": {
+        "artist": [
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 5,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 8,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "tag": "rhythm & blues"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 2,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "27b1c4a7-07f9-4dee-9362-b16530b5c73a",
+            "tag": "quiet storm"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "genre_mbid": "a715278f-1580-409f-8078-4ffbc800e08b",
+            "tag": "jazz"
+          },
+          {
+            "artist_mbid": "2f9ecbed-27be-40e6-abca-6de49d50299e",
+            "count": 1,
+            "tag": "aln-sh"
+          }
+        ],
+        "recording": [
+          {
+            "count": 3,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 3,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791",
+            "tag": "pop"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "17b58d38-1110-4f5a-9412-b0314329622b",
+            "tag": "ballad"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "08289b42-7e41-4987-9263-c28bb4c59da0",
+            "tag": "gospel"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 1,
+            "tag": "classic soul"
+          }
+        ],
+        "release_group": [
+          {
+            "count": 10,
+            "genre_mbid": "1b5e7b16-336b-473e-a364-5120413a9827",
+            "tag": "soul"
+          },
+          {
+            "count": 2,
+            "genre_mbid": "bd61d502-8906-4073-a4ea-18c04e946dbc",
+            "tag": "southern soul"
+          },
+          {
+            "count": 4,
+            "genre_mbid": "9d180bd4-f0a8-4062-b306-196b6c4539e1",
+            "tag": "deep soul"
+          },
+          {
+            "count": 3,
+            "tag": "funk soul"
+          },
+          {
+            "count": 1,
+            "genre_mbid": "31be54b2-4d0c-42df-aa44-c496c7b4c3c3",
+            "tag": "r&b"
+          },
+          {
+            "count": 2,
+            "tag": "rhythm & blues"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -5,18 +5,25 @@
  * The user's genres come from their all-time top artists: each artist's curated MusicBrainz
  * genres are folded into buckets and weighted by the artist's listen count.
  *
- * Extra candidates for a genre come from two real ListenBrainz surfaces:
- *  1. similar-artist expansion: the user's own top artists in that genre seed the labs
- *     similarity model, and the top recordings of the similar artists are kept when their
- *     tags land in the same bucket;
- *  2. LB Radio's tag endpoint (`/1/lb-radio/tags`), asked for the user's most common fine
- *     genres within the bucket, limited to the less popular 70 percent of recordings.
+ * Extra candidates for a genre come from three ListenBrainz surfaces, most personal first:
+ *  1. similar recordings: the user's own most played recordings in that genre seed the labs
+ *     similarity model, which reaches past the famous tracks the user has heard;
+ *  2. similar artists: the user's own top artists in that genre seed the labs model, and the
+ *     similar artists' top tracks are kept when their tags (the artist's, for a store track)
+ *     land in the same bucket;
+ *  3. LB Radio's tag endpoint (`/1/lb-radio/tags`), asked for the user's most common fine
+ *     genres within the bucket, limited to the less popular 70 percent of recordings. This is
+ *     the least personal, and for a genre the user has no listening in, the only one.
  */
 import { logger } from '../log.ts';
-import type { LbArtistStat } from '../sources/listenbrainz-types.ts';
+import type {
+  LbArtistStat,
+  LbRecordingMetadata,
+  LbRecordingStat,
+} from '../sources/listenbrainz-types.ts';
 import { candidateBucket, fromMetadata, type Candidate } from './candidates.ts';
 import { bucketOf, hasExcludedGenre, primaryBucket, type Tag } from './genre.ts';
-import { defaultVocabulary } from './vocabulary.ts';
+import { defaultVocabulary, type Vocabulary } from './vocabulary.ts';
 import {
   confirmYears,
   hydrate,
@@ -32,6 +39,14 @@ const SEEDS_PER_GENRE = 5;
 const EXPANSION_ARTISTS = 15;
 const RADIO_TAGS_PER_GENRE = 3;
 const RADIO_COUNT = 100;
+/** The user's all-time top recordings read to seed each genre's similar-recordings lane. */
+const SEED_RECORDING_COUNT = 300;
+
+/** How a genre playlist is widened: seeds per personal lane, and whether tag radio may fill. */
+export interface ExpandOptions {
+  seeds?: number;
+  tagRadio?: boolean;
+}
 
 export interface UserGenres {
   /** Buckets ranked by weighted listens, most listened first. */
@@ -40,6 +55,26 @@ export interface UserGenres {
   seeds: Map<string, Array<{ mbid: string; name: string }>>;
   /** Per bucket: the user's most common fine genres in it. */
   fineTags: Map<string, string[]>;
+  /** Per bucket: the user's most played recordings in it, by MBID, most played first. */
+  recordingSeeds?: Map<string, string[]>;
+}
+
+/** The user's top recordings grouped by bucket, most played first. */
+export function recordingSeedsByGenre(
+  stats: LbRecordingStat[],
+  metadata: LbRecordingMetadata,
+  vocabulary?: Vocabulary,
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const stat of [...stats].sort((a, b) => b.listen_count - a.listen_count)) {
+    const mbid = stat.recording_mbid;
+    const candidate = mbid ? fromMetadata(mbid, metadata, 'seed') : null;
+    const bucket = candidate ? candidateBucket(candidate, vocabulary) : null;
+    if (mbid && bucket) {
+      out.set(bucket, [...(out.get(bucket) ?? []), mbid]);
+    }
+  }
+  return out;
 }
 
 export async function userGenres(
@@ -108,7 +143,19 @@ export async function userGenres(
       .map((entry) => entry.bucket)
       .join(', '),
   });
-  return { ranked, seeds, fineTags };
+  let recordingSeeds = new Map<string, string[]>();
+  try {
+    const stats = await ctx.lb.topRecordings(ctx.user, 'all_time', SEED_RECORDING_COUNT);
+    const mbids = stats.map((stat) => stat.recording_mbid).filter((mbid): mbid is string => !!mbid);
+    recordingSeeds = recordingSeedsByGenre(
+      stats,
+      await ctx.lb.recordingMetadata(mbids),
+      ctx.vocabulary,
+    );
+  } catch (error) {
+    log.warn('top recordings for genre seeds failed', { error });
+  }
+  return { ranked, seeds, fineTags, recordingSeeds };
 }
 
 /** Candidates for one bucket beyond what the merged sources hold. */
@@ -116,9 +163,38 @@ export async function expandGenre(
   ctx: GatherContext,
   genres: UserGenres,
   bucket: string,
+  options: ExpandOptions = {},
 ): Promise<Candidate[]> {
   const out: Candidate[] = [];
-  const seeds = (genres.seeds.get(bucket) ?? []).slice(0, SEEDS_PER_GENRE);
+  const seedCount = options.seeds ?? SEEDS_PER_GENRE;
+  const recordingSeeds = (genres.recordingSeeds?.get(bucket) ?? []).slice(0, seedCount);
+  if (recordingSeeds.length > 0) {
+    try {
+      const similar = await ctx.lb.similarRecordings(recordingSeeds);
+      const mbids = [...new Set(similar.map((entry) => entry.recording_mbid))].filter(
+        (mbid) => !recordingSeeds.includes(mbid),
+      );
+      const metadata = mbids.length > 0 ? await ctx.lb.recordingMetadata(mbids) : {};
+      const found = mbids
+        .map((mbid) => fromMetadata(mbid, metadata, `genre-recordings:${bucket}`))
+        .filter((candidate): candidate is Candidate => candidate !== null)
+        .filter((candidate) => !hasExcludedGenre(candidate.tags));
+      await confirmYears(ctx, found);
+      const inBucket = found.filter(
+        (candidate) => candidateBucket(candidate, ctx.vocabulary) === bucket,
+      );
+      out.push(...inBucket);
+      log.info('genre recordings', {
+        bucket,
+        seeds: recordingSeeds.length,
+        tracks: found.length,
+        inBucket: inBucket.length,
+      });
+    } catch (error) {
+      log.warn('similar-recording expansion failed', { bucket, error });
+    }
+  }
+  const seeds = (genres.seeds.get(bucket) ?? []).slice(0, seedCount);
   if (seeds.length === 0) {
     log.info('genre artists', { bucket, seeds: 0 });
   }
@@ -136,7 +212,9 @@ export async function expandGenre(
         similar.map((artist) => ({ mbid: artist.artist_mbid, name: artist.name })),
         `genre-artists:${bucket}`,
       );
-      const inBucket = tracks.filter(
+      // Store tracks carry only the store's genre until the artist's tags are added.
+      const tagged = await hydrate(ctx, tracks);
+      const inBucket = tagged.filter(
         (candidate) => candidateBucket(candidate, ctx.vocabulary) === bucket,
       );
       out.push(...inBucket);
@@ -154,10 +232,13 @@ export async function expandGenre(
   // Without the user's own tags for the bucket, its definition's first plain tag is asked for.
   const definition = (ctx.vocabulary ?? defaultVocabulary()).byName(bucket);
   const plain = definition?.tags.find((tag) => !tag.startsWith('/'));
-  const tags = (genres.fineTags.get(bucket) ?? [plain ?? bucket.toLowerCase()]).slice(
-    0,
-    RADIO_TAGS_PER_GENRE,
-  );
+  const tags =
+    options.tagRadio === false
+      ? []
+      : (genres.fineTags.get(bucket) ?? [plain ?? bucket.toLowerCase()]).slice(
+          0,
+          RADIO_TAGS_PER_GENRE,
+        );
   for (const tag of tags) {
     try {
       const radio = await ctx.lb.tagRadio(tag, RADIO_COUNT);

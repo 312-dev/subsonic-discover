@@ -114,6 +114,8 @@ playlist of one or more genres, or your top genres:
 | `minTracks` | `SD_GENRE_MIN_TRACKS` (15)               | Fewer than this and the playlist is not published that week.                                         |
 | `color`     | the template's palette                   | Cover colour, `#rrggbb`.                                                                             |
 | `shared`    | `false`                                  | May repeat tracks that earlier genre playlists hold.                                                 |
+| `seeds`     | `5`                                      | Seeds for each personal lane that widens it: your most played recordings and artists in its genres.  |
+| `tagRadio`  | `true`                                   | Whether ListenBrainz tag radio may fill what the personal lanes leave.                               |
 
 `{ "auto": "topGenres", "count": 4 }` stands for your `count` most-listened genres, each its own
 playlist, skipping genres a fixed entry already covers; `size` and `minTracks` work as above.
@@ -123,8 +125,16 @@ earlier playlist took is not offered to a later one, so each track is in at most
 playlist, and the first that wants it gets it. A `shared` playlist may take tracks earlier
 playlists hold, and does not keep its own from later ones.
 
-**Short weeks.** When a genre's candidates run short, more are found through artists similar to
-your favourites in that genre and ListenBrainz tag radio for its tags.
+**Short weeks.** A genre playlist is filled first from the week's candidates. When those run
+short, it is widened by lanes of its own, most personal first:
+
+1. recordings similar to your most played recordings in that genre (ListenBrainz labs);
+2. the top tracks of artists similar to your most played artists in that genre;
+3. ListenBrainz tag radio for the genre's tags, the least personal, unless `tagRadio` is false.
+
+For a genre you have not listened to at all, only tag radio has anything to offer. `status` and
+`/admin/status` show, per playlist, how many tracks came from the week's pool, from the
+personal lanes and from tag radio.
 
 Problems are configuration errors at start-up, naming the playlist: a genre that is not
 defined, two playlists with one id (or an id the server uses itself), a year range that ends

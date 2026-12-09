@@ -698,8 +698,8 @@ export class RefreshJob {
       cachedYear: (candidate) => services.resolver.cachedYear(candidate),
       passedOver,
       vocabulary: config.vocabulary,
-      expandGenre: async (bucket) => {
-        const extra = await expandGenre(ctx, genres, bucket);
+      expandGenre: async (bucket, options) => {
+        const extra = await expandGenre(ctx, genres, bucket, options);
         const kept = extra.filter((candidate) => keep(candidate, false));
         const bySource = (list: Candidate[], prefix: string) =>
           list.filter((candidate) => candidate.source.startsWith(prefix)).length;

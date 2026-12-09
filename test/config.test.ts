@@ -262,6 +262,8 @@ test('"playlists" in the config file defines fixed and auto genre playlists', ()
     minTracks: 15,
     shared: false,
     color: null,
+    seeds: 5,
+    tagRadio: true,
   });
   assert.equal(rnb?.kind === 'genre' && rnb.id, 'pl-discover-r-b-and-soul');
   assert.equal(rnb?.kind === 'genre' && rnb.size, 25);

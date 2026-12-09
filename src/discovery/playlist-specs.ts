@@ -36,6 +36,8 @@ const KEYS = new Set([
   'id',
   'color',
   'shared',
+  'seeds',
+  'tagRadio',
 ]);
 
 export interface PlaylistDefaults {
@@ -188,8 +190,10 @@ function parseEntry(
   ) {
     throw new PlaylistSpecError(`${label}: "color" must be #rrggbb`);
   }
-  if (record.shared !== undefined && typeof record.shared !== 'boolean') {
-    throw new PlaylistSpecError(`${label}: "shared" must be true or false`);
+  for (const key of ['shared', 'tagRadio'] as const) {
+    if (record[key] !== undefined && typeof record[key] !== 'boolean') {
+      throw new PlaylistSpecError(`${label}: "${key}" must be true or false`);
+    }
   }
   return {
     kind: 'genre',
@@ -201,6 +205,8 @@ function parseEntry(
     minTracks: count(record.minTracks, label, 'minTracks', defaults.minTracks, 0),
     shared: record.shared === true,
     color: (record.color as string | undefined) ?? null,
+    seeds: count(record.seeds, label, 'seeds', 5, 0),
+    tagRadio: record.tagRadio !== false,
   };
 }
 
@@ -298,6 +304,8 @@ export function legacyGenrePlaylists(
       minTracks: 0,
       shared: false,
       color: null,
+      seeds: 5,
+      tagRadio: true,
     };
   });
 }
