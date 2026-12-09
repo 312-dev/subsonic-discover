@@ -11,7 +11,13 @@
  *   Earlier picks       a tail of last cycle's tracks; see `ensureCountChanges`
  */
 import type { Playlist, Track } from '../catalog/types.ts';
-import { candidateKey, candidateYears, pickDiverse, type Candidate } from './candidates.ts';
+import {
+  candidateKey,
+  candidateYears,
+  pickDiverse,
+  provenanceOf,
+  type Candidate,
+} from './candidates.ts';
 import { primaryBucket, type YearEvidence } from './genre.ts';
 import type { Vocabulary } from './vocabulary.ts';
 
@@ -105,6 +111,11 @@ export interface BuildInput {
   cachedYear?: (candidate: Candidate) => number | null;
   /** The genre definitions; the shipped ones when not given. */
   vocabulary?: Vocabulary;
+  /**
+   * Counts of candidates passed over while filling, by provenance and reason (for example
+   * "personal: not accepted"), for the refresh log.
+   */
+  passedOver?: Map<string, number>;
   options: BuildOptions;
 }
 
@@ -247,26 +258,36 @@ async function fill(
 ): Promise<Track[]> {
   const perArtist = new Map<string, number>();
   const picked: Track[] = [];
+  const passOver = (candidate: Candidate, reason: string) => {
+    const key = `${provenanceOf(candidate.source)}: ${reason}`;
+    input.passedOver?.set(key, (input.passedOver.get(key) ?? 0) + 1);
+  };
   for (const candidate of candidates) {
     if (picked.length >= limit) {
       break;
     }
     const key = candidateKey(candidate);
     if (picker.usedKeys.has(key)) {
+      passOver(candidate, 'already tried');
       continue;
     }
     const artist = key.split('|')[0] ?? '';
     if ((perArtist.get(artist) ?? 0) >= maxPerArtist) {
+      passOver(candidate, 'artist cap');
       continue;
     }
     picker.usedKeys.add(key);
     const track = await input.resolve(candidate);
-    if (
-      !track ||
-      picker.used.has(track.id) ||
-      picker.usedKeys.has(`track:${track.matchKey}`) ||
-      !input.accept(track, 'new')
-    ) {
+    if (!track) {
+      passOver(candidate, 'no preview');
+      continue;
+    }
+    if (picker.used.has(track.id) || picker.usedKeys.has(`track:${track.matchKey}`)) {
+      passOver(candidate, 'same track already picked');
+      continue;
+    }
+    if (!input.accept(track, 'new')) {
+      passOver(candidate, 'not accepted');
       continue;
     }
     picker.used.add(track.id);

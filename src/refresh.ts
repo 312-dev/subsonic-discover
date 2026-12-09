@@ -656,6 +656,7 @@ export class RefreshJob {
     const pinnedIds = new Set([...starredIds].filter((id) => !ownedStarred.has(id)));
 
     const newReleases = await this.newReleases(ctx, library);
+    const passedOver = new Map<string, number>();
     await services.resolver.prefetch([...candidates.slice(0, 600), ...exploration, ...newReleases]);
     const result = await buildPlaylists({
       candidates,
@@ -695,6 +696,7 @@ export class RefreshJob {
         return true;
       },
       cachedYear: (candidate) => services.resolver.cachedYear(candidate),
+      passedOver,
       vocabulary: config.vocabulary,
       expandGenre: async (bucket) => {
         const extra = await expandGenre(ctx, genres, bucket);
@@ -717,6 +719,7 @@ export class RefreshJob {
         earlierPicks: config.earlierPicks,
       },
     });
+    log.info('candidates passed over while filling', Object.fromEntries(passedOver));
 
     // A week with no new track keeps the previous playlists: they are worth more than an
     // empty catalog. When sources failed (an outage) the refresh is worth retrying soon; when
