@@ -158,6 +158,8 @@ function statusOf(parts: {
       id: playlist.id,
       name: playlist.name,
       songs: playlist.trackIds.length,
+      /** Where its tracks came from: pool, personal, tag radio, new releases. */
+      from: cycle?.stats?.provenance?.[playlist.name] ?? null,
     })),
     lastRefresh: cycle?.stats ?? null,
     history: listen,

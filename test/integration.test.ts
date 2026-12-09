@@ -11,6 +11,7 @@ import { after, before, test } from 'node:test';
 import sharp from 'sharp';
 
 import { createApp, type App } from '../src/app.ts';
+import { playlistChangedAt } from '../src/owned-sweep.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { setLogSink } from '../src/log.ts';
 import {
@@ -757,16 +758,35 @@ test('a bought track leaves the playlists at the next owned sweep, not at the ne
     const after = app.catalog.playlists.flatMap((playlist) => playlist.trackIds);
     assert.ok(!after.includes(bought.id), 'the bought track is still offered');
     assert.equal(app.catalog.songCount, songCount - 1, 'clients see a new song count');
+    // The sweep records when the playlist changed, and `changed` reports it. (Comparing with
+    // the earlier value would need the clock to have ticked: an earlier test's servers moved
+    // the cover signature, so that value can be from this same millisecond.)
     const changed = await playlistChanged();
+    const recorded = playlistChangedAt(app.db, 'pl-discover-weekly');
+    assert.ok(recorded > 0, 'the sweep recorded no change');
     assert.ok(
-      Date.parse(changed.get('pl-discover-weekly') ?? '') >
-        Date.parse(before.get('pl-discover-weekly') ?? ''),
-      `Discover Weekly counts as changed, so clients fetch it again: ${before.get('pl-discover-weekly')} -> ${changed.get('pl-discover-weekly')}`,
+      Date.parse(changed.get('pl-discover-weekly') ?? '') >= recorded &&
+        Date.parse(changed.get('pl-discover-weekly') ?? '') >=
+          Date.parse(before.get('pl-discover-weekly') ?? ''),
+      `Discover Weekly counts as changed: ${before.get('pl-discover-weekly')} -> ${changed.get('pl-discover-weekly')}`,
     );
     // A second sweep finds nothing new.
     assert.deepEqual(await app.sweepOwned(), []);
   } finally {
     world.librarySongs.length = 0;
+  }
+});
+
+test('each playlist says where its tracks came from', () => {
+  const status = app.status();
+  for (const playlist of status.playlists) {
+    assert.ok(playlist.from, `${playlist.name} has no provenance`);
+    const total = Object.values(playlist.from).reduce((sum, count) => sum + count, 0);
+    // Counted at the refresh; a sweep since may have taken a bought track out.
+    assert.equal(total, status.lastRefresh?.playlists[playlist.name], playlist.name);
+    for (const where of Object.keys(playlist.from)) {
+      assert.ok(['pool', 'personal', 'tag radio', 'new releases'].includes(where), where);
+    }
   }
 });
 

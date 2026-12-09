@@ -166,6 +166,7 @@ async function main(argv: string[]): Promise<number> {
           cycle?.playlists.map((playlist) => ({
             name: playlist.name,
             songs: playlist.trackIds.length,
+            from: cycle.stats?.provenance?.[playlist.name] ?? null,
           })) ?? [],
         stats: cycle?.stats ?? null,
         history: listen,

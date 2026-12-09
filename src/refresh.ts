@@ -22,7 +22,7 @@ import type { RefreshStats, Track } from './catalog/types.ts';
 import type { Config } from './config.ts';
 import { releaseLock, transaction, tryLock, type Db } from './db.ts';
 import { buildPlaylists, EARLIER_PICKS } from './discovery/build.ts';
-import { candidateKey, type Candidate } from './discovery/candidates.ts';
+import { candidateKey, provenanceOf, type Candidate } from './discovery/candidates.ts';
 import { artistVariants } from './discovery/normalize.ts';
 import { expandGenre, userGenres, type UserGenres } from './discovery/genres.ts';
 import { hasHolidayTag, isExcludedAppleGenre, isHolidayAppleGenre } from './discovery/genre.ts';
@@ -721,6 +721,16 @@ export class RefreshJob {
       previews: { ...services.resolver.stats },
       playlists: Object.fromEntries(
         result.playlists.map((playlist) => [playlist.name, playlist.trackIds.length]),
+      ),
+      provenance: Object.fromEntries(
+        result.playlists.map((playlist) => {
+          const counts: Record<string, number> = {};
+          for (const id of playlist.trackIds) {
+            const where = provenanceOf(result.tracks.get(id)?.source);
+            counts[where] = (counts[where] ?? 0) + 1;
+          }
+          return [playlist.name, counts];
+        }),
       ),
       songCount: result.songCount,
       previousSongCount: catalog.songCount,

@@ -131,7 +131,7 @@ export async function expandGenre(
       const tracks = await tracksForArtists(
         ctx,
         similar.map((artist) => ({ mbid: artist.artist_mbid, name: artist.name })),
-        `genre:${bucket}`,
+        `genre-artists:${bucket}`,
       );
       out.push(
         ...tracks.filter((candidate) => candidateBucket(candidate, ctx.vocabulary) === bucket),
@@ -153,7 +153,7 @@ export async function expandGenre(
       const mbids = radio.map((entry) => entry.recording_mbid);
       const metadata = await ctx.lb.recordingMetadata(mbids);
       const found = mbids
-        .map((mbid) => fromMetadata(mbid, metadata, `genre:${bucket}`))
+        .map((mbid) => fromMetadata(mbid, metadata, `genre-radio:${bucket}`))
         .filter((candidate): candidate is Candidate => candidate !== null)
         .filter((candidate) => !hasExcludedGenre(candidate.tags));
       // A genre that hangs on a year is decided with the year the song first came out.

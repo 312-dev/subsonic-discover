@@ -55,6 +55,12 @@ export interface RefreshStats {
   filtered: { blocked: number; owned: number; heard: number; offered: number; excluded: number };
   previews: { resolved: number; missed: number; cached: number };
   playlists: Record<string, number>;
+  /**
+   * Per playlist, where its tracks came from: `pool` (the week's candidate lanes), `personal`
+   * (a genre's lanes seeded from your own listening in it), `tag radio` (ListenBrainz tag
+   * radio for the genre) and `new releases`.
+   */
+  provenance?: Record<string, Record<string, number>>;
   songCount: number;
   previousSongCount: number;
   libraryTracks: number | null;

@@ -91,6 +91,20 @@ export function candidateBucket(
   return primaryBucket(candidate.tags, candidate.genre, candidateYears(candidate), vocabulary);
 }
 
+/** Where a candidate (by its `source`) came from, for the refresh stats. */
+export function provenanceOf(source: string | null | undefined): string {
+  if (source === 'new-releases') {
+    return 'new releases';
+  }
+  if (source?.startsWith('genre-radio:')) {
+    return 'tag radio';
+  }
+  if (source?.startsWith('genre-artists:') || source?.startsWith('genre-recordings:')) {
+    return 'personal';
+  }
+  return 'pool';
+}
+
 export function candidateKey(candidate: Pick<Candidate, 'artist' | 'title'>): string {
   return matchKey(candidate.artist, candidate.title);
 }
