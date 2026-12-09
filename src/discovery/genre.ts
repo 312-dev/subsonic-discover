@@ -7,8 +7,10 @@
  * buckets ("Electronic", "Hip Hop") by the rules in `BUCKET_RULES`. A record goes to the
  * bucket of its strongest curated tag, weighted by scope (`bucketVotes`). Rock is split into
  * Hard Rock, Classic Rock and the remaining Rock; the bare tag "rock" sides with whichever of
- * the two specific ones a record leans to. Apple's broad genre names ("Alternative", "Pop",
- * "Rock") decide a bucket only for records with no curated genre at all.
+ * the two specific ones a record leans to. "pop rock" counts for Pop, but a record from 1989
+ * or earlier that Pop would win goes to Classic Rock when it also carries a Classic Rock tag
+ * ("soft rock", "yacht rock"). Apple's broad genre names ("Alternative", "Pop", "Rock") decide
+ * a bucket only for records with no curated genre at all.
  */
 
 /** A tag as ListenBrainz reports it. Only entries with `genre_mbid` are curated genres. */
@@ -137,14 +139,21 @@ interface BucketRule {
   bucket: string;
   /** Tested against the lower-case MusicBrainz genre or Apple genre name. */
   pattern: RegExp;
-  /** A broader bucket this one splits off from: its children compete for its bare tag. */
+  /** A broader bucket this one splits off from (Hard Rock and Classic Rock from Rock). */
   parent?: string;
   /**
-   * The bare name of a parent bucket ("rock"). Nearly every record in any child carries it,
-   * so it does not vote for the parent on its own: its votes go to the leading child when the
-   * record has a vote for any child, and to the parent only when none does.
+   * A tag too broad to choose among the children of this parent ("rock"). It
+   * votes for the leading child when the record has a vote for any child of the parent, and
+   * for `bucket` otherwise. Nearly every rock record carries "rock", so it must not outvote
+   * "hard rock" or "soft rock" on its own.
    */
-  generic?: RegExp;
+  sidesWith?: string;
+  /**
+   * An era the bucket claims from another: a record that `from` would win, released in
+   * `until` or earlier, goes to this bucket when it has any vote for it. Records from the
+   * 1970s and 1980s tagged "soft rock" or "yacht rock" carry "pop" as their strongest tag.
+   */
+  takesOver?: { from: string; until: number };
 }
 
 /**
@@ -155,6 +164,9 @@ interface BucketRule {
  * "indie rock" in Indie before Rock. "pop soul" belongs to Pop, so the R&B rule skips it.
  */
 const BUCKET_RULES: BucketRule[] = [
+  { bucket: 'Rock', pattern: /^rock$/, sidesWith: 'Rock' },
+  // "pop rock" is pop first; an older record tagged "soft rock" too is claimed by Classic Rock.
+  { bucket: 'Pop', pattern: /^pop rock$/ },
   {
     bucket: 'Hard Rock',
     parent: 'Rock',
@@ -163,6 +175,7 @@ const BUCKET_RULES: BucketRule[] = [
   {
     bucket: 'Classic Rock',
     parent: 'Rock',
+    takesOver: { from: 'Pop', until: 1989 },
     pattern:
       /^(classic rock|soft rock|yacht rock|glam rock|arena rock|aor|rock and roll|rock & roll|blues rock|blues-rock|southern rock|heartland rock|progressive rock|prog-rock\/art rock|art rock|symphonic rock|psychedelic rock|roots rock)$/,
   },
@@ -201,7 +214,6 @@ const BUCKET_RULES: BucketRule[] = [
   {
     bucket: 'Rock',
     pattern: /rock|britpop|psychedelic|garage|alternative|new wave|post-punk|krautrock|prog/,
-    generic: /^rock$/,
   },
   { bucket: 'Pop', pattern: /pop|schlager|easy listening|adult contemporary/ },
   {
@@ -224,7 +236,7 @@ export function bucketOf(genre: string | null | undefined): string | null {
 }
 
 /** All bucket names, for validating an explicit genre list. */
-export const BUCKETS: readonly string[] = BUCKET_RULES.map((rule) => rule.bucket);
+export const BUCKETS: readonly string[] = [...new Set(BUCKET_RULES.map((rule) => rule.bucket))];
 
 /** Finds the bucket a user-written genre name refers to, case-insensitively. */
 export function findBucket(name: string): string | null {
@@ -273,38 +285,45 @@ function leading(votes: Iterable<[string, BucketVote]>): [string, BucketVote] | 
  * In each scope a bucket counts its strongest tag only, so a bucket with many synonyms
  * ("funk", "soul", "new jack swing") does not outvote a record's top tag ("pop"). The sum of
  * all its tags is kept to break ties. Recording tags weigh most because they describe the
- * song itself; artist tags weigh least because a long career covers several genres. A
- * parent's bare tag is handed to its leading child (see `BucketRule.generic`).
+ * song itself; artist tags weigh least because a long career covers several genres. Broad
+ * tags ("rock") are handed to the leading child (see `BucketRule.sidesWith`).
  */
 export function bucketVotes(tags: TagScopes | undefined): Map<string, BucketVote> {
   const votes = new Map<string, BucketVote>();
-  const generic = new Map<string, BucketVote>();
+  /** Votes of broad tags, by the rule that holds them, until the children are known. */
+  const broad = new Map<BucketRule, BucketVote>();
   for (const scope of ['recording', 'release_group', 'artist'] as const) {
     const strongest = new Map<string, number>();
-    const strongestGeneric = new Map<string, number>();
+    const strongestBroad = new Map<BucketRule, number>();
     for (const tag of tags?.[scope] ?? []) {
       const rule = tag.genre_mbid ? ruleFor(tag.tag) : null;
       if (!rule) {
         continue;
       }
       const points = SCOPE_WEIGHT[scope] * Math.max(1, tag.count);
-      const isGeneric = rule.generic?.test(tag.tag.toLowerCase()) ?? false;
-      const target = isGeneric ? strongestGeneric : strongest;
-      target.set(rule.bucket, Math.max(target.get(rule.bucket) ?? 0, points));
-      addVote(isGeneric ? generic : votes, rule.bucket, { score: 0, sum: points });
+      if (rule.sidesWith) {
+        strongestBroad.set(rule, Math.max(strongestBroad.get(rule) ?? 0, points));
+        const current = broad.get(rule) ?? { score: 0, sum: 0 };
+        broad.set(rule, { score: current.score, sum: current.sum + points });
+      } else {
+        strongest.set(rule.bucket, Math.max(strongest.get(rule.bucket) ?? 0, points));
+        addVote(votes, rule.bucket, { score: 0, sum: points });
+      }
     }
     for (const [bucket, points] of strongest) {
       addVote(votes, bucket, { score: points, sum: 0 });
     }
-    for (const [bucket, points] of strongestGeneric) {
-      addVote(generic, bucket, { score: points, sum: 0 });
+    for (const [rule, points] of strongestBroad) {
+      const current = broad.get(rule) ?? { score: 0, sum: 0 };
+      broad.set(rule, { score: current.score + points, sum: current.sum });
     }
   }
-  for (const [parent, vote] of generic) {
+  for (const [rule, vote] of broad) {
     const children = [...votes].filter(
-      ([bucket]) => BUCKET_RULES.find((rule) => rule.bucket === bucket)?.parent === parent,
+      ([bucket]) =>
+        BUCKET_RULES.find((child) => child.bucket === bucket)?.parent === rule.sidesWith,
     );
-    addVote(votes, leading(children)?.[0] ?? parent, vote);
+    addVote(votes, leading(children)?.[0] ?? rule.bucket, vote);
   }
   return votes;
 }
@@ -317,17 +336,26 @@ function hasCuratedGenre(tags: TagScopes | undefined): boolean {
 }
 
 /**
- * The winning bucket for a record, or null when it carries no bucketable genre. The store
- * genre decides only without curated tags, and Apple's catch-all names only when the record
- * has no curated genre at all.
+ * The winning bucket for a record, or null when it carries no bucketable genre. `year` lets a
+ * bucket claim an era (`BucketRule.takesOver`). The store genre decides only without curated
+ * tags, and Apple's catch-all names only when the record has no curated genre at all.
  */
 export function primaryBucket(
   tags: TagScopes | undefined,
   fallbackGenre?: string | null,
+  year?: number | null,
 ): string | null {
-  const best = leading(bucketVotes(tags));
+  const votes = bucketVotes(tags);
+  const best = leading(votes);
   if (best) {
-    return best[0];
+    const claim = BUCKET_RULES.find(
+      (rule) =>
+        rule.takesOver?.from === best[0] &&
+        year != null &&
+        year <= rule.takesOver.until &&
+        votes.has(rule.bucket),
+    );
+    return claim?.bucket ?? best[0];
   }
   if (
     fallbackGenre &&

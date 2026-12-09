@@ -51,9 +51,11 @@ export function recordingMbidFromIdentifier(
   return segment && UUID.test(segment) ? segment : null;
 }
 
-/** The genre bucket of a candidate: its curated tags, else its store genre. */
-export function candidateBucket(candidate: Pick<Candidate, 'tags' | 'genre'>): string | null {
-  return primaryBucket(candidate.tags, candidate.genre);
+/** The genre bucket of a candidate: its curated tags and year, else its store genre. */
+export function candidateBucket(
+  candidate: Pick<Candidate, 'tags' | 'genre' | 'year'>,
+): string | null {
+  return primaryBucket(candidate.tags, candidate.genre, candidate.year);
 }
 
 export function candidateKey(candidate: Pick<Candidate, 'artist' | 'title'>): string {

@@ -145,7 +145,7 @@ export async function expandGenre(
         if (
           candidate &&
           !hasExcludedGenre(candidate.tags) &&
-          primaryBucket(candidate.tags) === bucket
+          primaryBucket(candidate.tags, null, candidate.year) === bucket
         ) {
           out.push(candidate);
         }

@@ -336,7 +336,9 @@ All users share one catalog, built from `SD_LISTENBRAINZ_USER`. Stars are per us
 Genre names in `genres` are matched against the built-in buckets: Hard Rock, Classic Rock,
 Rock, Indie, Pop, Electronic, Hip Hop, R&B and Soul, Jazz, Blues, Country, Folk, Metal, Punk,
 Classical, Reggae, Latin, Soundtrack and World. A track goes to the bucket of its strongest
-MusicBrainz genre; "rock" alone sides with Hard Rock or Classic Rock when the track has either.
+MusicBrainz genre; "rock" alone sides with Hard Rock or Classic Rock when the track has either,
+"pop rock" counts as Pop, and a pop record from 1989 or earlier that is also tagged "soft rock"
+or similar goes to Classic Rock.
 
 ### Admin endpoints
 

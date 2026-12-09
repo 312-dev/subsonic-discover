@@ -93,19 +93,20 @@ test('holiday music is recognised by Apple genre and by recording or release tag
  * Real ListenBrainz tags (recording, release group and artist scopes), fetched from
  * /1/metadata/recording/?inc=tag+artist and stored as public fixtures.
  */
-const REAL: Record<string, { artist: string; title: string; tags: TagScopes }> = JSON.parse(
-  readFileSync(new URL('./fixtures/lb-genre-tags.json', import.meta.url), 'utf8'),
-);
+const REAL: Record<string, { artist: string; title: string; year: number; tags: TagScopes }> =
+  JSON.parse(readFileSync(new URL('./fixtures/lb-genre-tags.json', import.meta.url), 'utf8'));
 
-function bucketFor(artist: string): string | null {
-  const entry = Object.values(REAL).find((item) => item.artist.startsWith(artist));
-  assert.ok(entry, artist);
-  return primaryBucket(entry.tags);
+function bucketFor(artist: string, title = ''): string | null {
+  const entry = Object.values(REAL).find(
+    (item) => item.artist.startsWith(artist) && item.title.startsWith(title),
+  );
+  assert.ok(entry, `${artist} ${title}`);
+  return primaryBucket(entry.tags, null, entry.year);
 }
 
 test('a bucket scores its strongest tag per scope, so synonyms do not outvote the top tag', () => {
   // Pop is the top tag at every scope; funk, soul, new jack swing and friends must not add up.
-  for (const artist of ['Bruno Mars', 'Mariah Carey', 'Michael Jackson', 'Daryl Hall']) {
+  for (const artist of ['Bruno Mars', 'Mariah Carey', 'Michael Jackson']) {
     assert.equal(bucketFor(artist), 'Pop', artist);
   }
   for (const artist of ['Marvin Gaye', 'Otis Redding', 'Earth, Wind & Fire', 'Frank Ocean']) {
@@ -160,4 +161,40 @@ test("Apple's catch-all genres decide only for records with no curated genre", (
   assert.equal(primaryBucket(unbucketed, 'Pop'), null);
   assert.equal(primaryBucket(unbucketed, 'Singer/Songwriter'), 'Folk');
   assert.equal(primaryBucket(undefined, 'Alternative'), 'Rock');
+});
+
+test('older records tagged soft rock or yacht rock are Classic Rock even when pop leads', () => {
+  for (const [artist, title] of [
+    ['Gino Vannelli', ''],
+    ['Loggins & Messina', ''],
+    ['Michael McDonald', ''],
+    ['Andy Gibb', ''],
+    ['Daryl Hall', 'Rich Girl'],
+    ['Daryl Hall', 'Sara Smile'],
+    ['Andrew Gold', ''],
+  ]) {
+    assert.equal(bucketFor(artist as string, title), 'Classic Rock', `${artist} ${title}`);
+  }
+  // No rock tag of any kind: the era alone does not move a pop record.
+  assert.equal(bucketFor('a‐ha'), 'Pop');
+  assert.equal(bucketFor('Maria Muldaur'), 'Pop');
+  // The same tags on a recent record leave it in Pop.
+  const g = 'g';
+  const tags = {
+    recording: [
+      { tag: 'pop', count: 4, genre_mbid: g },
+      { tag: 'soft rock', count: 2, genre_mbid: g },
+    ],
+  };
+  assert.equal(primaryBucket(tags, null, 1978), 'Classic Rock');
+  assert.equal(primaryBucket(tags, null, 2014), 'Pop');
+  assert.equal(primaryBucket(tags), 'Pop');
+});
+
+test('pop rock votes for Pop', () => {
+  assert.equal(bucketOf('pop rock'), 'Pop');
+  assert.equal(bucketFor('Bastille', 'Good Grief'), 'Pop');
+  assert.equal(bucketFor('Bastille', 'Fake It'), 'Pop');
+  assert.equal(bucketFor('The Script'), 'Pop');
+  assert.equal(bucketFor('Queen'), 'Classic Rock');
 });

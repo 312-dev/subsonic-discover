@@ -124,7 +124,9 @@ async function fill(
     perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1);
     picker.tracks.set(track.id, {
       ...track,
-      bucket: wantBucket ?? primaryBucket(candidate.tags, candidate.genre ?? track.genre),
+      bucket:
+        wantBucket ??
+        primaryBucket(candidate.tags, candidate.genre ?? track.genre, candidate.year ?? track.year),
     });
     picked.push(track);
   }
