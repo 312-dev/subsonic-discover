@@ -20,6 +20,7 @@ test('a cached cover that vanishes before it is read is rendered again', async (
       cacheMb: 10,
       badge: true,
       badgePosition: 'bottom-left',
+      previewSeconds: 30,
       hosts: new HostAllowlist([]),
     });
     const track = { id: 'tr-1', artworkUrl: null } as unknown as Track;

@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 
+import sharp from 'sharp';
+
 import { createApp, type App } from '../src/app.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { setLogSink } from '../src/log.ts';
@@ -470,6 +472,74 @@ test('playlist coverArt ids carry a version; any suffix, a stale one or none res
     await sleeve.app.close();
   }
   firstPlaylistCovers = covers;
+});
+
+test('track, album and artist coverArt ids carry the badge version; their ids do not', async () => {
+  const first = app.catalog.songs[0];
+  assert.ok(first);
+  const song = (await api('getSong', `id=${first.id}`)).song as Json;
+  const album = (await api('getAlbum', `id=${first.albumId}`)).album as Json;
+  const artist = (await api('getArtist', `id=${first.artistId}`)).artist as Json;
+  assert.deepEqual(
+    [song.id, song.albumId, song.artistId, album.id, artist.id],
+    [first.id, first.albumId, first.artistId, first.albumId, first.artistId],
+    'entity ids are unchanged',
+  );
+  const versions = new Set<string>();
+  for (const [id, coverArt] of [
+    [song.id, song.coverArt],
+    [album.id, album.coverArt],
+    [artist.id, artist.coverArt],
+  ] as Array<[string, string]>) {
+    const match = new RegExp(`^${id}_([0-9a-f]{8})$`).exec(coverArt);
+    assert.ok(match, `coverArt ${coverArt} for ${id}`);
+    versions.add(match[1] as string);
+    for (const asked of [coverArt, id, `${id}_00000000`]) {
+      assert.equal(await coverStatus(asked, '126'), '200 image/jpeg', `getCoverArt id=${asked}`);
+    }
+  }
+  assert.equal(versions.size, 1, 'one badge version for every kind');
+  const songCover = song.coverArt as string;
+
+  // A restart with the same badge keeps the ids; another badge position changes them.
+  const restarted = await sameData();
+  const moved = await sameData({ badgePosition: 'top-right' });
+  try {
+    const coverOf = async (server: string) => {
+      const response = await fetch(`${server}/rest/getSong?id=${first.id}&${auth}&f=json`);
+      return ((await response.json()) as Json)['subsonic-response'].song.coverArt as string;
+    };
+    assert.equal(await coverOf(restarted.base), songCover);
+    assert.notEqual(await coverOf(moved.base), songCover);
+  } finally {
+    await restarted.app.close();
+    await moved.app.close();
+  }
+
+  // Playback, stars and scrobbles use the plain id the API hands out.
+  const stream = await fetch(`${base}/rest/stream?id=${song.id}&${auth}`);
+  assert.equal(stream.status, 200);
+  await stream.arrayBuffer();
+  await api('star', `id=${song.id}`);
+  await api('unstar', `id=${song.id}`);
+  await api('scrobble', `id=${song.id}&submission=false`);
+});
+
+test('getCoverArt without a size is 1200 px, and never larger than the source art', async () => {
+  const [one, two] = app.catalog.songs.slice(5, 7);
+  assert.ok(one && two);
+  const response = await fetch(`${base}/rest/getCoverArt?id=${one.id}&${auth}`);
+  const plain = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+  assert.deepEqual([plain.width, plain.height], [1200, 1200]);
+  // A size no earlier test asked for, so the cover is drawn now, from 700 px art.
+  world.artMaxPixels = 700;
+  try {
+    const small = await fetch(`${base}/rest/getCoverArt?id=${two.id}&size=1100&${auth}`);
+    const meta = await sharp(Buffer.from(await small.arrayBuffer())).metadata();
+    assert.deepEqual([meta.width, meta.height], [700, 700], 'source art is not upscaled');
+  } finally {
+    world.artMaxPixels = 3000;
+  }
 });
 
 test('rating 1 blocks the song; a second refresh never repeats and changes the song count', async () => {

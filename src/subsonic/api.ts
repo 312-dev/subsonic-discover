@@ -14,7 +14,6 @@ import type { HookDispatcher, HookEventData, TrackInfo } from '../hooks/dispatch
 import { logger } from '../log.ts';
 import { addLocalPlay } from '../sources/listen-index.ts';
 import type { ListenBrainzClient } from '../sources/listenbrainz.ts';
-import type { CoverService } from './cover.ts';
 import type { Params } from './params.ts';
 import { ErrorCode, SubsonicApiError } from './response.ts';
 
@@ -29,7 +28,6 @@ export interface ApiContext {
   config: Config;
   hooks: HookDispatcher;
   lb: ListenBrainzClient | null;
-  covers: CoverService;
   user: UserConfig;
   params: Params;
 }
@@ -172,7 +170,7 @@ function playlistJson(
     duration: playlist.trackIds.length * PREVIEW_SECONDS,
     created: changed,
     changed,
-    coverArt: ctx.covers.playlistCoverId(ctx.catalog, playlist),
+    coverArt: playlist.id,
     readonly: true,
   };
 }

@@ -73,6 +73,11 @@ export interface FakeWorld {
   htmlMatch: RegExp;
   /** HTML pages served so far. */
   htmlServed: number;
+  /**
+   * The largest artwork the art host has. Like Apple, a request for more is answered at this
+   * size; smaller requests get the size asked for.
+   */
+  artMaxPixels: number;
   /** Requests whose path matches `slowMatch` are answered after `slowMs` milliseconds. */
   slowMs: number;
   slowMatch: RegExp;
@@ -155,6 +160,7 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     htmlPages: 0,
     htmlMatch: /^\/(1|ws\/2)\/|\/json$/,
     htmlServed: 0,
+    artMaxPixels: 3000,
     slowMs: 0,
     slowMatch: /\/listens$/,
     close: () => new Promise((resolve) => world.server.close(() => resolve())),
@@ -475,8 +481,11 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
       return send(200, 0, AUDIO_BYTES - 1, {});
     }
     if (p.startsWith('/art/')) {
-      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': art.length });
-      res.end(art);
+      const asked = Number(/\/(\d+)x\d+bb\.jpg$/.exec(p)?.[1] ?? 100);
+      const pixels = Math.min(asked, world.artMaxPixels);
+      const image = await sharp(art).resize(pixels, pixels).jpeg().toBuffer();
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': image.length });
+      res.end(image);
       return;
     }
 

@@ -29,6 +29,7 @@ import { samplePlaylist, SAMPLE_PLAYLISTS } from './covers/sample.ts';
 import type { TemplateError } from './covers/template.ts';
 import { NO_TEMPLATE, TemplateStore } from './covers/templates.ts';
 import { setLogLevel } from './log.ts';
+import { PREVIEW_SECONDS } from './subsonic/api.ts';
 import { CoverService } from './subsonic/cover.ts';
 import { upstreamHosts } from './upstream.ts';
 import { createServices, RefreshBusyError, RefreshJob } from './refresh.ts';
@@ -292,6 +293,7 @@ async function cover(args: string[], config: Config, db: ReturnType<typeof openD
       cacheMb: 0,
       badge: config.badge,
       badgePosition: config.badgePosition,
+      previewSeconds: PREVIEW_SECONDS,
       hosts: upstreamHosts(config),
       covers: { template: template ? (store.locate(name) as string) : NO_TEMPLATE, playlists },
       templates: store,

@@ -21,7 +21,7 @@ import {
 } from './refresh.ts';
 import { Backoff, previousRun, REFRESH_RETRY_MS, Scheduler, WALK_RETRY_MS } from './scheduler.ts';
 import { readListenState } from './sources/listen-index.ts';
-import { handlers, type ApiContext } from './subsonic/api.ts';
+import { handlers, PREVIEW_SECONDS, type ApiContext } from './subsonic/api.ts';
 import { authenticate, safeEqual } from './subsonic/auth.ts';
 import { TemplateStore } from './covers/templates.ts';
 import { CoverService } from './subsonic/cover.ts';
@@ -181,6 +181,7 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     cacheMb: config.coverCacheMb,
     badge: config.badge,
     badgePosition: config.badgePosition,
+    previewSeconds: PREVIEW_SECONDS,
     hosts,
     covers: config.covers,
     templates: new TemplateStore(path.join(config.dataDir, 'templates')),
@@ -489,8 +490,8 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         fail(ErrorCode.NotFound, `Method not supported: ${method}`);
         return;
       }
-      const ctx: ApiContext = { db, catalog, config, hooks, lb: services.lb, covers, user, params };
-      const { body, contentType } = okBody(handler(ctx), format);
+      const ctx: ApiContext = { db, catalog, config, hooks, lb: services.lb, user, params };
+      const { body, contentType } = okBody(covers.versionCoverIds(catalog, handler(ctx)), format);
       send(res, 200, contentType, body);
     } catch (error) {
       if (error instanceof SubsonicApiError) {

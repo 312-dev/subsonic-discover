@@ -142,9 +142,14 @@ Each Subsonic call logs one `info` line with the method, HTTP status, duration, 
 code and, for `stream`, the bytes relayed. Credentials in the query string are checked before
 a POST body is read, and form bodies are capped at 64 KB.
 
-`getCoverArt` fetches the artwork at the requested size (default 600), composites the badge
-with sharp, and caches the JPEG under `/data/cache/covers`, evicting the oldest files past
-`SD_COVER_CACHE_MB`. Two requests for the same file share one render.
+`getCoverArt` fetches the artwork at the requested size (default 1200, so a 1080 px wide phone
+screen does not upscale it). Apple serves any size up to the original and never more, so art
+smaller than the request is returned at its own size rather than upscaled. The badge
+(`src/covers/badge.ts`) is drawn as vector paths at the output size: a white tab flush to the
+configured corner, the corner pointing into the cover rounded, a play triangle and the preview
+length ("30s") in Archivo ExtraBold outlines, about 34% by 16.5% of the cover. sharp
+composites it and the JPEG is cached under `/data/cache/covers`, evicting the oldest files
+past `SD_COVER_CACHE_MB`. Two requests for the same file share one render.
 
 Playlist covers come from a template (`src/covers/`, `templates/`; see docs/COVERS.md).
 `TemplateStore` finds it (user folder first, then built-in) and reloads it when a file in its
@@ -155,13 +160,16 @@ version and content hash, the playlist, the refresh (cycle id) and the size. A t
 fails to load falls back to `duotone`; one that fails to render falls back to the plain
 mosaic.
 
-Clients cache covers by their `coverArt` id, so a playlist's `coverArt` is its id plus a
-version: `pl-discover-weekly_3f9a2c1e`, an 8-digit hash of the cycle id, the template's name,
-version and content hash, and the colour override (for the plain mosaic, the badge settings).
-A new week or an edited template gives a new id, and clients fetch the new picture. The
-playlist's own `id` never changes. `getCoverArt` drops anything after the `_` of a `pl-` id,
-so a current, stale or missing version all return the current cover. Track, album and artist
-art never changes, so their ids carry no version.
+Clients cache covers by their `coverArt` id, so every `coverArt` value carries a version of
+what draws the picture, as an 8-digit hash after `_`. A playlist's (`pl-discover-weekly_3f9a2c1e`)
+covers the cycle id, the template's name, version and content hash, and the colour override
+(for the plain mosaic, the badge). A track's, album's or artist's (`tr-1001_5b0e77d2`) covers
+only the badge: `BADGE_VERSION`, `SD_BADGE`, `SD_BADGE_POSITION` and the preview length, since
+their art does not change. A new week, an edited template or a new badge gives new ids, and
+clients fetch the new pictures. Handlers emit plain ids and `CoverService.versionCoverIds`
+rewrites the response before it is serialised. The entity `id` fields never change, and
+`getCoverArt` drops anything after the `_`, so a current, stale or missing version all return
+the current cover.
 
 ## Hooks
 

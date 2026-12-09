@@ -2,7 +2,7 @@
 
 Playlist covers are drawn from a **template**: a folder holding an SVG file with placeholders,
 a small JSON manifest, and the fonts and images the SVG uses. Song, album and artist covers are
-the store artwork with the PREVIEW pill and do not use templates.
+the store artwork with the preview badge and do not use templates.
 
 ![The built-in templates](covers/contact-sheet.png)
 
@@ -28,7 +28,8 @@ are drawn on first request; two requests for the same cover share one render.
 
 The playlist's `coverArt` value carries a version made from the same things (for example
 `pl-discover-weekly_3f9a2c1e`), so clients that cache covers by id fetch the new picture after
-a refresh or a template change. `getCoverArt` serves the current cover for any version of the
+a refresh or a template change. Track, album and artist covers carry a version of the badge
+settings the same way. `getCoverArt` serves the current cover for any version of the
 id, an old one or none.
 
 ## Choosing a template
@@ -36,7 +37,7 @@ id, an old one or none.
 | Setting                                                   | Effect                                                     |
 | --------------------------------------------------------- | ---------------------------------------------------------- |
 | `SD_COVER_TEMPLATE=sleeve`                                | Every playlist uses `sleeve`.                              |
-| `SD_COVER_TEMPLATE=none`                                  | Plain 2x2 mosaic of album covers with the PREVIEW pill.    |
+| `SD_COVER_TEMPLATE=none`                                  | Plain 2x2 mosaic of album covers with the preview badge.   |
 | `SD_COVER_TEMPLATE=/data/my-templates/stamp`              | A template folder by path (any value containing a slash).  |
 | `"covers": { "default": "mosaic" }` in `config.json`      | Same as the variable; the variable wins when both are set. |
 | `"covers": { "playlists": { "discover-rock": { ... } } }` | Per playlist: `"template"` and/or `"color"` (`#rrggbb`).   |

@@ -40,7 +40,8 @@ starring one can add it to a wishlist through a webhook.
   listened to (on ListenBrainz or here) or own (on your own Subsonic server) is offered.
 - **Previews stream through the server** with Range support, so seeking works and the client
   never talks to Apple directly.
-- **Cover art** with a small "PREVIEW" pill so previews are easy to tell from your own music,
+- **Cover art** with a small white corner tab (a play triangle and "30s") so previews are easy
+  to tell from your own music,
   and [playlist covers](#playlist-covers) drawn from templates you can swap or write yourself.
 - **Hooks**: star, rate, play and refresh events can call any HTTP endpoint, with a
   ready-made preset for a Navidrome wishlist, retries from a SQLite outbox and optional HMAC
@@ -295,7 +296,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_EXCLUDE_HOLIDAY`                                                                                      | `true`                 | Leave out Christmas and holiday music.                                    |
 | `SD_PREVIEW_CACHE_DAYS`                                                                                   | `30`                   | Days a found preview stays cached.                                        |
 | `SD_PREVIEW_MISS_DAYS`                                                                                    | `7`                    | Days a miss stays cached.                                                 |
-| `SD_BADGE`                                                                                                | `true`                 | Draw the PREVIEW pill on cover art.                                       |
+| `SD_BADGE`                                                                                                | `true`                 | Draw the preview badge (a corner tab reading "30s") on cover art.         |
 | `SD_BADGE_POSITION`                                                                                       | `bottom-left`          | `top-left`, `top-right`, `bottom-left` or `bottom-right`.                 |
 | `SD_COVER_CACHE_MB`                                                                                       | `200`                  | Disk cap for rendered covers.                                             |
 | `SD_COVER_TEMPLATE`                                                                                       | `duotone`              | Playlist cover template, or `none` for a plain mosaic.                    |

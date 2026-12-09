@@ -1,31 +1,28 @@
 /**
- * `getCoverArt`: store artwork at the requested size with the PREVIEW badge composited in a
+ * `getCoverArt`: store artwork with the preview badge (`src/covers/badge.ts`) composited in a
  * corner, and playlist covers drawn from a cover template (see `src/covers/` and
  * docs/COVERS.md), or a plain 2x2 mosaic when templates are off or fail.
  *
- * Apple serves artwork at any square size by rewriting the `100x100bb` path segment, so the
- * image is fetched at the size the client asked for. Composited covers are cached as JPEG files
- * under `<data dir>/cache/covers`, oldest removed first once the cache passes its size cap.
- * Artwork is not the restricted audio; the audio itself is never stored.
+ * Apple serves artwork at any square size up to the original by rewriting the `100x100bb`
+ * path segment, so the image is fetched at the size the client asked for (1200 when it gives
+ * none). Art smaller than that is returned at its own size, never upscaled; the badge is drawn
+ * at the output size. Composited covers are cached as JPEG files under
+ * `<data dir>/cache/covers`, oldest removed first once the cache passes its size cap. Artwork
+ * is not the restricted audio; the audio itself is never stored.
+ *
+ * Clients cache covers by `coverArt` id, so every emitted id carries a version of what draws
+ * the picture (`versionCoverIds`), and `getCoverArt` accepts any version or none.
  */
 import { createHash } from 'node:crypto';
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import sharp, { type OverlayOptions, type Sharp } from 'sharp';
 
 import type { Catalog } from '../catalog/store.ts';
 import type { Playlist, Track } from '../catalog/types.ts';
 import type { BadgePosition, CoverConfig } from '../config.ts';
+import { BADGE_VERSION, badgeFor } from '../covers/badge.ts';
 import { renderTemplate } from '../covers/render.ts';
 import { playlistSubject } from '../covers/subject.ts';
 import type { Template } from '../covers/template.ts';
@@ -35,43 +32,32 @@ import { artworkAtSize } from '../preview/itunes.ts';
 import { fetchAllowed, type HostAllowlist } from '../upstream.ts';
 import { USER_AGENT } from '../version.ts';
 
-/** Separates a playlist id from the version in its `coverArt` id. Playlist ids never contain it. */
+/** Separates an id from the version in its `coverArt` id. No catalog id contains it. */
 const VERSION_SEPARATOR = '_';
 
-/** The id a `coverArt` value names: a playlist id loses its version suffix, others are kept. */
+/** The id a `coverArt` value names, without its version suffix. */
 export function baseCoverId(id: string): string {
   const cut = id.indexOf(VERSION_SEPARATOR);
-  return id.startsWith('pl-') && cut > 0 ? id.slice(0, cut) : id;
+  return cut > 0 ? id.slice(0, cut) : id;
 }
+
+const shortHash = (parts: unknown[]) =>
+  createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 8);
 
 const log = logger('cover');
 
-const DEFAULT_SIZE = 600;
+/** The size when the client gives none: a 1080 px wide phone screen is not upscaling it. */
+const DEFAULT_SIZE = 1200;
 const MIN_SIZE = 32;
 const MAX_SIZE = 1500;
-/** Badge width as a share of the cover width, and its margin from the edges. */
-const BADGE_WIDTH = 0.36;
-const BADGE_MARGIN = 0.04;
-
-function findBadge(): string {
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  for (const candidate of [
-    path.join(here, '..', '..', 'assets'),
-    path.join(here, '..', 'assets'),
-  ]) {
-    const file = path.join(candidate, 'preview-badge.svg');
-    if (existsSync(file)) {
-      return file;
-    }
-  }
-  throw new Error('assets/preview-badge.svg not found');
-}
 
 export interface CoverOptions {
   cacheDir: string;
   cacheMb: number;
   badge: boolean;
   badgePosition: BadgePosition;
+  /** The preview length the badge shows, in seconds. */
+  previewSeconds: number;
   /** Hosts artwork may be fetched from, redirects included. */
   hosts: HostAllowlist;
   /** Playlist cover templates; without it playlists get a plain mosaic. */
@@ -93,13 +79,20 @@ function readCached(file: string): Buffer | null {
 
 export class CoverService {
   private readonly options: CoverOptions;
-  private readonly badgeSvg: string;
+  /** The version suffix of track, album and artist covers: only the badge changes them. */
+  private readonly badgeVersion: string;
   private cacheBytes = 0;
   private readonly pending = new Map<string, Promise<Buffer>>();
 
   constructor(options: CoverOptions) {
     this.options = options;
-    this.badgeSvg = readFileSync(findBadge(), 'utf8');
+    this.badgeVersion = shortHash([
+      'badge',
+      BADGE_VERSION,
+      options.badge,
+      options.badgePosition,
+      options.previewSeconds,
+    ]);
     mkdirSync(options.cacheDir, { recursive: true });
     for (const name of readdirSync(options.cacheDir)) {
       this.cacheBytes += statSync(path.join(options.cacheDir, name)).size;
@@ -137,7 +130,7 @@ export class CoverService {
           choice.color ?? '',
           sources,
         ]
-      : [sources, this.options.badge, this.options.badgePosition];
+      : [sources, this.badgeVersion];
     const signature = createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
     const file = path.join(this.options.cacheDir, `${signature}-${size}.jpg`);
     const cached = readCached(file);
@@ -187,9 +180,38 @@ export class CoverService {
           choice.color ?? '',
           catalog.cycle?.id ?? 0,
         ]
-      : ['mosaic', this.options.badge, this.options.badgePosition, catalog.cycle?.id ?? 0];
-    const version = createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 8);
-    return `${playlist.id}${VERSION_SEPARATOR}${version}`;
+      : ['mosaic', this.badgeVersion, catalog.cycle?.id ?? 0];
+    return `${playlist.id}${VERSION_SEPARATOR}${shortHash(parts)}`;
+  }
+
+  /** The `coverArt` id for a catalog id: a playlist's as above, any other with the badge version. */
+  coverId(catalog: Catalog, id: string): string {
+    return id.startsWith('pl-')
+      ? this.playlistCoverId(catalog, { id })
+      : `${id}${VERSION_SEPARATOR}${this.badgeVersion}`;
+  }
+
+  /**
+   * Replaces every `coverArt` value in an API response with its versioned id. The handlers
+   * emit plain ids; the response passes through here before it is serialised.
+   */
+  versionCoverIds<T>(catalog: Catalog, payload: T): T {
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) {
+        value.forEach(visit);
+      } else if (value && typeof value === 'object') {
+        const record = value as Record<string, unknown>;
+        for (const [key, item] of Object.entries(record)) {
+          if (key === 'coverArt' && typeof item === 'string') {
+            record[key] = this.coverId(catalog, baseCoverId(item));
+          } else {
+            visit(item);
+          }
+        }
+      }
+    };
+    visit(payload);
+    return payload;
   }
 
   /** The template and colour override for a playlist, or null for a plain mosaic. */
@@ -290,11 +312,21 @@ export class CoverService {
     }
   }
 
-  private async compose(sources: string[], size: number): Promise<Buffer> {
+  /**
+   * A track, album or artist cover, or a playlist's plain mosaic, with the badge. The output
+   * is `size` pixels, or smaller when the art is: art is never upscaled.
+   */
+  private async compose(sources: string[], requested: number): Promise<Buffer> {
     let base: Sharp;
+    let size = requested;
     if (sources.length >= 4) {
-      const half = Math.ceil(size / 2);
+      let half = Math.ceil(size / 2);
       const tiles = await Promise.all(sources.slice(0, 4).map((url) => this.fetchImage(url, half)));
+      const smallest = await smallestSide(tiles);
+      if (smallest !== null && smallest < half) {
+        half = smallest;
+      }
+      size = half * 2;
       const resized = await Promise.all(
         tiles.map((tile) =>
           tile
@@ -313,9 +345,10 @@ export class CoverService {
           top: Math.floor(index / 2) * half,
         })),
       );
-      base = sharp(await base.png().toBuffer()).resize(size, size);
+      base = sharp(await base.png().toBuffer());
     } else {
       const image = sources[0] ? await this.fetchImage(sources[0], size) : null;
+      size = Math.min(size, (await smallestSide([image])) ?? size);
       base = image
         ? sharp(image).resize(size, size, { fit: 'cover' })
         : sharp({ create: { width: size, height: size, channels: 3, background: '#2a2a33' } });
@@ -331,22 +364,8 @@ export class CoverService {
   }
 
   private badgeOverlay(size: number): OverlayOptions {
-    const width = Math.max(24, Math.round(size * BADGE_WIDTH));
-    const height = Math.round((width * 72) / 264);
-    const margin = Math.round(size * BADGE_MARGIN);
-    const svg = this.badgeSvg.replace(
-      /<svg([^>]*?)width="\d+" height="\d+"/,
-      `<svg$1width="${width}" height="${height}"`,
-    );
-    const [vertical, horizontal] = this.options.badgePosition.split('-') as [
-      'top' | 'bottom',
-      'left' | 'right',
-    ];
-    return {
-      input: Buffer.from(svg),
-      left: horizontal === 'left' ? margin : size - width - margin,
-      top: vertical === 'top' ? margin : size - height - margin,
-    };
+    const badge = badgeFor(size, this.options.badgePosition, this.options.previewSeconds);
+    return { input: Buffer.from(badge.svg), left: badge.left, top: badge.top };
   }
 
   private store(file: string, image: Buffer): void {
@@ -388,4 +407,18 @@ export class CoverService {
     }
     this.cacheBytes = total;
   }
+}
+
+/** The shortest side among the images that loaded, or null when none did. */
+async function smallestSide(images: Array<Buffer | null>): Promise<number | null> {
+  let smallest: number | null = null;
+  for (const image of images) {
+    if (!image) {
+      continue;
+    }
+    const meta = await sharp(image).metadata();
+    const side = Math.min(meta.width, meta.height);
+    smallest = smallest === null ? side : Math.min(smallest, side);
+  }
+  return smallest;
 }
