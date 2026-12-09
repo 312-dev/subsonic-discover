@@ -60,11 +60,11 @@ the plain mosaic. `node dist/cli.js check-config` reports whether the configured
 | Name      | Look                                                                                                                       |
 | --------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `duotone` | Lead art in black and white, contrast stretched and tinted; lowercase title on a dark fade with a colour bar. The default. |
-| `sleeve`  | A record sleeve in the playlist colour, lead art in a round window, rotated date line, wide uppercase title.               |
+| `sleeve`  | A record sleeve in the playlist colour, lead art in a round window, rotated date line, large uppercase title.              |
 | `mosaic`  | Four album covers with a colour label for the title and a dark date chip.                                                  |
 
-They share the fonts in `templates/fonts/`: Bricolage Grotesque, Archivo (static Expanded
-ExtraBold and SemiCondensed Bold instances) and IBM Plex Mono, all under the SIL Open Font
+They share the fonts in `templates/fonts/`: Bricolage Grotesque, Archivo (static ExtraBold,
+Expanded ExtraBold and SemiCondensed Bold instances) and IBM Plex Mono, all under the SIL Open Font
 License 1.1 (licence texts alongside). `npm run covers:preview` redraws the contact sheets in
 `docs/covers/` from generated abstract art.
 
@@ -209,14 +209,22 @@ Rules for `<text>` elements, by their `id`:
 the font's own advance widths and kerning. The largest size from `maxSize` down at which the
 text fits in `maxLines` lines wins. If even `minSize` does not fit (a single very long word,
 or too many words), the text is set at `minSize` and the last line is cut with an ellipsis, so
-text never leaves its box. "R&B and Soul" in `duotone` fits on one line at a smaller size;
-in `sleeve` it wraps to two.
+text never leaves its box. In the built-ins "R&B and Soul" and "Hip Hop" wrap to two lines at
+a larger size rather than one smaller line.
 
 ### Variants
 
 A phone shows covers at about 56 dp in lists (around 112 to 170 pixels), 160 dp on home cards
 and full width on a playlist page, and clients ask for a matching `size`. Small type that reads
-well at 600 pixels is a smudge at 112, so a template can have a compact layout:
+well at 600 pixels is a smudge at 112, so a template can have a compact layout.
+
+Not every client asks for the size it shows. Symfonium, for one, fetches a playlist cover once
+(with no `size` or a large one) and scales it down itself to a list thumbnail of about 126
+pixels. The main layout has to survive that too: the built-ins set the title so a single genre
+word spans most of the width (duotone 84 to 150 units on the 600 canvas, sleeve 60 to 150,
+mosaic 50 to 88, two lines at most) and keep only the eyebrow and date small. Check a design
+by rendering it at 600 and shrinking that image to 126 pixels, not only by rendering at 126.
+The request log shows which `id` and `size` each client asks for.
 
 ```json
 "variants": [

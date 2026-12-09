@@ -64,12 +64,13 @@
     "title": {
       "font": "Archivo SemiCondensed",
       "weight": 700,
-      "maxSize": 58,
-      "minSize": 34,
-      "maxLines": 1,
-      "width": 392,
-      "lineHeight": 0.95,
-      "letterSpacing": -0.01
+      "maxSize": 88,
+      "minSize": 50,
+      "maxLines": 2,
+      "width": 404,
+      "lineHeight": 0.9,
+      "letterSpacing": -0.015,
+      "anchor": "last-baseline"
     },
     "eyebrow": {
       "font": "IBM Plex Mono",
@@ -83,8 +84,8 @@
     "day": {
       "font": "Archivo Expanded",
       "weight": 800,
-      "maxSize": 64,
-      "minSize": 40,
+      "maxSize": 96,
+      "minSize": 56,
       "width": 120,
       "maxLines": 1,
       "letterSpacing": -0.02

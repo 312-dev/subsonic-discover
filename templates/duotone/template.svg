@@ -14,6 +14,6 @@
   <rect width="600" height="600" fill="url(#fade)"/>
   <rect width="600" height="150" fill="url(#top)"/>
   <text id="mark" x="32" y="58" fill="#FFFFFF">{{eyebrow}} · {{date}}</text>
-  <text id="title" x="32" y="548" fill="#FFFFFF">{{title}}</text>
+  <text id="title" x="30" y="552" fill="#FFFFFF">{{title}}</text>
   <rect x="32" y="588" width="110" height="12" fill="{{accent}}"/>
 </svg>

@@ -77,11 +77,11 @@
     "title": {
       "font": "Bricolage Grotesque",
       "weight": 800,
-      "maxSize": 96,
-      "minSize": 58,
+      "maxSize": 150,
+      "minSize": 84,
       "maxLines": 2,
-      "width": 536,
-      "lineHeight": 0.88,
+      "width": 540,
+      "lineHeight": 0.84,
       "letterSpacing": -0.035,
       "transform": "lowercase",
       "anchor": "last-baseline"

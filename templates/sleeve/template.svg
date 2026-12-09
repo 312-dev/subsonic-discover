@@ -14,5 +14,5 @@
   <circle cx="446" cy="154" r="14" fill="{{color}}"/>
   <text id="catalog" x="0" y="0" transform="translate(32 34) rotate(90)" fill="{{ink}}">{{date}} · {{count}} previews</text>
   <text id="eyebrow" x="34" y="440" fill="{{ink}}" opacity="0.85">{{eyebrow}}</text>
-  <text id="title" x="32" y="570" fill="{{ink}}">{{title}}</text>
+  <text id="title" x="30" y="572" fill="{{ink}}">{{title}}</text>
 </svg>
