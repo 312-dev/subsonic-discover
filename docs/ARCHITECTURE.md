@@ -121,7 +121,16 @@ a POST body is read, and form bodies are capped at 64 KB.
 
 `getCoverArt` fetches the artwork at the requested size (default 600), composites the badge
 with sharp, and caches the JPEG under `/data/cache/covers`, evicting the oldest files past
-`SD_COVER_CACHE_MB`.
+`SD_COVER_CACHE_MB`. Two requests for the same file share one render.
+
+Playlist covers come from a template (`src/covers/`, `templates/`; see docs/COVERS.md).
+`TemplateStore` finds it (user folder first, then built-in) and reloads it when a file in its
+folder changes. `renderTemplate` picks the size variant, works out the colours, treats the art
+in sharp, turns every `<text>` into vector paths with opentype.js (so no system fonts are
+needed), and rasterises the SVG with sharp's librsvg. The cache key covers the template's
+version and content hash, the playlist, the refresh (cycle id) and the size. A template that
+fails to load falls back to `duotone`; one that fails to render falls back to the plain
+mosaic.
 
 ## Hooks
 

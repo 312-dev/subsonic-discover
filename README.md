@@ -19,6 +19,7 @@ starring one can add it to a wishlist through a webhook.
 - [Symfonium setup](#symfonium-setup)
 - [How refreshes work](#how-refreshes-work)
 - [Behaviour](#behaviour)
+- [Playlist covers](#playlist-covers)
 - [Hooks](#hooks)
 - [Configuration](#configuration)
 - [Previews and terms](#previews-and-terms)
@@ -39,7 +40,8 @@ starring one can add it to a wishlist through a webhook.
   listened to (on ListenBrainz or here) or own (on your own Subsonic server) is offered.
 - **Previews stream through the server** with Range support, so seeking works and the client
   never talks to Apple directly.
-- **Cover art** with a small "PREVIEW" pill so previews are easy to tell from your own music.
+- **Cover art** with a small "PREVIEW" pill so previews are easy to tell from your own music,
+  and [playlist covers](#playlist-covers) drawn from templates you can swap or write yourself.
 - **Hooks**: star, rate, play and refresh events can call any HTTP endpoint, with a
   ready-made preset for a Navidrome wishlist, retries from a SQLite outbox and optional HMAC
   signatures.
@@ -165,6 +167,44 @@ nothing else differs. Your client sees the new week without a manual full sync.
 - **Stable ids.** Playlist ids and names stay the same from week to week, so pinned rows and
   shortcuts keep working.
 
+## Playlist covers
+
+Playlist covers are drawn from a template: an SVG file with placeholders, a small JSON manifest
+and its fonts. Three are built in; `duotone` is the default.
+
+![The duotone, sleeve and mosaic templates for six sample playlists](docs/covers/contact-sheet.png)
+
+From the top: `duotone`, `sleeve`, `mosaic`, drawn with generated sample art
+(`npm run covers:preview`). Each template has a compact layout for the sizes a phone shows in a
+list (up to 200 px), without the small type:
+
+![Duotone at 320 and 112 pixels](docs/covers/duotone.png)
+
+Choose a template with `SD_COVER_TEMPLATE`, or per playlist in `config.json`:
+
+```json
+{
+  "covers": {
+    "default": "sleeve",
+    "playlists": {
+      "discover-rock": { "template": "mosaic" },
+      "discover-weekly": { "color": "#2B4C9B" }
+    }
+  }
+}
+```
+
+Your own templates go in `/data/templates/<name>/` and are used by name; a folder there with a
+built-in name replaces the built-in. A template that fails to load is logged with the file and
+key at fault, and the built-in `duotone` is used instead. Try one without a catalog:
+
+```sh
+node dist/cli.js cover --sample --template /data/templates/mine --size 600 --out mine.png
+```
+
+[docs/COVERS.md](docs/COVERS.md) describes the manifest, the placeholders, photo treatments,
+text fitting and size variants, with a worked example.
+
 ## Hooks
 
 Hooks call an HTTP endpoint when something happens. Events:
@@ -250,6 +290,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_BADGE`                                                                                                | `true`                 | Draw the PREVIEW pill on cover art.                                       |
 | `SD_BADGE_POSITION`                                                                                       | `bottom-left`          | `top-left`, `top-right`, `bottom-left` or `bottom-right`.                 |
 | `SD_COVER_CACHE_MB`                                                                                       | `200`                  | Disk cap for rendered covers.                                             |
+| `SD_COVER_TEMPLATE`                                                                                       | `duotone`              | Playlist cover template, or `none` for a plain mosaic.                    |
 | `SD_HOOK_STARRED_URL`                                                                                     |                        | Post the event JSON here on star.                                         |
 | `SD_WISHLIST_URL`                                                                                         |                        | Navidrome wishlist base URL; posts to `/api/want` on star.                |
 | `SD_HOOK_MAX_ATTEMPTS`                                                                                    | `8`                    | Attempts before a delivery is marked failed.                              |
@@ -262,7 +303,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_LOG_LEVEL`                                                                                            | `info`                 | `error`, `warn`, `info` (one line per API call) or `debug`.               |
 | `SD_LISTENBRAINZ_API`, `SD_LISTENBRAINZ_LABS_API`, `SD_MUSICBRAINZ_API`, `SD_ITUNES_API`, `SD_DEEZER_API` | public endpoints       | Upstream base URLs, for mirrors and tests.                                |
 
-`config.json` accepts four keys:
+`config.json` accepts five keys (`covers` is described under [Playlist covers](#playlist-covers)):
 
 ```json
 {

@@ -27,9 +27,11 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "smoke": "node scripts/smoke.ts"
+    "smoke": "node scripts/smoke.ts",
+    "covers:preview": "node scripts/covers-preview.ts"
   },
   "dependencies": {
+    "opentype.js": "^2.0.0",
     "sharp": "^0.35.6"
   },
   "devDependencies": {

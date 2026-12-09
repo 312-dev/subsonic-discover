@@ -1,0 +1,113 @@
+{
+  "name": "Duotone",
+  "description": "Lead album art in black and white, contrast stretched and tinted with the playlist colour; a lowercase title on a dark fade with a colour bar.",
+  "version": "1.0.0",
+  "author": "subsonic-discover",
+  "license": "GPL-3.0-or-later (fonts: SIL OFL 1.1)",
+  "size": 600,
+  "fonts": [
+    {
+      "family": "Bricolage Grotesque",
+      "file": "@fonts/BricolageGrotesque-ExtraBold.ttf",
+      "weight": 800
+    },
+    {
+      "family": "IBM Plex Mono",
+      "file": "@fonts/IBMPlexMono-SemiBold.ttf",
+      "weight": 600
+    }
+  ],
+  "art": {
+    "source": "lead",
+    "size": 600,
+    "treatments": [
+      {
+        "type": "grayscale"
+      },
+      {
+        "type": "normalize",
+        "lower": 1,
+        "upper": 99
+      },
+      {
+        "type": "exposure",
+        "target": 0.5
+      },
+      {
+        "type": "tint",
+        "color": "mix({{color}}, #FFFFFF, 0.15)",
+        "blend": "multiply"
+      },
+      {
+        "type": "tint",
+        "color": "{{color}}",
+        "blend": "screen",
+        "opacity": 0.28
+      }
+    ]
+  },
+  "palette": {
+    "default": "auto",
+    "playlists": {
+      "discover-weekly": "#8C8F99",
+      "weekly-exploration": "#0E7F7C",
+      "earlier-picks": "#6B6F7A"
+    },
+    "genres": {
+      "Metal": "#4A4E5E",
+      "Punk": "#D1335B",
+      "Hip Hop": "#5A3FD0",
+      "Electronic": "#1F6FD1",
+      "R&B and Soul": "#A5225F",
+      "Jazz": "#B8722C",
+      "Blues": "#2B4C9B",
+      "Country": "#A26028",
+      "Folk": "#66763A",
+      "Classical": "#7A5C3E",
+      "Reggae": "#2E8B47",
+      "Latin": "#D2512B",
+      "Soundtrack": "#4B4E7A",
+      "Indie": "#C65180",
+      "Rock": "#C63A22",
+      "Pop": "#E0458B",
+      "World": "#C98A16"
+    }
+  },
+  "text": {
+    "title": {
+      "font": "Bricolage Grotesque",
+      "weight": 800,
+      "maxSize": 96,
+      "minSize": 58,
+      "maxLines": 2,
+      "width": 536,
+      "lineHeight": 0.88,
+      "letterSpacing": -0.035,
+      "transform": "lowercase",
+      "anchor": "last-baseline"
+    },
+    "mark": {
+      "font": "IBM Plex Mono",
+      "weight": 600,
+      "size": 21,
+      "letterSpacing": 0.1,
+      "transform": "uppercase",
+      "width": 536,
+      "maxLines": 1
+    }
+  },
+  "variants": [
+    {
+      "maxSize": 200,
+      "svg": "template.small.svg",
+      "text": {
+        "title": {
+          "maxSize": 168,
+          "minSize": 92,
+          "width": 548,
+          "lineHeight": 0.86
+        }
+      }
+    }
+  ]
+}

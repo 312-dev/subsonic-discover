@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <clipPath id="window"><circle cx="446" cy="154" r="200"/></clipPath>
+  </defs>
+  <rect width="600" height="600" fill="{{color}}"/>
+  <image href="{{art.0}}" x="246" y="-46" width="400" height="400" preserveAspectRatio="xMidYMid slice" clip-path="url(#window)"/>
+  <circle cx="446" cy="154" r="18" fill="{{color}}"/>
+  <text id="title" x="24" y="572" fill="{{ink}}">{{title}}</text>
+</svg>

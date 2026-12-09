@@ -7,16 +7,30 @@
  *   deliveries [--failed] [--limit N]
  *                           list recent hook deliveries (newest first)
  *   check-config            validate the configuration and print a summary
+ *   cover [--template NAME|PATH] [--playlist ID] [--size N] [--out FILE] [--sample]
+ *                           draw a playlist cover; --sample uses generated sample art
  *
  * Commands use the same environment variables and data directory as the server, and can run
  * while the server is up: the database is shared, a refresh lock stops two refreshes running
  * at once, and the server picks up a cycle the CLI commits within a few seconds.
  */
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+
+import sharp from 'sharp';
+
 import { Catalog, latestCycle } from './catalog/store.ts';
 import { ConfigError, loadConfig } from './config.ts';
 import { checkDataDir, openDb } from './db.ts';
 import { HookDispatcher, listDeliveries } from './hooks/dispatcher.ts';
+import { renderTemplate } from './covers/render.ts';
+import { samplePlaylist, SAMPLE_PLAYLISTS } from './covers/sample.ts';
+import type { TemplateError } from './covers/template.ts';
+import { NO_TEMPLATE, TemplateStore } from './covers/templates.ts';
 import { setLogLevel } from './log.ts';
+import { CoverService } from './subsonic/cover.ts';
+import { upstreamHosts } from './upstream.ts';
 import { createServices, RefreshBusyError, RefreshJob } from './refresh.ts';
 import { readListenState } from './sources/listen-index.ts';
 import { VERSION } from './version.ts';
@@ -31,6 +45,12 @@ commands:
   deliveries [--failed] [--limit N]
                                   list recent hook deliveries
   check-config                    validate the configuration
+  cover [options]                 draw a playlist cover to a file
+      --template NAME|PATH        template (default: the configured one)
+      --playlist ID               playlist id, e.g. discover-rock (default: the first)
+      --size N                    pixels, 32 to 1500 (default 600)
+      --out FILE                  .png or .jpg (default cover-<playlist>-<template>.png)
+      --sample                    use generated sample art instead of the catalog
 `;
 
 async function main(argv: string[]): Promise<number> {
@@ -62,11 +82,16 @@ async function main(argv: string[]): Promise<number> {
         `  library server:    ${config.libraryUrl ?? 'not set'}`,
         `  refresh:           ${config.refreshDay === 'daily' ? 'daily' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][config.refreshDay]} at ${config.refreshHour}:00`,
         `  genre playlists:   ${config.genreMode}${config.genreMode === 'list' ? ` (${config.genres.join(', ')})` : ''}`,
+        `  cover template:    ${describeTemplate(config.covers.template, new TemplateStore(path.join(config.dataDir, 'templates')))}`,
         `  hooks:             ${config.hooks.map((hook) => `${hook.name} -> ${hook.events.join('/')}`).join('; ') || 'none'}`,
         '',
       ].join('\n'),
     );
     return 0;
+  }
+
+  if (command === 'cover' && rest.includes('--sample')) {
+    return cover(rest, config, null);
   }
 
   try {
@@ -145,11 +170,141 @@ async function main(argv: string[]): Promise<number> {
       }
       return 0;
     }
+    if (command === 'cover') {
+      return await cover(rest, config, db);
+    }
     process.stderr.write(`unknown command: ${command}\n\n${USAGE}`);
     return 1;
   } finally {
     db.close();
   }
+}
+
+function describeTemplate(name: string, store: TemplateStore): string {
+  if (name === NO_TEMPLATE) {
+    return 'none (plain 2x2 mosaic)';
+  }
+  const dir = store.locate(name);
+  if (!dir) {
+    return `${name} NOT FOUND (covers fall back to the built-in duotone)`;
+  }
+  try {
+    const template = store.load(dir);
+    return `${template.name} ${template.version} (${dir})`;
+  } catch (error) {
+    return `${name} BROKEN: ${(error as Error).message} (covers fall back to the built-in duotone)`;
+  }
+}
+
+type Config = ReturnType<typeof loadConfig>;
+
+/** `cover`: one playlist cover to a file, from the catalog or from sample art. */
+async function cover(args: string[], config: Config, db: ReturnType<typeof openDb> | null) {
+  let values;
+  try {
+    ({ values } = parseArgs({
+      args,
+      options: {
+        template: { type: 'string' },
+        playlist: { type: 'string' },
+        size: { type: 'string', default: '600' },
+        out: { type: 'string' },
+        sample: { type: 'boolean', default: false },
+      },
+    }));
+  } catch (error) {
+    process.stderr.write(`${(error as Error).message}\n`);
+    return 1;
+  }
+  const size = Number(values.size);
+  if (!Number.isInteger(size) || size < 32 || size > 1500) {
+    process.stderr.write('--size must be a whole number from 32 to 1500\n');
+    return 1;
+  }
+  const store = new TemplateStore(path.join(config.dataDir, 'templates'));
+  const name = values.template ?? config.covers.template;
+  const key = values.playlist?.replace(/^pl-/, '');
+  let template = null;
+  if (name !== NO_TEMPLATE) {
+    const dir = store.locate(name);
+    if (!dir) {
+      process.stderr.write(
+        `no template "${name}" (looked in ${path.join(config.dataDir, 'templates')} and the built-ins)\n`,
+      );
+      return 2;
+    }
+    try {
+      template = store.load(dir);
+    } catch (error) {
+      process.stderr.write(`template error: ${(error as TemplateError).message}\n`);
+      return 2;
+    }
+  }
+  let image: Buffer | null;
+  let label: string;
+  if (values.sample) {
+    if (!template) {
+      process.stderr.write('--sample needs a template (not "none")\n');
+      return 1;
+    }
+    label = key ?? (SAMPLE_PLAYLISTS[0]?.key as string);
+    let sample;
+    try {
+      sample = await samplePlaylist(label);
+    } catch (error) {
+      process.stderr.write(`${(error as Error).message}\n`);
+      return 1;
+    }
+    const color = config.covers.playlists[label]?.color;
+    image = await renderTemplate(
+      template,
+      { ...sample.subject, ...(color ? { color } : {}) },
+      sample.art,
+      size,
+    );
+  } else {
+    const catalog = new Catalog(db as ReturnType<typeof openDb>);
+    const playlist = key
+      ? catalog.playlists.find((entry) => entry.id === `pl-${key}` || entry.id === key)
+      : catalog.playlists[0];
+    if (!playlist) {
+      process.stderr.write(
+        key
+          ? `no playlist "${key}" in the catalog (playlists: ${catalog.playlists.map((entry) => entry.id.replace(/^pl-/, '')).join(', ') || 'none yet'})\n`
+          : 'the catalog has no playlists yet; run a refresh, or use --sample\n',
+      );
+      return 1;
+    }
+    label = playlist.id.replace(/^pl-/, '');
+    // The explicit --template wins over per-playlist choices; colours from the config stay.
+    const playlists = Object.fromEntries(
+      Object.entries(config.covers.playlists).map(([id, entry]) => [
+        id,
+        values.template ? { ...(entry.color ? { color: entry.color } : {}) } : entry,
+      ]),
+    );
+    const service = new CoverService({
+      cacheDir: path.join(config.dataDir, 'cache', 'covers'),
+      cacheMb: 0,
+      badge: config.badge,
+      badgePosition: config.badgePosition,
+      hosts: upstreamHosts(config),
+      covers: { template: template ? (store.locate(name) as string) : NO_TEMPLATE, playlists },
+      templates: store,
+    });
+    image = await service.cover(catalog, playlist.id, size, () => null);
+  }
+  if (!image) {
+    process.stderr.write('no cover could be drawn\n');
+    return 1;
+  }
+  const out = values.out ?? `cover-${label}-${template?.id ?? 'mosaic'}.png`;
+  const bytes = /\.png$/i.test(out) ? await sharp(image).png().toBuffer() : image;
+  writeFileSync(out, bytes);
+  process.stdout.write(
+    `wrote ${out} (${size}x${size}, ${template ? `template ${template.id}` : 'plain mosaic'})\n`,
+  );
+  return 0;
 }
 
 process.exitCode = await main(process.argv.slice(2));

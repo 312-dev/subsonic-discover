@@ -1,6 +1,7 @@
 /**
  * `getCoverArt`: store artwork at the requested size with the PREVIEW badge composited in a
- * corner, and 2x2 mosaics for playlists.
+ * corner, and playlist covers drawn from a cover template (see `src/covers/` and
+ * docs/COVERS.md), or a plain 2x2 mosaic when templates are off or fail.
  *
  * Apple serves artwork at any square size by rewriting the `100x100bb` path segment, so the
  * image is fetched at the size the client asked for. Composited covers are cached as JPEG files
@@ -23,8 +24,12 @@ import { fileURLToPath } from 'node:url';
 import sharp, { type OverlayOptions, type Sharp } from 'sharp';
 
 import type { Catalog } from '../catalog/store.ts';
-import type { Track } from '../catalog/types.ts';
-import type { BadgePosition } from '../config.ts';
+import type { Playlist, Track } from '../catalog/types.ts';
+import type { BadgePosition, CoverConfig } from '../config.ts';
+import { renderTemplate } from '../covers/render.ts';
+import { playlistSubject } from '../covers/subject.ts';
+import type { Template } from '../covers/template.ts';
+import type { TemplateStore } from '../covers/templates.ts';
 import { logger } from '../log.ts';
 import { artworkAtSize } from '../preview/itunes.ts';
 import { fetchAllowed, type HostAllowlist } from '../upstream.ts';
@@ -60,6 +65,9 @@ export interface CoverOptions {
   badgePosition: BadgePosition;
   /** Hosts artwork may be fetched from, redirects included. */
   hosts: HostAllowlist;
+  /** Playlist cover templates; without it playlists get a plain mosaic. */
+  covers?: CoverConfig;
+  templates?: TemplateStore;
 }
 
 /**
@@ -101,10 +109,23 @@ export class CoverService {
     if (sources === null) {
       return null;
     }
-    const signature = createHash('sha1')
-      .update(JSON.stringify([sources, this.options.badge, this.options.badgePosition]))
-      .digest('hex')
-      .slice(0, 16);
+    const playlist = catalog.playlist(id);
+    const choice = playlist ? this.templateFor(playlist) : null;
+    // A template cover is keyed by the template's version and content hash, the playlist and
+    // the refresh that built it, so a new refresh or an edited template draws a new cover.
+    const parts = choice
+      ? [
+          'template',
+          choice.template.id,
+          choice.template.version,
+          choice.template.hash,
+          id,
+          catalog.cycle?.id ?? 0,
+          choice.color ?? '',
+          sources,
+        ]
+      : [sources, this.options.badge, this.options.badgePosition];
+    const signature = createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
     const file = path.join(this.options.cacheDir, `${signature}-${size}.jpg`);
     const cached = readCached(file);
     if (cached) {
@@ -115,7 +136,17 @@ export class CoverService {
     if (existing) {
       return existing;
     }
-    const work = this.compose(sources, size)
+    const render =
+      choice && playlist
+        ? this.renderPlaylist(
+            choice,
+            playlist,
+            catalog.cycle?.finishedAt ?? Date.now(),
+            sources,
+            size,
+          )
+        : this.compose(sources, size);
+    const work = render
       .then((image) => {
         this.store(file, image);
         return image;
@@ -123,6 +154,46 @@ export class CoverService {
       .finally(() => this.pending.delete(key));
     this.pending.set(key, work);
     return work;
+  }
+
+  /** The template and colour override for a playlist, or null for a plain mosaic. */
+  private templateFor(playlist: Playlist): { template: Template; color?: string } | null {
+    const { covers, templates } = this.options;
+    if (!covers || !templates) {
+      return null;
+    }
+    const override = covers.playlists[playlist.id.replace(/^pl-/, '')];
+    const template = templates.resolve(override?.template ?? covers.template);
+    return template ? { template, ...(override?.color ? { color: override.color } : {}) } : null;
+  }
+
+  /** A template cover; any failure falls back to the plain mosaic so getCoverArt still works. */
+  private async renderPlaylist(
+    choice: { template: Template; color?: string },
+    playlist: Playlist,
+    builtAt: number,
+    sources: string[],
+    size: number,
+  ): Promise<Buffer> {
+    const { template } = choice;
+    try {
+      const artPixels = Math.min(MAX_SIZE, Math.ceil((template.art.size * size) / template.size));
+      const fetched = await Promise.all(
+        sources.slice(0, template.art.count).map((url) => this.fetchImage(url, artPixels)),
+      );
+      const art = fetched.filter((image): image is Buffer => image !== null);
+      return await renderTemplate(
+        template,
+        playlistSubject(playlist, builtAt, choice.color),
+        art,
+        size,
+      );
+    } catch (error) {
+      log.error(`cover template "${template.id}" failed to render; drawing a plain mosaic`, {
+        error,
+      });
+      return this.compose(sources, size);
+    }
   }
 
   /** Artwork URLs for an id: one for a song, album or artist, up to four for a playlist. */

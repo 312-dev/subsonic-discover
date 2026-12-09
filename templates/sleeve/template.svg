@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <clipPath id="window"><circle cx="446" cy="154" r="200"/></clipPath>
+    <radialGradient id="groove" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.8" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.35"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="{{color}}"/>
+  <g clip-path="url(#window)">
+    <image href="{{art.0}}" x="246" y="-46" width="400" height="400" preserveAspectRatio="xMidYMid slice"/>
+    <circle cx="446" cy="154" r="200" fill="url(#groove)"/>
+  </g>
+  <circle cx="446" cy="154" r="14" fill="{{color}}"/>
+  <text id="catalog" x="0" y="0" transform="translate(32 34) rotate(90)" fill="{{ink}}">{{date}} · {{count}} previews</text>
+  <text id="eyebrow" x="34" y="440" fill="{{ink}}" opacity="0.85">{{eyebrow}}</text>
+  <text id="title" x="32" y="570" fill="{{ink}}">{{title}}</text>
+</svg>

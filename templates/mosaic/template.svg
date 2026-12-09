@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <rect width="600" height="600" fill="{{color}}"/>
+  <image href="{{art.0}}" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid slice"/>
+  <image href="{{art.1}}" x="300" y="0" width="300" height="300" preserveAspectRatio="xMidYMid slice"/>
+  <image href="{{art.2}}" x="0" y="300" width="300" height="300" preserveAspectRatio="xMidYMid slice"/>
+  <image href="{{art.3}}" x="300" y="300" width="300" height="300" preserveAspectRatio="xMidYMid slice"/>
+  <rect x="0" y="450" width="450" height="150" fill="{{color}}"/>
+  <text id="eyebrow" x="28" y="500" fill="{{ink}}" opacity="0.85">{{eyebrow}}</text>
+  <text id="title" x="28" y="568" fill="{{ink}}">{{title}}</text>
+  <rect x="450" y="450" width="150" height="150" fill="#111214"/>
+  <text id="month" x="525" y="502" text-anchor="middle" fill="#9A9CA3">{{month}}</text>
+  <text id="day" x="525" y="568" text-anchor="middle" fill="#EDEDF0">{{day}}</text>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.38" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.74"/>
+    </linearGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="{{color}}"/>
+  <image href="{{art.0}}" width="600" height="600" preserveAspectRatio="xMidYMid slice"/>
+  <rect width="600" height="600" fill="url(#fade)"/>
+  <rect width="600" height="150" fill="url(#top)"/>
+  <text id="mark" x="32" y="58" fill="#FFFFFF">{{eyebrow}} · {{date}}</text>
+  <text id="title" x="32" y="548" fill="#FFFFFF">{{title}}</text>
+  <rect x="32" y="588" width="110" height="12" fill="{{accent}}"/>
+</svg>

@@ -1,0 +1,106 @@
+{
+  "name": "Sleeve",
+  "description": "A record sleeve in the playlist colour: the lead art in a round window at the top right, a rotated catalogue line and a wide uppercase title.",
+  "version": "1.0.0",
+  "author": "subsonic-discover",
+  "license": "GPL-3.0-or-later (fonts: SIL OFL 1.1)",
+  "size": 600,
+  "fonts": [
+    {
+      "family": "Archivo Expanded",
+      "file": "@fonts/ArchivoExpanded-ExtraBold.ttf",
+      "weight": 800
+    },
+    {
+      "family": "IBM Plex Mono",
+      "file": "@fonts/IBMPlexMono-SemiBold.ttf",
+      "weight": 600
+    }
+  ],
+  "art": {
+    "source": "lead",
+    "size": 400,
+    "treatments": [
+      {
+        "type": "normalize",
+        "lower": 1,
+        "upper": 99
+      }
+    ]
+  },
+  "palette": {
+    "default": "auto",
+    "playlists": {
+      "discover-weekly": "#E7E3DA",
+      "weekly-exploration": "#0E7F7C",
+      "earlier-picks": "#D9D4C7"
+    },
+    "genres": {
+      "Metal": "#4A4E5E",
+      "Punk": "#D1335B",
+      "Hip Hop": "#5A3FD0",
+      "Electronic": "#1F6FD1",
+      "R&B and Soul": "#A5225F",
+      "Jazz": "#B8722C",
+      "Blues": "#2B4C9B",
+      "Country": "#A26028",
+      "Folk": "#66763A",
+      "Classical": "#7A5C3E",
+      "Reggae": "#2E8B47",
+      "Latin": "#D2512B",
+      "Soundtrack": "#4B4E7A",
+      "Indie": "#C65180",
+      "Rock": "#C63A22",
+      "Pop": "#E0458B",
+      "World": "#C98A16"
+    }
+  },
+  "text": {
+    "title": {
+      "font": "Archivo Expanded",
+      "weight": 800,
+      "maxSize": 82,
+      "minSize": 44,
+      "maxLines": 2,
+      "width": 540,
+      "lineHeight": 0.92,
+      "letterSpacing": -0.025,
+      "transform": "uppercase",
+      "anchor": "last-baseline"
+    },
+    "eyebrow": {
+      "font": "IBM Plex Mono",
+      "weight": 600,
+      "size": 21,
+      "letterSpacing": 0.1,
+      "transform": "uppercase",
+      "width": 400,
+      "maxLines": 1,
+      "above": "title",
+      "gap": 22
+    },
+    "catalog": {
+      "font": "IBM Plex Mono",
+      "weight": 600,
+      "size": 19,
+      "letterSpacing": 0.1,
+      "transform": "uppercase",
+      "width": 300,
+      "maxLines": 1
+    }
+  },
+  "variants": [
+    {
+      "maxSize": 200,
+      "svg": "template.small.svg",
+      "text": {
+        "title": {
+          "maxSize": 140,
+          "minSize": 50,
+          "width": 552,
+          "lineHeight": 0.9
+        }
+      }
+    }
+  ]
+}

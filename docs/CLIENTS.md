@@ -12,8 +12,10 @@ albums and artists derived from the current playlists, and the playlists themsel
 - **Albums and artists** are built from those songs, so most albums hold one or two tracks.
 - **Playlists** are read-only and owned by the logged-in user. Their ids never change:
   `pl-discover-weekly`, `pl-discover-<genre>`, `pl-weekly-exploration`, `pl-earlier-picks`.
-- **Cover art** for songs, albums, artists and playlists (a 2x2 mosaic) carries the PREVIEW
-  pill unless `SD_BADGE=false`.
+- **Cover art** for songs, albums and artists carries the PREVIEW pill unless
+  `SD_BADGE=false`. Playlist covers are drawn from a cover template (see
+  [COVERS.md](COVERS.md)); with `SD_COVER_TEMPLATE=none` they are a 2x2 mosaic with the pill.
+  Covers honour the `size` parameter; up to 200 px a template uses its compact layout.
 - **Not supported**: writing playlists, downloads, transcoding options (previews are relayed as
   they are), podcasts, internet radio, bookmarks, play queues (accepted and empty) and
   lyrics (empty).

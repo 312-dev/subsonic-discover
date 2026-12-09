@@ -16,6 +16,7 @@ import { Scheduler, previousRun } from './scheduler.ts';
 import { readListenState } from './sources/listen-index.ts';
 import { handlers, type ApiContext } from './subsonic/api.ts';
 import { authenticate, safeEqual } from './subsonic/auth.ts';
+import { TemplateStore } from './covers/templates.ts';
 import { CoverService } from './subsonic/cover.ts';
 import { Params } from './subsonic/params.ts';
 import {
@@ -115,6 +116,8 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     badge: config.badge,
     badgePosition: config.badgePosition,
     hosts,
+    covers: config.covers,
+    templates: new TemplateStore(path.join(config.dataDir, 'templates')),
   });
 
   const startRefresh = (reason: string) => {

@@ -1,0 +1,118 @@
+{
+  "name": "Mosaic",
+  "description": "Four album covers in a grid with a colour label for the title and a dark date chip.",
+  "version": "1.0.0",
+  "author": "subsonic-discover",
+  "license": "GPL-3.0-or-later (fonts: SIL OFL 1.1)",
+  "size": 600,
+  "fonts": [
+    {
+      "family": "Archivo SemiCondensed",
+      "file": "@fonts/ArchivoSemiCondensed-Bold.ttf",
+      "weight": 700
+    },
+    {
+      "family": "Archivo Expanded",
+      "file": "@fonts/ArchivoExpanded-ExtraBold.ttf",
+      "weight": 800
+    },
+    {
+      "family": "IBM Plex Mono",
+      "file": "@fonts/IBMPlexMono-SemiBold.ttf",
+      "weight": 600
+    }
+  ],
+  "art": {
+    "source": "mosaic",
+    "count": 4,
+    "size": 300,
+    "treatments": [
+      {
+        "type": "saturate",
+        "amount": 0.85
+      }
+    ]
+  },
+  "palette": {
+    "default": "auto",
+    "playlists": {
+      "discover-weekly": "#E7E3DA",
+      "weekly-exploration": "#0E7F7C",
+      "earlier-picks": "#D9D4C7"
+    },
+    "genres": {
+      "Metal": "#4A4E5E",
+      "Punk": "#D1335B",
+      "Hip Hop": "#5A3FD0",
+      "Electronic": "#1F6FD1",
+      "R&B and Soul": "#A5225F",
+      "Jazz": "#B8722C",
+      "Blues": "#2B4C9B",
+      "Country": "#A26028",
+      "Folk": "#66763A",
+      "Classical": "#7A5C3E",
+      "Reggae": "#2E8B47",
+      "Latin": "#D2512B",
+      "Soundtrack": "#4B4E7A",
+      "Indie": "#C65180",
+      "Rock": "#C63A22",
+      "Pop": "#E0458B",
+      "World": "#C98A16"
+    }
+  },
+  "text": {
+    "title": {
+      "font": "Archivo SemiCondensed",
+      "weight": 700,
+      "maxSize": 58,
+      "minSize": 34,
+      "maxLines": 1,
+      "width": 392,
+      "lineHeight": 0.95,
+      "letterSpacing": -0.01
+    },
+    "eyebrow": {
+      "font": "IBM Plex Mono",
+      "weight": 600,
+      "size": 20,
+      "letterSpacing": 0.1,
+      "transform": "uppercase",
+      "width": 392,
+      "maxLines": 1
+    },
+    "day": {
+      "font": "Archivo Expanded",
+      "weight": 800,
+      "maxSize": 64,
+      "minSize": 40,
+      "width": 120,
+      "maxLines": 1,
+      "letterSpacing": -0.02
+    },
+    "month": {
+      "font": "IBM Plex Mono",
+      "weight": 600,
+      "size": 20,
+      "letterSpacing": 0.12,
+      "transform": "uppercase",
+      "width": 120,
+      "maxLines": 1
+    }
+  },
+  "variants": [
+    {
+      "maxSize": 200,
+      "svg": "template.small.svg",
+      "text": {
+        "title": {
+          "maxSize": 118,
+          "minSize": 64,
+          "maxLines": 2,
+          "width": 548,
+          "lineHeight": 0.9,
+          "anchor": "last-baseline"
+        }
+      }
+    }
+  ]
+}

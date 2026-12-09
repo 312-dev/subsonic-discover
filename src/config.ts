@@ -61,6 +61,14 @@ export interface UserConfig {
   apiKey?: string;
 }
 
+/** Playlist cover templates: the default and per-playlist choices. */
+export interface CoverConfig {
+  /** Template name or folder path; "none" for a plain 2x2 mosaic. */
+  template: string;
+  /** Keyed by playlist id without the `pl-` prefix, e.g. "discover-rock". */
+  playlists: Record<string, { template?: string; color?: string }>;
+}
+
 export interface Config {
   host: string;
   port: number;
@@ -104,6 +112,7 @@ export interface Config {
   badge: boolean;
   badgePosition: BadgePosition;
   coverCacheMb: number;
+  covers: CoverConfig;
 
   hooks: HookConfig[];
   hookMaxAttempts: number;
@@ -158,6 +167,7 @@ export const ENV_VARS = [
   'SD_BADGE',
   'SD_BADGE_POSITION',
   'SD_COVER_CACHE_MB',
+  'SD_COVER_TEMPLATE',
   'SD_HOOK_STARRED_URL',
   'SD_WISHLIST_URL',
   'SD_HOOK_MAX_ATTEMPTS',
@@ -174,7 +184,7 @@ type Source = Partial<Record<EnvName, string>>;
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-const FILE_KEYS = new Set(['users', 'genres', 'hooks', 'settings']);
+const FILE_KEYS = new Set(['users', 'genres', 'hooks', 'settings', 'covers']);
 const HOOK_KEYS = new Set([
   'name',
   'events',
@@ -396,6 +406,64 @@ export function parseHook(entry: unknown, where: string, defaultName: string): H
     timeoutMs: timeout * 1000,
     preset: preset as HookPreset | undefined,
     secretEnv: hook.secretEnv as string | undefined,
+  };
+}
+
+function parseCovers(value: unknown, setting: string | null): CoverConfig {
+  if (value === undefined) {
+    return { template: setting ?? 'duotone', playlists: {} };
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new ConfigError('config file key "covers" must be an object');
+  }
+  const covers = value as Record<string, unknown>;
+  for (const key of Object.keys(covers)) {
+    if (key !== 'default' && key !== 'playlists') {
+      throw new ConfigError(
+        `config file covers.${key} is not recognised (expected default, playlists)`,
+      );
+    }
+  }
+  if (
+    covers.default !== undefined &&
+    (typeof covers.default !== 'string' || !covers.default.trim())
+  ) {
+    throw new ConfigError('config file covers.default must be a template name');
+  }
+  const playlists: CoverConfig['playlists'] = {};
+  const raw = covers.playlists ?? {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ConfigError(
+      'config file covers.playlists must map playlist ids to { template, color }',
+    );
+  }
+  for (const [id, entry] of Object.entries(raw as Record<string, unknown>)) {
+    const where = `config file covers.playlists.${id}`;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new ConfigError(`${where} must be an object with "template" and/or "color"`);
+    }
+    const { template, color, ...rest } = entry as Record<string, unknown>;
+    const extra = Object.keys(rest)[0];
+    if (extra) {
+      throw new ConfigError(`${where}.${extra} is not recognised (expected template, color)`);
+    }
+    if (template !== undefined && (typeof template !== 'string' || !template.trim())) {
+      throw new ConfigError(`${where}.template must be a template name`);
+    }
+    if (
+      color !== undefined &&
+      (typeof color !== 'string' || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color))
+    ) {
+      throw new ConfigError(`${where}.color must be a #rrggbb colour`);
+    }
+    playlists[id.replace(/^pl-/, '')] = {
+      ...(template === undefined ? {} : { template: (template as string).trim() }),
+      ...(color === undefined ? {} : { color: color as string }),
+    };
+  }
+  return {
+    template: setting ?? ((covers.default as string | undefined)?.trim() || 'duotone'),
+    playlists,
   };
 }
 
@@ -622,6 +690,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     badge: read.bool('SD_BADGE', true),
     badgePosition: badgePosition as BadgePosition,
     coverCacheMb: read.int('SD_COVER_CACHE_MB', 200, 0, 100000),
+    covers: parseCovers(file.covers, read.optional('SD_COVER_TEMPLATE')?.trim() || null),
 
     hooks,
     hookMaxAttempts: read.int('SD_HOOK_MAX_ATTEMPTS', 8, 1, 50),

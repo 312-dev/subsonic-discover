@@ -21,7 +21,12 @@ First release.
 - Subsonic API 1.16.1 with OpenSubsonic `formPost` and `apiKeyAuthentication`; JSON and XML;
   password, token and API key auth.
 - Stream relay with Range support and one re-lookup of expired preview links.
-- Cover art with a PREVIEW badge and playlist mosaics, cached on disk.
+- Cover art with a PREVIEW badge, cached on disk.
+- Playlist covers from SVG templates: `duotone` (default), `sleeve` and `mosaic` built in,
+  user templates in `/data/templates`, per-playlist template and colour in `config.json`,
+  `SD_COVER_TEMPLATE`, size variants for phone lists, text fitted with the template's fonts,
+  photo treatments in sharp, and `cover` and `covers:preview` commands. Fonts: Bricolage
+  Grotesque, Archivo and IBM Plex Mono under the SIL Open Font License.
 - Hooks for star, unstar, rating, play, now playing and refresh, with the
   `navidrome-wishlist` and `generic-json` presets, a SQLite outbox with backoff and HMAC
   signatures.

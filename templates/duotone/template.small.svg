@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.2" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="{{color}}"/>
+  <image href="{{art.0}}" width="600" height="600" preserveAspectRatio="xMidYMid slice"/>
+  <rect width="600" height="600" fill="url(#fade)"/>
+  <text id="title" x="26" y="530" fill="#FFFFFF">{{title}}</text>
+  <rect x="26" y="576" width="160" height="24" fill="{{accent}}"/>
+</svg>
