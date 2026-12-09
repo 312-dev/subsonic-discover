@@ -1,0 +1,234 @@
+# Genre playlists
+
+Besides Discover Weekly, Weekly Exploration and Earlier picks, subsonic-discover builds genre
+playlists: "Discover: Classic Rock", "Discover: Folk", or anything you define. Two layers of
+plain data in `config.json` decide them:
+
+1. **Genre definitions**, the vocabulary: which MusicBrainz genres make up "Classic Rock". The
+   shipped definitions are `genres/default.json`; yours add to them or replace them.
+2. **Playlist definitions**: which playlists to build from those genres, how big, and from
+   which years.
+
+Both are optional. With neither, you get your four most-listened genres, as before.
+
+## How a record finds its genre
+
+Each candidate track carries MusicBrainz genre tags at three levels, with vote counts: the
+recording ("pop 4, soft rock 2"), its release group, and the artist. Tags that are not
+MusicBrainz genres (free-form tags) are ignored.
+
+1. **Each tag goes to one definition.** Definitions are tried in order, and the first whose
+   tags match takes it. A plain tag in a definition matches a whole word or phrase: `rock`
+   matches "rock", "hard rock" and "indie rock" but not "krautrock". A tag written between
+   slashes, `/electro/`, is a regular expression and matches anywhere ("electronica",
+   "electropop"). `except` lists names a definition passes on to later ones.
+2. **Each definition scores its strongest tag at each level**, weighted recording 3, release
+   group 2, artist 1. So a record tagged "pop 5" and also "funk 2, soul 2, disco 1" is Pop:
+   several weaker R&B tags do not add up to beat one strong pop tag. Ties go to the larger
+   total of all tags.
+3. **A parent's bare name sides with its children.** Hard Rock and Classic Rock are children
+   of Rock (`"parent": "Rock"`). Nearly every rock record is also tagged plain "rock", so that
+   tag votes for whichever child the record leans to, and for Rock only when the record has no
+   child vote.
+4. **Claims take an era.** Classic Rock claims records from Pop released before 1990 that carry
+   any Classic Rock tag: a 1976 single tagged "pop 4, soft rock 2" is Classic Rock, the same
+   tags on a 2014 record stay Pop. The year is the earliest known: the recording's first
+   release on ListenBrainz or the store's year for its preview.
+5. **The highest score wins.** A record with no MusicBrainz genres uses its store genre
+   (Apple's), matched the same way; Apple's catch-all names "Alternative", "Pop" and "Rock"
+   count only when the record has no MusicBrainz genre at all.
+
+## The shipped vocabulary
+
+From `genres/default.json`, in precedence order. A test checks this table against the file
+(`npm run docs:genres` rewrites it).
+
+<!-- genre-table:start -->
+
+| #   | Genre        | Tags                                                                                                                                                                                                                                                                                         | Notes                                 |
+| --- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 1   | Hard Rock    | `hard rock`, `post-grunge`, `/^grunge$/`, `alternative metal`, `nu metal`, `stoner rock`                                                                                                                                                                                                     | child of Rock                         |
+| 2   | Classic Rock | `classic rock`, `soft rock`, `yacht rock`, `glam rock`, `arena rock`, `aor`, `rock and roll`, `rock & roll`, `blues rock`, `blues-rock`, `southern rock`, `heartland rock`, `/^progressive rock$/`, `prog-rock/art rock`, `/^art rock$/`, `symphonic rock`, `psychedelic rock`, `roots rock` | child of Rock; claims Pop before 1990 |
+| 3   | Metal        | `/metal/`, `grindcore`, `djent`, `deathcore`, `sludge`                                                                                                                                                                                                                                       |                                       |
+| 4   | Punk         | `/punk/`, `hardcore`, `emo`, `screamo`, `oi`                                                                                                                                                                                                                                                 |                                       |
+| 5   | Hip Hop      | `/hip[ -]?hop/`, `rap`, `trap`, `drill`, `grime`, `boom bap`                                                                                                                                                                                                                                 |                                       |
+| 6   | Electronic   | `/electro/`, `/techno/`, `/house/`, `/trance/`, `/edm/`, `dubstep`, `drum and bass`, `jungle`, `idm`, `/synth/`, `ambient`, `downtempo`, `breakbeat`, `uk garage`, `2-step`, `chillwave`, `/dance/`, `/club/`, `bass music`, `vaporwave`, `trip hop`                                         |                                       |
+| 7   | R&B and Soul | `r&b`, `/soul/`, `/funk/`, `motown`, `new jack swing`, `quiet storm`, `disco`                                                                                                                                                                                                                | except `pop soul`                     |
+| 8   | Jazz         | `/jazz/`, `bebop`, `/swing/`, `big band`, `bossa nova`                                                                                                                                                                                                                                       |                                       |
+| 9   | Blues        | `blues`                                                                                                                                                                                                                                                                                      |                                       |
+| 10  | Country      | `/country/`, `bluegrass`, `honky tonk`, `americana`                                                                                                                                                                                                                                          |                                       |
+| 11  | Folk         | `/folk/`, `/singer.?songwriter/`, `/acoustic/`                                                                                                                                                                                                                                               |                                       |
+| 12  | Classical    | `/classical/`, `baroque`, `romantic era`, `/opera/`, `orchestral`, `chamber music`, `/symphon/`, `choral`, `minimalism`, `contemporary classical`                                                                                                                                            |                                       |
+| 13  | Reggae       | `/reggae/`, `dancehall`, `rocksteady`, `ska`, `dub`                                                                                                                                                                                                                                          |                                       |
+| 14  | Latin        | `/latin/`, `reggaeton`, `salsa`, `/cumbia/`, `bachata`, `/merengue/`, `/tango/`, `bolero`, `/samba/`, `mpb`, `sertanejo`, `/corrido/`, `/regional mexican/`, `/banda/`                                                                                                                       |                                       |
+| 15  | Soundtrack   | `soundtrack`, `/score/`, `video game music`, `musical`, `show tunes`                                                                                                                                                                                                                         |                                       |
+| 16  | Indie        | `/indie/`, `shoegaze`, `dream pop`, `lo-fi`, `bedroom pop`, `jangle`, `twee`, `post-punk revival`                                                                                                                                                                                            |                                       |
+| 17  | Rock         | `/rock/`, `britpop`, `psychedelic`, `garage`, `alternative`, `new wave`, `post-punk`, `krautrock`, `/prog/`                                                                                                                                                                                  | except `pop rock`                     |
+| 18  | Pop          | `/pop/`, `/schlager/`, `easy listening`, `adult contemporary`                                                                                                                                                                                                                                |                                       |
+| 19  | World        | `/afrobeat/`, `/afro/`, `highlife`, `k-pop`, `j-pop`, `/world/`, `celtic`, `flamenco`, `fado`, `qawwali`, `bhangra`                                                                                                                                                                          |                                       |
+
+<!-- genre-table:end -->
+
+## Changing the vocabulary
+
+`genreDefinitions` in `config.json` lists definitions in the same format:
+
+| Key               | Required | Meaning                                                                                                                        |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `name`            | yes      | The genre's name. Naming a shipped genre replaces it.                                                                          |
+| `tags`            | yes      | Genre names it takes: plain words or phrases, or `/patterns/`.                                                                 |
+| `except`          | no       | Names it does not take, passed on to later definitions.                                                                        |
+| `parent`          | no       | The broader genre this one splits off from; the parent's bare name then sides with its children.                               |
+| `claims`          | no       | `[{ "from": "Pop", "whenTagged": "self", "yearBefore": 1990 }]`: records `from` would win, before that year, with a vote here. |
+| `before`, `after` | no       | Where it goes in the order: before or after the named definition.                                                              |
+
+A definition that replaces a shipped one keeps its place unless it gives `before` or `after`.
+A new one without a place goes last, so a shipped definition that matches the same names wins
+over it: place it ahead of the definition it should take names from.
+
+Problems are configuration errors at start-up, naming the definition: an empty `tags` list, a
+pattern that is not a valid regular expression, a `parent` or `before` that names nothing.
+
+## Defining playlists
+
+`playlists` in `config.json` replaces the `genres` list and `SD_GENRE_MODE`. Each entry is a
+playlist of one or more genres, or your top genres:
+
+| Key         | Default                                  | Meaning                                                                                              |
+| ----------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `genre`     |                                          | One genre name. Give this or `genres`.                                                               |
+| `genres`    |                                          | Several genre names; a track in any of them qualifies. Needs a `name`.                               |
+| `name`      | `Discover: <genre>`                      | The playlist name clients show.                                                                      |
+| `id`        | `pl-` and the name in lower case, dashed | The id clients pin. "Discover: Hip Hop" is `pl-discover-hip-hop`. Keep it when renaming.             |
+| `years`     | any                                      | `{ "from": 1970, "to": 1979 }`, inclusive, either end optional. Tracks of unknown year are left out. |
+| `size`      | `SD_GENRE_PLAYLIST_SIZE` (20)            | Tracks wanted.                                                                                       |
+| `minTracks` | `SD_GENRE_MIN_TRACKS` (15)               | Fewer than this and the playlist is not published that week.                                         |
+| `color`     | the template's palette                   | Cover colour, `#rrggbb`.                                                                             |
+| `shared`    | `false`                                  | May repeat tracks that earlier genre playlists hold.                                                 |
+
+`{ "auto": "topGenres", "count": 4 }` stands for your `count` most-listened genres, each its own
+playlist, skipping genres a fixed entry already covers; `size` and `minTracks` work as above.
+
+**Overlap.** Playlists are filled in the order listed, after Discover Weekly. A track that an
+earlier playlist took is not offered to a later one, so each track is in at most one genre
+playlist, and the first that wants it gets it. A `shared` playlist may take tracks earlier
+playlists hold, and does not keep its own from later ones.
+
+**Short weeks.** When a genre's candidates run short, more are found through artists similar to
+your favourites in that genre and ListenBrainz tag radio for its tags.
+
+Problems are configuration errors at start-up, naming the playlist: a genre that is not
+defined, two playlists with one id (or an id the server uses itself), a year range that ends
+before it starts, several genres without a name.
+
+### The older settings
+
+Without `playlists`, the older settings are read as playlist definitions, so existing setups
+behave as before:
+
+| Setting                              | Same as                                                               |
+| ------------------------------------ | --------------------------------------------------------------------- |
+| `SD_GENRE_MODE=auto` (the default)   | `[{ "auto": "topGenres", "count": SD_GENRE_PLAYLISTS }]`              |
+| `SD_GENRE_MODE=list` with `"genres"` | one `{ "genre": ... }` per name, `minTracks` 0 (published when short) |
+| `SD_GENRE_MODE=off`                  | `[]`; it also turns off a `playlists` list                            |
+
+`SD_GENRE_PLAYLIST_SIZE` and `SD_GENRE_MIN_TRACKS` remain the defaults for every entry.
+
+## Worked examples
+
+### A decade playlist
+
+Rock of the 1970s, from two genres:
+
+```json
+{
+  "playlists": [
+    {
+      "name": "Seventies Rock",
+      "genres": ["Classic Rock", "Rock"],
+      "years": { "from": 1970, "to": 1979 }
+    },
+    { "auto": "topGenres", "count": 3 }
+  ]
+}
+```
+
+### A subgenre split out
+
+Shoegaze and dream pop leave Indie for a genre of their own. It goes before Indie, which would
+otherwise take those names first, and gets a playlist:
+
+```json
+{
+  "genreDefinitions": [
+    { "name": "Shoegaze", "tags": ["shoegaze", "dream pop"], "before": "Indie" }
+  ],
+  "playlists": [
+    { "genre": "Shoegaze", "minTracks": 10 },
+    { "auto": "topGenres", "count": 4 }
+  ]
+}
+```
+
+### A merged "Chill"
+
+Quiet music from several genres in one playlist, sharing tracks with the genre playlists:
+
+```json
+{
+  "genreDefinitions": [
+    { "name": "Ambient", "tags": ["ambient", "drone", "new age"], "before": "Electronic" }
+  ],
+  "playlists": [
+    { "genre": "Folk" },
+    { "name": "Chill", "genres": ["Ambient", "Folk", "Jazz"], "shared": true, "color": "#3B6E8F" }
+  ]
+}
+```
+
+## Checking a definition
+
+`classify` shows where a record lands and why, using your configuration, without a refresh.
+Give tags as `level: tag count, ...; level: ...`:
+
+```
+$ node dist/cli.js classify --tags "recording: pop 4, soft rock 2, ballad 1; release group: soft rock 2, rock 1, pop 1, pop rock 1; artist: rock 1" --year 1976
+tags
+  recording     pop 4 (Pop), soft rock 2 (Classic Rock), ballad 1 (no definition)
+  release group soft rock 2 (Classic Rock), rock 1 (Rock, sides with a child), pop 1 (Pop), pop rock 1 (Pop)
+  artist        rock 1 (Rock, sides with a child)
+year 1976
+votes (strongest tag per scope; recording x3, release group x2, artist x1)
+  Pop             14  (sum 16)
+  Classic Rock    13  (sum 13)
+leader Pop
+claimed by Classic Rock (from Pop: year 1976 is before 1990 and the record has a Classic Rock vote)
+bucket Classic Rock
+playlists Discover: Classic Rock, when Classic Rock is among your top 4 genres
+```
+
+or a recording MBID, whose tags and year are read from ListenBrainz:
+
+```
+$ node dist/cli.js classify --mbid 57151267-3479-4173-96d2-01761c0761b8
+```
+
+`check-config` lists the playlists the configuration defines.
+
+## An example setup
+
+Seven fixed playlists, in this order, at the default size and minimum:
+
+```json
+{
+  "playlists": [
+    { "genre": "Classic Rock" },
+    { "genre": "Hard Rock" },
+    { "genre": "Rock" },
+    { "genre": "Pop" },
+    { "genre": "R&B and Soul" },
+    { "genre": "Folk" },
+    { "genre": "Hip Hop" }
+  ]
+}
+```

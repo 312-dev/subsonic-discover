@@ -277,50 +277,51 @@ Settings come from `SD_` environment variables and, optionally, `/data/config.js
 `SD_` variable or a bad value stops the server with a message naming the key. Check a setup
 with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every variable.
 
-| Variable                                                                                                  | Default                | Meaning                                                                    |
-| --------------------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------- |
-| `SD_USER`, `SD_PASSWORD`                                                                                  |                        | Login for your client. Required unless `config.json` has `users`.          |
-| `SD_API_KEY`                                                                                              |                        | OpenSubsonic API key that logs in as `SD_USER`.                            |
-| `SD_LISTENBRAINZ_USER`                                                                                    |                        | Whose history drives the playlists. Required for refreshes.                |
-| `SD_LISTENBRAINZ_TOKEN`                                                                                   |                        | Optional user token; improves artist top tracks, needed for love-on-star.  |
-| `SD_LISTENBRAINZ_LOVE_ON_STAR`                                                                            | `false`                | Send a ListenBrainz love on star.                                          |
-| `SD_HISTORY_WALK`                                                                                         | `true`                 | Index your whole listen history.                                           |
-| `SD_LIBRARY_URL`, `SD_LIBRARY_USER`, `SD_LIBRARY_PASSWORD`                                                |                        | Your own Subsonic server; its songs are never offered.                     |
-| `SD_REFRESH_DAY`                                                                                          | `mon`                  | `mon`..`sun`, `0`..`6` (0 is Sunday) or `daily`.                           |
-| `SD_REFRESH_HOUR`                                                                                         | `5`                    | Hour of the refresh, local time (`TZ`).                                    |
-| `SD_REFRESH_ON_START`                                                                                     | `true`                 | Refresh at start when there is no catalog or a run was missed.             |
-| `SD_OWNED_SWEEP_MINUTES`                                                                                  | `60`                   | Minutes between library reads that drop bought tracks; `0` turns it off.   |
-| `SD_PLAYLIST_SIZE`                                                                                        | `30`                   | Tracks in Discover Weekly.                                                 |
-| `SD_MAX_PER_ARTIST`                                                                                       | `2`                    | Most tracks per artist in a playlist.                                      |
-| `SD_GENRE_MODE`                                                                                           | `auto`                 | `auto`, `list` (the `genres` list in `config.json`) or `off`.              |
-| `SD_GENRE_PLAYLISTS`                                                                                      | `4`                    | Most genre playlists in `auto` mode.                                       |
-| `SD_GENRE_MIN_TRACKS`                                                                                     | `15`                   | Fewest tracks a genre playlist needs in `auto` mode.                       |
-| `SD_GENRE_PLAYLIST_SIZE`                                                                                  | `20`                   | Tracks per genre playlist.                                                 |
-| `SD_EXPLORATION_PLAYLIST`                                                                                 | `true`                 | Mirror ListenBrainz's Weekly Exploration.                                  |
-| `SD_EARLIER_PICKS`                                                                                        | `10`                   | Size of Earlier picks; `0` disables it.                                    |
-| `SD_ITUNES_COUNTRY`                                                                                       | `us`                   | iTunes store front for searches.                                           |
-| `SD_ITUNES_RATE`                                                                                          | `20`                   | iTunes requests per minute.                                                |
-| `SD_PREVIEW_DEEZER`                                                                                       | `false`                | Fall back to Deezer previews.                                              |
-| `SD_EXCLUDE_HOLIDAY`                                                                                      | `true`                 | Leave out Christmas and holiday music.                                     |
-| `SD_PREVIEW_CACHE_DAYS`                                                                                   | `30`                   | Days a found preview stays cached.                                         |
-| `SD_PREVIEW_MISS_DAYS`                                                                                    | `7`                    | Days a miss stays cached.                                                  |
-| `SD_BADGE`                                                                                                | `true`                 | Draw the preview badge (a corner tab reading "30s") on cover art.          |
-| `SD_BADGE_POSITION`                                                                                       | `bottom-left`          | `top-left`, `top-right`, `bottom-left` or `bottom-right`.                  |
-| `SD_COVER_CACHE_MB`                                                                                       | `200`                  | Disk cap for rendered covers.                                              |
-| `SD_COVER_TEMPLATE`                                                                                       | `duotone`              | Playlist cover template, or `none` for a plain mosaic.                     |
-| `SD_HOOK_STARRED_URL`                                                                                     |                        | Post the event JSON here on star.                                          |
-| `SD_WISHLIST_URL`                                                                                         |                        | Navidrome wishlist base URL; `/api/want` on star, `/api/unwant` on unstar. |
-| `SD_HOOK_MAX_ATTEMPTS`                                                                                    | `8`                    | Attempts before a delivery is marked failed.                               |
-| `SD_HOOK_RETENTION_DAYS`                                                                                  | `30`                   | Days delivered rows are kept; the newest 1000 failed rows are kept.        |
-| `SD_ADMIN_TOKEN`                                                                                          |                        | Enables `/admin/*` with this bearer token.                                 |
-| `SD_HOST`                                                                                                 | `0.0.0.0`              | Listen address.                                                            |
-| `SD_PORT`                                                                                                 | `4534`                 | Listen port.                                                               |
-| `SD_DATA_DIR`                                                                                             | `/data`, else `./data` | Database, caches and `config.json`.                                        |
-| `SD_CONFIG_FILE`                                                                                          | `<data>/config.json`   | JSON config file.                                                          |
-| `SD_LOG_LEVEL`                                                                                            | `info`                 | `error`, `warn`, `info` (one line per API call) or `debug`.                |
-| `SD_LISTENBRAINZ_API`, `SD_LISTENBRAINZ_LABS_API`, `SD_MUSICBRAINZ_API`, `SD_ITUNES_API`, `SD_DEEZER_API` | public endpoints       | Upstream base URLs, for mirrors and tests.                                 |
+| Variable                                                                                                  | Default                | Meaning                                                                        |
+| --------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------ |
+| `SD_USER`, `SD_PASSWORD`                                                                                  |                        | Login for your client. Required unless `config.json` has `users`.              |
+| `SD_API_KEY`                                                                                              |                        | OpenSubsonic API key that logs in as `SD_USER`.                                |
+| `SD_LISTENBRAINZ_USER`                                                                                    |                        | Whose history drives the playlists. Required for refreshes.                    |
+| `SD_LISTENBRAINZ_TOKEN`                                                                                   |                        | Optional user token; improves artist top tracks, needed for love-on-star.      |
+| `SD_LISTENBRAINZ_LOVE_ON_STAR`                                                                            | `false`                | Send a ListenBrainz love on star.                                              |
+| `SD_HISTORY_WALK`                                                                                         | `true`                 | Index your whole listen history.                                               |
+| `SD_LIBRARY_URL`, `SD_LIBRARY_USER`, `SD_LIBRARY_PASSWORD`                                                |                        | Your own Subsonic server; its songs are never offered.                         |
+| `SD_REFRESH_DAY`                                                                                          | `mon`                  | `mon`..`sun`, `0`..`6` (0 is Sunday) or `daily`.                               |
+| `SD_REFRESH_HOUR`                                                                                         | `5`                    | Hour of the refresh, local time (`TZ`).                                        |
+| `SD_REFRESH_ON_START`                                                                                     | `true`                 | Refresh at start when there is no catalog or a run was missed.                 |
+| `SD_OWNED_SWEEP_MINUTES`                                                                                  | `60`                   | Minutes between library reads that drop bought tracks; `0` turns it off.       |
+| `SD_PLAYLIST_SIZE`                                                                                        | `30`                   | Tracks in Discover Weekly.                                                     |
+| `SD_MAX_PER_ARTIST`                                                                                       | `2`                    | Most tracks per artist in a playlist.                                          |
+| `SD_GENRE_MODE`                                                                                           | `auto`                 | `auto`, `list` (the `genres` list in `config.json`) or `off`; see `playlists`. |
+| `SD_GENRE_PLAYLISTS`                                                                                      | `4`                    | How many top genres in `auto` mode.                                            |
+| `SD_GENRE_MIN_TRACKS`                                                                                     | `15`                   | Fewest tracks a genre playlist needs to be published (default for each).       |
+| `SD_GENRE_PLAYLIST_SIZE`                                                                                  | `20`                   | Tracks per genre playlist (default for each).                                  |
+| `SD_EXPLORATION_PLAYLIST`                                                                                 | `true`                 | Mirror ListenBrainz's Weekly Exploration.                                      |
+| `SD_EARLIER_PICKS`                                                                                        | `10`                   | Size of Earlier picks; `0` disables it.                                        |
+| `SD_ITUNES_COUNTRY`                                                                                       | `us`                   | iTunes store front for searches.                                               |
+| `SD_ITUNES_RATE`                                                                                          | `20`                   | iTunes requests per minute.                                                    |
+| `SD_PREVIEW_DEEZER`                                                                                       | `false`                | Fall back to Deezer previews.                                                  |
+| `SD_EXCLUDE_HOLIDAY`                                                                                      | `true`                 | Leave out Christmas and holiday music.                                         |
+| `SD_PREVIEW_CACHE_DAYS`                                                                                   | `30`                   | Days a found preview stays cached.                                             |
+| `SD_PREVIEW_MISS_DAYS`                                                                                    | `7`                    | Days a miss stays cached.                                                      |
+| `SD_BADGE`                                                                                                | `true`                 | Draw the preview badge (a corner tab reading "30s") on cover art.              |
+| `SD_BADGE_POSITION`                                                                                       | `bottom-left`          | `top-left`, `top-right`, `bottom-left` or `bottom-right`.                      |
+| `SD_COVER_CACHE_MB`                                                                                       | `200`                  | Disk cap for rendered covers.                                                  |
+| `SD_COVER_TEMPLATE`                                                                                       | `duotone`              | Playlist cover template, or `none` for a plain mosaic.                         |
+| `SD_HOOK_STARRED_URL`                                                                                     |                        | Post the event JSON here on star.                                              |
+| `SD_WISHLIST_URL`                                                                                         |                        | Navidrome wishlist base URL; `/api/want` on star, `/api/unwant` on unstar.     |
+| `SD_HOOK_MAX_ATTEMPTS`                                                                                    | `8`                    | Attempts before a delivery is marked failed.                                   |
+| `SD_HOOK_RETENTION_DAYS`                                                                                  | `30`                   | Days delivered rows are kept; the newest 1000 failed rows are kept.            |
+| `SD_ADMIN_TOKEN`                                                                                          |                        | Enables `/admin/*` with this bearer token.                                     |
+| `SD_HOST`                                                                                                 | `0.0.0.0`              | Listen address.                                                                |
+| `SD_PORT`                                                                                                 | `4534`                 | Listen port.                                                                   |
+| `SD_DATA_DIR`                                                                                             | `/data`, else `./data` | Database, caches and `config.json`.                                            |
+| `SD_CONFIG_FILE`                                                                                          | `<data>/config.json`   | JSON config file.                                                              |
+| `SD_LOG_LEVEL`                                                                                            | `info`                 | `error`, `warn`, `info` (one line per API call) or `debug`.                    |
+| `SD_LISTENBRAINZ_API`, `SD_LISTENBRAINZ_LABS_API`, `SD_MUSICBRAINZ_API`, `SD_ITUNES_API`, `SD_DEEZER_API` | public endpoints       | Upstream base URLs, for mirrors and tests.                                     |
 
-`config.json` accepts five keys (`covers` is described under [Playlist covers](#playlist-covers)):
+`config.json` accepts seven keys: `users`, `genres`, `genreDefinitions`, `playlists`, `hooks`,
+`settings` and `covers` (described under [Playlist covers](#playlist-covers)):
 
 ```json
 {
@@ -335,14 +336,32 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 ```
 
 All users share one catalog, built from `SD_LISTENBRAINZ_USER`. Stars are per user.
-Genre names in `genres` are matched against the built-in buckets: Hard Rock, Classic Rock,
-Rock, Indie, Pop, Electronic, Hip Hop, R&B and Soul, Jazz, Blues, Country, Folk, Metal, Punk,
-Classical, Reggae, Latin, Soundtrack and World. A track goes to the bucket of its strongest
-MusicBrainz genre; "rock" alone sides with Hard Rock or Classic Rock when the track has either,
-"pop rock" counts as Pop, and a pop record from 1989 or earlier that is also tagged "soft rock"
-or similar goes to Classic Rock (dated by the earliest of the ListenBrainz and store years).
-The buckets are data (`genres/default.json`); `genreDefinitions` in the config file adds,
-replaces or reorders them. See [docs/PLAYLISTS.md](docs/PLAYLISTS.md).
+
+Genre playlists are data too. `genreDefinitions` adds to or replaces the shipped genres
+(`genres/default.json`: Hard Rock, Classic Rock, Metal, Punk, Hip Hop, Electronic, R&B and
+Soul, Jazz, Blues, Country, Folk, Classical, Reggae, Latin, Soundtrack, Indie, Rock, Pop and
+World), and `playlists` says which playlists to build:
+
+```json
+{
+  "genreDefinitions": [
+    { "name": "Shoegaze", "tags": ["shoegaze", "dream pop"], "before": "Indie" }
+  ],
+  "playlists": [
+    { "genre": "Classic Rock" },
+    {
+      "name": "Seventies Rock",
+      "genres": ["Classic Rock", "Rock"],
+      "years": { "from": 1970, "to": 1979 }
+    },
+    { "auto": "topGenres", "count": 3 }
+  ]
+}
+```
+
+A `genres` list of names (one playlist each, as with `SD_GENRE_MODE=list`) still works.
+[docs/PLAYLISTS.md](docs/PLAYLISTS.md) explains how a track finds its genre, lists the shipped
+genres and their tags, and shows how to check a definition with `node dist/cli.js classify`.
 
 ### Admin endpoints
 
@@ -394,7 +413,7 @@ Deezer fallback is subject to Deezer's API terms.
 | "start-up refresh: scheduled for ..." in the log   | A container stopped mid-refresh (for example `docker rm -f`) left its refresh lock on the volume. It expires within two minutes and the refresh starts then on its own.                                                                                                                                          |
 | "refresh will be retried at ..." in the log        | The sources failed (an outage); the previous playlists stay until a retry commits. `POST /admin/refresh` tries at once.                                                                                                                                                                                          |
 | Server exits at start with "configuration error"   | The message names the key; `node dist/cli.js check-config` repeats the check.                                                                                                                                                                                                                                    |
-| Fewer genre playlists than expected                | A genre needs `SD_GENRE_MIN_TRACKS` playable tracks; lower it, or use `SD_GENRE_MODE=list`.                                                                                                                                                                                                                      |
+| Fewer genre playlists than expected                | A genre needs `SD_GENRE_MIN_TRACKS` playable tracks; lower it, or set `minTracks` on its playlist.                                                                                                                                                                                                               |
 | "ListenBrainz popularity needs a token" in the log | Artist top tracks come from an iTunes artist search instead. Set `SD_LISTENBRAINZ_TOKEN` to use ListenBrainz's data.                                                                                                                                                                                             |
 | Client does not pick up the new week               | Make sure periodic sync is on; the song count changes on every refresh.                                                                                                                                                                                                                                          |
 | Playback fails for one track                       | Its preview link expired and a fresh lookup found nothing; the log says which. Tracks are never offered twice, so it does not come back.                                                                                                                                                                         |

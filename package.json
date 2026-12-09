@@ -29,7 +29,8 @@
     "format": "prettier --write .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "smoke": "node scripts/smoke.ts",
-    "covers:preview": "node scripts/covers-preview.ts"
+    "covers:preview": "node scripts/covers-preview.ts",
+    "docs:genres": "node scripts/genre-table.ts"
   },
   "dependencies": {
     "opentype.js": "^2.0.0",

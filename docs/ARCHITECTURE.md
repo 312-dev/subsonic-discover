@@ -72,9 +72,10 @@ and deliver hook events.
 7. **Previews.** Candidates with an Apple Music link are looked up in batches; the rest are
    searched one by one, lazily, only as far as the playlists need. A token bucket keeps iTunes
    requests under `SD_ITUNES_RATE` per minute. Hits and misses are cached.
-8. **Playlists.** Discover Weekly first, then genre playlists, Weekly Exploration and Earlier
-   picks. Artist caps apply per playlist; no track appears in two playlists; a playlist that
-   ends up empty is not published.
+8. **Playlists.** Discover Weekly first, then genre playlists (from the playlist definitions
+   in `config.json` or the older settings, see docs/PLAYLISTS.md), Weekly Exploration and Earlier
+   picks. Artist caps apply per playlist; no track appears in two playlists unless a genre
+   playlist is defined as `shared`; a playlist that ends up empty is not published.
 9. **Song count.** If the total number of songs equals last week's, one track is removed from
    Earlier picks (or added, or removed from the first playlist that can spare one). See below.
 10. **Commit.** Tracks, playlists, entries, offered keys and cycle stats are written in one

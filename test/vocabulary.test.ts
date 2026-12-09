@@ -79,3 +79,16 @@ test('plain tags match whole words and phrases; /patterns/ are opt-in', () => {
   assert.equal(bucketOf('krautrock', vocabulary), null, 'a plain tag is not a word stem');
   assert.equal(bucketOf('electronica', vocabulary), 'Electronic');
 });
+
+test('docs/PLAYLISTS.md lists the shipped vocabulary as it is in genres/default.json', async () => {
+  const { DOC, genreTable, withTable } = await import('../scripts/genre-table.ts');
+  const doc = readFileSync(DOC, 'utf8');
+  // Cell by cell: the formatter pads the columns after the script writes them. When this
+  // fails, run `npm run docs:genres` and commit the result.
+  const cells = (text: string) =>
+    text
+      .split('\n')
+      .filter((line) => line.startsWith('|') && !/^\|[\s|:-]+\|$/.test(line))
+      .map((line) => line.split('|').map((cell) => cell.trim()));
+  assert.deepEqual(cells(doc), cells(withTable(doc, genreTable())));
+});

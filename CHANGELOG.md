@@ -13,7 +13,8 @@ First release.
 - Weekly refresh from ListenBrainz: recommendations, Weekly Jams, Weekly Exploration, similar
   recordings and artists, peers, fresh releases; full listen history index; optional library
   index from your own Subsonic server.
-- Playlists: Discover Weekly, genre playlists (`auto` or `list`), Weekly Exploration, Earlier
+- Playlists: Discover Weekly, genre playlists (your top genres, a fixed list, or playlist
+  definitions of genres and years), Weekly Exploration, Earlier
   picks. Tracks are never offered twice, and every refresh changes the song count so clients
   that compare it resync.
 - iTunes preview lookup by Apple Music id or search with version rejection, cached, rate
@@ -21,6 +22,8 @@ First release.
 - Subsonic API 1.16.1 with OpenSubsonic `formPost` and `apiKeyAuthentication`; JSON and XML;
   password, token and API key auth.
 - Stream relay with Range support and one re-lookup of expired preview links.
+- Genres as data: `genres/default.json`, extended or replaced by `genreDefinitions` in
+  `config.json`, and `classify` to see which genre a record lands in and why.
 - Cover art with a preview badge (a white corner tab with a play triangle and "30s"), 1200 px
   by default and never upscaled, cached on disk, also for album and artist ids from earlier
   weeks.

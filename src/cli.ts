@@ -22,6 +22,9 @@ import sharp from 'sharp';
 
 import { Catalog, latestCycle } from './catalog/store.ts';
 import { ConfigError, loadConfig } from './config.ts';
+import type { GenrePlaylistSpec } from './discovery/build.ts';
+import { fromMetadata } from './discovery/candidates.ts';
+import { explainBucket, parseTagArgument } from './discovery/explain.ts';
 import { checkDataDir, openDb } from './db.ts';
 import { HookDispatcher, listDeliveries } from './hooks/dispatcher.ts';
 import { renderTemplate } from './covers/render.ts';
@@ -34,6 +37,7 @@ import { CoverService } from './subsonic/cover.ts';
 import { upstreamHosts } from './upstream.ts';
 import { createServices, RefreshBusyError, RefreshJob } from './refresh.ts';
 import { readListenState } from './sources/listen-index.ts';
+import { ListenBrainzClient } from './sources/listenbrainz.ts';
 import { VERSION } from './version.ts';
 
 const USAGE = `subsonic-discover ${VERSION}
@@ -46,6 +50,11 @@ commands:
   deliveries [--failed] [--limit N]
                                   list recent hook deliveries
   check-config                    validate the configuration
+  classify --tags TAGS | --mbid MBID [--year N]
+                                  show which genre a record lands in and why
+      --tags TAGS                 e.g. "recording: pop 4, soft rock 2; artist: rock 1"
+      --mbid MBID                 a recording, with its tags read from ListenBrainz
+      --year N                    release year (default: ListenBrainz's for --mbid)
   cover [options]                 draw a playlist cover to a file
       --template NAME|PATH        template (default: the configured one)
       --playlist ID               playlist id, e.g. discover-rock (default: the first)
@@ -82,13 +91,17 @@ async function main(argv: string[]): Promise<number> {
         `  ListenBrainz user: ${config.listenbrainzUser ?? 'not set'}`,
         `  library server:    ${config.libraryUrl ?? 'not set'}`,
         `  refresh:           ${config.refreshDay === 'daily' ? 'daily' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][config.refreshDay]} at ${config.refreshHour}:00`,
-        `  genre playlists:   ${config.genreMode}${config.genreMode === 'list' ? ` (${config.genres.join(', ')})` : ''}`,
+        `  genre playlists:   ${describePlaylists(config.genrePlaylists)}`,
         `  cover template:    ${describeTemplate(config.covers.template, new TemplateStore(path.join(config.dataDir, 'templates')))}`,
         `  hooks:             ${config.hooks.map((hook) => `${hook.name} -> ${hook.events.join('/')}`).join('; ') || 'none'}`,
         '',
       ].join('\n'),
     );
     return 0;
+  }
+
+  if (command === 'classify') {
+    return classify(rest, config);
   }
 
   if (command === 'cover' && rest.includes('--sample')) {
@@ -309,6 +322,67 @@ async function cover(args: string[], config: Config, db: ReturnType<typeof openD
   writeFileSync(out, bytes);
   process.stdout.write(
     `wrote ${out} (${size}x${size}, ${template ? `template ${template.id}` : 'plain mosaic'})\n`,
+  );
+  return 0;
+}
+
+function describePlaylists(specs: GenrePlaylistSpec[]): string {
+  return (
+    specs
+      .map((spec) =>
+        spec.kind === 'auto'
+          ? `your top ${spec.count} genres`
+          : `${spec.name} (${spec.genres.join(' + ')})`,
+      )
+      .join(', ') || 'none'
+  );
+}
+
+function optionValue(args: string[], name: string): string | undefined {
+  const index = args.indexOf(name);
+  return index >= 0 ? args[index + 1] : undefined;
+}
+
+async function classify(args: string[], config: Config): Promise<number> {
+  const tagText = optionValue(args, '--tags');
+  const mbid = optionValue(args, '--mbid');
+  const yearText = optionValue(args, '--year');
+  if (!tagText && !mbid) {
+    process.stderr.write('classify needs --tags or --mbid\n');
+    return 2;
+  }
+  let year = yearText ? Number(yearText) : null;
+  if (yearText && !Number.isInteger(year)) {
+    process.stderr.write(`--year must be a year, got "${yearText}"\n`);
+    return 2;
+  }
+  let tags;
+  let header = '';
+  if (mbid) {
+    const lb = new ListenBrainzClient({
+      api: config.endpoints.listenbrainz,
+      labs: config.endpoints.listenbrainzLabs,
+      token: config.listenbrainzToken,
+    });
+    const metadata = await lb.recordingMetadata([mbid]);
+    const candidate = fromMetadata(mbid, metadata, 'classify');
+    if (!candidate) {
+      process.stderr.write(`ListenBrainz has no recording ${mbid}\n`);
+      return 1;
+    }
+    header = `recording ${mbid} ${candidate.artist} - ${candidate.title}\n`;
+    tags = candidate.tags ?? {};
+    year ??= candidate.year;
+  } else {
+    try {
+      tags = parseTagArgument(tagText as string);
+    } catch (error) {
+      process.stderr.write(`${(error as Error).message}\n`);
+      return 2;
+    }
+  }
+  process.stdout.write(
+    header + explainBucket(tags, year, config.vocabulary, config.genrePlaylists),
   );
   return 0;
 }
