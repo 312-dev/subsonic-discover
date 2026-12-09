@@ -97,7 +97,10 @@ export class CoverService {
     }
   }
 
-  /** The badged cover for a song, album, artist or playlist id, as JPEG bytes. */
+  /**
+   * The badged cover for a song, album, artist or playlist id, as JPEG bytes. `lookup` finds
+   * a stored track for ids that are no longer in the catalog (see `getTrackForCover`).
+   */
   async cover(
     catalog: Catalog,
     id: string,
@@ -217,7 +220,7 @@ export class CoverService {
       }
       return urls;
     }
-    const song = catalog.song(id) ?? lookup(id);
+    const song = catalog.song(id);
     if (song) {
       return [art(song)].filter((url): url is string => Boolean(url));
     }
@@ -229,7 +232,9 @@ export class CoverService {
     if (artist) {
       return [art(artist.albums[0]?.songs[0])].filter((url): url is string => Boolean(url));
     }
-    return null;
+    // An id from an earlier week's catalog: a song, or an album or artist of a stored track.
+    const stored = lookup(id);
+    return stored ? [art(stored)].filter((url): url is string => Boolean(url)) : null;
   }
 
   private async fetchImage(url: string, size: number): Promise<Buffer | null> {

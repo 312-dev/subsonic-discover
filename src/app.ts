@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
 
-import { Catalog, getTrackById } from './catalog/store.ts';
+import { Catalog, getTrackById, getTrackForCover } from './catalog/store.ts';
 import type { Config } from './config.ts';
 import { openDb, type Db } from './db.ts';
 import { HookDispatcher } from './hooks/dispatcher.ts';
@@ -308,7 +308,12 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     const method = url.pathname.replace(/^\/rest\//, '').replace(/\.view$/, '');
     let format: Format = formatOf(values.get('f') ?? undefined);
     // One info line per Subsonic call. Credentials are never part of it.
-    const entry: { user?: string; code?: number; bytes?: number } = {};
+    const entry: {
+      user?: string;
+      code?: number;
+      bytes?: number;
+      cover?: { id: string | undefined; size: string };
+    } = {};
     res.on('close', () => {
       log.info(method, {
         status: res.statusCode,
@@ -316,6 +321,13 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         code: entry.code,
         bytes: entry.bytes,
         user: entry.user,
+        // Which cover a client asked for, and how large, so missing covers can be traced.
+        ...(method === 'getCoverArt'
+          ? (entry.cover ?? {
+              id: values.get('id') ?? undefined,
+              size: values.get('size') ?? 'default',
+            })
+          : {}),
       });
     });
     let bodyRead = req.method !== 'POST';
@@ -389,11 +401,15 @@ export function createApp(config: Config, options: AppOptions = {}): App {
         return;
       }
       if (method === 'getCoverArt') {
+        entry.cover = {
+          id: params.get('id'),
+          size: params.get('size') ?? 'default',
+        };
         const image = await covers.cover(
           catalog,
           params.require('id'),
           params.optionalInt('size'),
-          (id) => getTrackById(db, id),
+          (id) => getTrackForCover(db, id),
         );
         if (!image) {
           fail(ErrorCode.NotFound, 'Cover art not found', 404);

@@ -121,6 +121,19 @@ export function getTrackById(db: Db, id: string): Track | null {
   return row ? rowToTrack(row) : null;
 }
 
+/**
+ * A stored track for a cover id that is no longer in the catalog: the track itself, or the
+ * first track stored for an album or artist id. Clients that synced last week's catalog still
+ * ask for those covers.
+ */
+export function getTrackForCover(db: Db, id: string): Track | null {
+  const row = (db.prepare('SELECT * FROM tracks WHERE id = ?').get(id) ??
+    db.prepare('SELECT * FROM tracks WHERE album_id = ? ORDER BY id LIMIT 1').get(id) ??
+    db.prepare('SELECT * FROM tracks WHERE artist_id = ? ORDER BY id LIMIT 1').get(id)) as
+    TrackRow | undefined;
+  return row ? rowToTrack(row) : null;
+}
+
 export function latestCycle(db: Db): Cycle | null {
   const row = db
     .prepare(

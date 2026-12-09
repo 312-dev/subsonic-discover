@@ -91,6 +91,21 @@ test('stream request lines include the bytes relayed', async () => {
   assert.match(line, new RegExp(`bytes=${AUDIO_BYTES}\\b`));
 });
 
+test('getCoverArt lines include the requested id and size, also on a 404', async () => {
+  lines.length = 0;
+  await (
+    await fetch(`${base}/rest/getCoverArt?id=al-missing&size=126&u=alice&p=sesame`)
+  ).arrayBuffer();
+  await (await fetch(`${base}/rest/getCoverArt?id=pl-nothing&u=alice&p=sesame`)).arrayBuffer();
+  await waitFor(() => lines.filter((line) => /\bgetCoverArt\b/.test(line)).length >= 2);
+  const [sized, plain] = lines.filter((line) => /\bgetCoverArt\b/.test(line));
+  assert.match(sized ?? '', /status=404/);
+  assert.match(sized ?? '', /id=al-missing/);
+  assert.match(sized ?? '', /size=126/);
+  assert.match(plain ?? '', /id=pl-nothing/);
+  assert.match(plain ?? '', /size=default/);
+});
+
 function post(
   query: string,
   body: Buffer,

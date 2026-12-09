@@ -144,6 +144,11 @@ const MIGRATIONS: string[] = [
     expires_at INTEGER NOT NULL
   );
   `,
+  // Cover art for album and artist ids from earlier weeks.
+  `
+  CREATE INDEX tracks_album ON tracks (album_id);
+  CREATE INDEX tracks_artist ON tracks (artist_id);
+  `,
 ];
 
 /**

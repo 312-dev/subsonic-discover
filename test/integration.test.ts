@@ -345,6 +345,81 @@ test('star stores the star, answers at once, and delivers the wishlist hook', as
   assert.equal(JSON.parse(generic?.body ?? '{}').track.playlist !== undefined, true);
 });
 
+/** Every `coverArt` value in a response, at any depth. */
+function coverIds(value: Json, out = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      coverIds(item, out);
+    }
+  } else if (value && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) {
+      if (key === 'coverArt' && typeof item === 'string') {
+        out.add(item);
+      } else {
+        coverIds(item, out);
+      }
+    }
+  }
+  return out;
+}
+
+async function coverStatus(id: string, size = ''): Promise<string> {
+  const response = await fetch(
+    `${base}/rest/getCoverArt?id=${encodeURIComponent(id)}${size ? `&size=${size}` : ''}&${auth}`,
+  );
+  const type = response.headers.get('content-type') ?? '';
+  await response.arrayBuffer();
+  return `${response.status} ${type}`;
+}
+
+/** coverArt ids the first catalog handed out, checked again after the next refresh. */
+let firstWalkCovers: string[] = [];
+
+test('every coverArt id the API emits resolves to an image', async () => {
+  const ids = new Set<string>();
+  const add = async (method: string, query = '') => coverIds(await api(method, query), ids);
+  await add('getIndexes');
+  await add('getArtists');
+  for (const type of ['newest', 'random', 'alphabeticalByName', 'recent', 'frequent', 'starred']) {
+    await add('getAlbumList2', `type=${type}&size=500`);
+    await add('getAlbumList', `type=${type}&size=500`);
+  }
+  await add('getPlaylists');
+  for (const playlist of app.catalog.playlists) {
+    await add('getPlaylist', `id=${playlist.id}`);
+  }
+  await add('search3', 'query=&songCount=500&albumCount=500&artistCount=500');
+  await add('getRandomSongs', 'size=500');
+  await add('getStarred2');
+  await add('getStarred');
+  for (const artist of app.catalog.artists) {
+    await add('getArtist', `id=${artist.id}`);
+    await add('getMusicDirectory', `id=${artist.id}`);
+    await add('getArtistInfo2', `id=${artist.id}`);
+    await add('getTopSongs', `artist=${encodeURIComponent(artist.name)}`);
+  }
+  for (const album of app.catalog.albums) {
+    await add('getAlbum', `id=${album.id}`);
+    await add('getAlbumInfo2', `id=${album.id}`);
+  }
+  for (const song of app.catalog.songs) {
+    await add('getSong', `id=${song.id}`);
+    await add('getSimilarSongs2', `id=${song.id}`);
+  }
+  assert.ok(
+    [...ids].some((id) => id.startsWith('al-')),
+    'album covers were emitted',
+  );
+  assert.ok(
+    [...ids].some((id) => id.startsWith('ar-')),
+    'artist covers were emitted',
+  );
+  for (const id of ids) {
+    assert.equal(await coverStatus(id), '200 image/jpeg', `getCoverArt id=${id}`);
+  }
+  firstWalkCovers = [...ids];
+});
+
 test('rating 1 blocks the song; a second refresh never repeats and changes the song count', async () => {
   const before = app.catalog.songCount;
   const firstIds = new Set(
@@ -391,6 +466,17 @@ test('rating 1 blocks the song; a second refresh never repeats and changes the s
     .map((entry) => JSON.parse(entry.body));
   assert.ok(after.length > refreshHook.length);
   assert.ok(after.some((body) => body.event === 'refresh.completed'));
+});
+
+test('coverArt ids from last week still resolve after a refresh (a client mid-sync)', async () => {
+  assert.ok(firstWalkCovers.length > 0);
+  const playlists = new Set(app.catalog.playlists.map((playlist) => playlist.id));
+  for (const id of firstWalkCovers) {
+    if (id.startsWith('pl-') && !playlists.has(id)) {
+      continue;
+    }
+    assert.equal(await coverStatus(id, '126'), '200 image/jpeg', `getCoverArt id=${id}`);
+  }
 });
 
 test("star and rate work on last week's tracks that left the catalog", async () => {
