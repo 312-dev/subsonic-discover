@@ -55,9 +55,11 @@ and deliver hook events.
    listens newer than the last one seen. Keys are stored in `heard`.
 4. **Candidates.** Lanes are fetched in turn: recommendations, Weekly Jams, Weekly Exploration,
    Daily Jams, top tracks you have not heard lately, similar recordings, peers' top recordings,
-   fresh releases, similar artists and related bands. Lanes are merged round-robin and deduped
-   on the match key, then one batched metadata call adds MBIDs, ISRCs, Apple Music links and
-   genre tags.
+   fresh releases, similar artists and related bands. Their depth follows the places the
+   playlists ask for (`laneDepth`; `SD_RECOMMENDATIONS`, `SD_PEERS`, `SD_PEER_TRACKS` and
+   `SD_SIMILARITY_SEEDS` override it), because most candidates are dropped as already heard.
+   Lanes are merged round-robin and deduped on the match key, then one batched metadata call
+   adds MBIDs, ISRCs, Apple Music links and genre tags.
 5. **Filters.** Holiday (unless `SD_EXCLUDE_HOLIDAY=false`), blocked, owned, heard and
    already-offered candidates are dropped. "Already offered" means first offered more than
    `SD_OFFER_WINDOW_DAYS` (6) days ago: six, not seven, so a weekly refresh that starts a little
@@ -66,7 +68,9 @@ and deliver hook events.
    window; after a rebuild in the same week, those are this week's tracks the new build did
    not use.
 6. **Genres.** Your top artists' tags, weighted by listen count, rank genre buckets. For each
-   bucket the candidates are topped up from similar artists and ListenBrainz tag radio. A
+   bucket short of candidates, its own lanes add more, most personal first: recordings
+   similar to your most played recordings in it, then similar artists' top tracks, then
+   ListenBrainz tag radio, the only one for a genre you have no listening in. A
    record's bucket is that of its strongest curated tag per scope (recording 3, release group
    2, artist 1), not the sum of all its tags. The definitions' `claims` move records by era
    (pop and hard rock before 1990 to Classic Rock, Classic Rock from 2000 to Rock). A claim

@@ -25,6 +25,11 @@ First release.
 - New Releases playlist type: the last week's releases from artists you listen to.
 - Genres as data: `genres/default.json`, extended or replaced by `genreDefinitions` in
   `config.json`, and `classify` to see which genre a record lands in and why.
+- Candidate lanes sized from the places the playlists ask for, with `SD_RECOMMENDATIONS`,
+  `SD_PEERS`, `SD_PEER_TRACKS` and `SD_SIMILARITY_SEEDS` to set them by hand.
+- Genre playlists widened from your own listening in the genre (similar recordings, then
+  similar artists) before tag radio; `seeds` and `tagRadio` per playlist; `status` shows where
+  each playlist's tracks came from.
 - Cover art with a preview badge (a white corner tab with a play triangle and "30s"), 1200 px
   by default and never upscaled, cached on disk, also for album and artist ids from earlier
   weeks.
