@@ -24,6 +24,11 @@ export interface Candidate {
   urlRels: LbUrlRel[];
   /** Curated genre tags, when metadata has been fetched. */
   tags?: TagScopes;
+  /**
+   * The artist's MBID, when the track was found through the artist (similar artists, library
+   * corners). Without a recording MBID the artist's curated tags stand in for the record's.
+   */
+  artistMbid?: string | null;
   /** A store genre name (Apple's `primaryGenreName`), used when there are no tags. */
   genre?: string | null;
   year: number | null;

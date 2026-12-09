@@ -205,22 +205,42 @@ export async function tracksForArtists(
         log.warn('store top tracks failed', { artist: artist.name, error });
       }
     }
-    lists.push(own);
+    lists.push(own.map((candidate) => ({ ...candidate, artistMbid: artist.mbid })));
   }
   return mergeSources(lists);
 }
 
-/** Adds url_rels, ISRCs, tags, album and year to every candidate that has a recording MBID. */
+/**
+ * Adds url_rels, ISRCs, tags, album and year to every candidate that has a recording MBID.
+ * A candidate with no recording metadata but a known artist (a store track found through the
+ * artist) gets the artist's curated tags, so its genre does not rest on the store's catch-all.
+ */
 export async function hydrate(ctx: GatherContext, candidates: Candidate[]): Promise<Candidate[]> {
   const wanted = [
     ...new Set(candidates.map((candidate) => candidate.recordingMbid).filter(isMbid)),
   ];
   const metadata: LbRecordingMetadata =
     wanted.length > 0 ? await ctx.lb.recordingMetadata(wanted) : {};
+  const artistsWanted = [
+    ...new Set(
+      candidates
+        .filter((candidate) => !(candidate.recordingMbid && metadata[candidate.recordingMbid]))
+        .map((candidate) => candidate.artistMbid)
+        .filter(isMbid),
+    ),
+  ];
+  const artistTags = new Map(
+    (artistsWanted.length > 0 ? await ctx.lb.artistMetadata(artistsWanted) : []).map(
+      (entry) => [entry.artist_mbid, entry.tag?.artist ?? []] as const,
+    ),
+  );
   return candidates.map((candidate) => {
     const entry = candidate.recordingMbid ? metadata[candidate.recordingMbid] : undefined;
     if (!entry) {
-      return candidate;
+      const tags = candidate.artistMbid ? artistTags.get(candidate.artistMbid) : undefined;
+      return tags && tags.length > 0
+        ? { ...candidate, tags: mergeTags(candidate.tags, { artist: tags }) }
+        : candidate;
     }
     const full = fromMetadata(candidate.recordingMbid as string, metadata, candidate.source);
     return {

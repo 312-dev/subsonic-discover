@@ -1,0 +1,132 @@
+[
+ {
+  "artist_mbid": "023d64c9-93db-4a20-8c5c-2efa1a53481a",
+  "name": "Josh Rouse",
+  "tag": {
+   "artist": [
+    {
+     "tag": "alt-country",
+     "count": 1
+    },
+    {
+     "tag": "american",
+     "count": 1
+    },
+    {
+     "tag": "alternative country",
+     "count": 1,
+     "genre_mbid": "5f9cba3d-1a9f-46cd-8c49-7ed78d1f3354"
+    },
+    {
+     "tag": "indie pop",
+     "count": 1,
+     "genre_mbid": "f390be72-360b-41bb-a310-6a2e638779d2"
+    },
+    {
+     "tag": "country",
+     "count": 2,
+     "genre_mbid": "5f665615-7fb3-49d8-b541-62a7b239edbe"
+    },
+    {
+     "tag": "folk rock",
+     "count": 1,
+     "genre_mbid": "445dc48f-5233-4b4f-987f-867ff9ade836"
+    },
+    {
+     "tag": "folk",
+     "count": 2,
+     "genre_mbid": "a91eed3a-fdd0-494e-ade0-95ea4117f6eb"
+    }
+   ]
+  }
+ },
+ {
+  "artist_mbid": "20efa62f-4f98-4bdd-abcc-3e6cfb90d271",
+  "name": "Horse Feathers",
+  "tag": {
+   "artist": []
+  }
+ },
+ {
+  "artist_mbid": "40f5d9e4-2de7-4f2d-ad41-e31a9a9fea27",
+  "name": "The Smiths",
+  "tag": {
+   "artist": [
+    {
+     "tag": "jangle pop",
+     "count": 18,
+     "genre_mbid": "6c207307-cac0-43cf-be8f-e2dde68a92f1"
+    },
+    {
+     "tag": "pop",
+     "count": 1,
+     "genre_mbid": "911c7bbb-172d-4df8-9478-dbff4296e791"
+    },
+    {
+     "tag": "british",
+     "count": 2
+    },
+    {
+     "tag": "rock",
+     "count": 4,
+     "genre_mbid": "0e3fc579-2d24-4f20-9dae-736e1ec78798"
+    },
+    {
+     "tag": "alternative rock",
+     "count": 3,
+     "genre_mbid": "ceeaa283-5d7b-4202-8d1d-e25d116b2a18"
+    },
+    {
+     "tag": "post-punk",
+     "count": 15,
+     "genre_mbid": "f6d8cadd-6a5e-4ec9-9c2b-996b5332a639"
+    },
+    {
+     "tag": "new wave",
+     "count": 3,
+     "genre_mbid": "56407f9d-3398-4bf3-bbbd-ea372fa5adeb"
+    },
+    {
+     "tag": "indie rock",
+     "count": 12,
+     "genre_mbid": "ccd19ebf-052c-4afe-8ad9-fbb0a73f94a7"
+    },
+    {
+     "tag": "britpop",
+     "count": 1,
+     "genre_mbid": "f1c9b874-7ef2-4e79-9419-c0bcb5f33a30"
+    },
+    {
+     "tag": "indie pop",
+     "count": 16,
+     "genre_mbid": "f390be72-360b-41bb-a310-6a2e638779d2"
+    }
+   ]
+  }
+ },
+ {
+  "artist_mbid": "7e35659f-f3bb-4c28-bcf5-47bd5cfa2bca",
+  "name": "The Tallest Man on Earth",
+  "tag": {
+   "artist": [
+    {
+     "tag": "contemporary folk",
+     "count": 1,
+     "genre_mbid": "c11e4253-a888-4a2a-adde-c274b748d0b3"
+    },
+    {
+     "tag": "folk",
+     "count": 3,
+     "genre_mbid": "a91eed3a-fdd0-494e-ade0-95ea4117f6eb"
+    }
+   ]
+  }
+ },
+ {
+  "artist_mbid": "b9e82c61-c1ec-4b42-9233-ca3567d2f2da",
+  "name": "Benjamin Francis Leftwich",
+  "tag": {
+   "artist": []
+  }
+ }
+]
