@@ -230,7 +230,7 @@ const byMbid = (prefix: string) => {
 const confirmedIn = (prefix: string, year: number) =>
   decideBucket(byMbid(prefix).tags, null, { confirmed: year, bound: year, source: 'test' }).bucket;
 
-test('hard rock before 1990 is Classic Rock; Classic Rock from 2000 on is Rock', () => {
+test('hard rock before 1990 is Classic Rock; Classic Rock from 1990 on is Rock', () => {
   assert.equal(confirmedIn('4a04000c', 1974), 'Classic Rock', 'Queen, "Some Day One Day"');
   assert.equal(
     confirmedIn('5458bd09', 1973),
@@ -241,6 +241,9 @@ test('hard rock before 1990 is Classic Rock; Classic Rock from 2000 on is Rock',
   assert.equal(confirmedIn('d111a0a8', 2026), 'Hard Rock', 'Queen, "Takes 4 & 9"');
   assert.equal(confirmedIn('ec87b2e6', 2025), 'Rock', 'Tame Impala, "Loser"');
   assert.equal(confirmedIn('ed8e1355', 2021), 'Rock', 'Greta Van Fleet, "Built by Nations"');
+  // The boundary year: the same tags stay Classic Rock in 1989 and are Rock from 1990.
+  assert.equal(confirmedIn('ed8e1355', 1989), 'Classic Rock');
+  assert.equal(confirmedIn('ed8e1355', 1990), 'Rock');
   assert.equal(confirmedIn('0ef71f4a', 2008), 'Hard Rock', 'Staind');
   assert.equal(confirmedIn('624437e6', 2002), 'Hard Rock', 'Seether');
   assert.equal(confirmedIn('3e009ceb', 1974), 'Pop', 'Maria Muldaur has no rock tag');
@@ -270,7 +273,7 @@ test('a year that may be a reissue decides only what it can; the rest asks for t
     source: 'store',
   });
   assert.deepEqual([early.bucket, early.yearUncertain], ['Classic Rock', false]);
-  // A late release year is not enough for a "from 2000" claim: it may be a reissue.
+  // A late release year is not enough for a "from 1990" claim: it may be a reissue.
   const late = decideBucket(byMbid('ec87b2e6').tags, null, {
     confirmed: null,
     bound: 2025,

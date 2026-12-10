@@ -83,7 +83,7 @@ catch-up compares each schedule's last run with its most recent scheduled time.
    ListenBrainz tag radio, the only one for a genre you have no listening in. A
    record's bucket is that of its strongest curated tag per scope (recording 3, release group
    2, artist 1), not the sum of all its tags. The definitions' `claims` move records by era
-   (pop and hard rock before 1990 to Classic Rock, Classic Rock from 2000 to Rock). A claim
+   (pop and hard rock before 1990 to Classic Rock, Classic Rock from 1990 to Rock). A claim
    needs the year the song first came out; when a record's genre hangs on one and that year
    is not known (only a release or store year, which may be a reissue's), its first-release
    date is looked up on MusicBrainz and cached in `release_years`, for those records only.
