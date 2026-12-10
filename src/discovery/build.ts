@@ -93,6 +93,55 @@ export interface BuildOptions {
   earlierPicks: number;
 }
 
+/**
+ * With a review, each genre playlist is drafted this much larger than its size, so tracks the
+ * review moves or drops are replaced from tracks it has already seen, in one request.
+ */
+export const REVIEW_MARGIN = 0.3;
+
+/** A genre playlist track the rules drafted, as sent for review. */
+export interface ReviewDraft {
+  trackId: string;
+  playlist: { id: string; name: string; genres: string[] };
+  /** The bucket the rules drafted it under. */
+  bucket: string;
+  track: Track;
+  /** The candidate it came from: its tags and year evidence; null when not known. */
+  candidate: Candidate | null;
+  years: YearEvidence;
+}
+
+/** A review's verdict on one track: the bucket it belongs in, or null to leave it out. */
+export interface ReviewVerdict {
+  bucket: string | null;
+  action: 'keep' | 'move' | 'drop';
+  reason: string;
+  confidence: 'high' | 'medium' | 'low';
+  /** True when the verdict came from an earlier refresh's review. */
+  cached: boolean;
+}
+
+/** What the review changed, for the refresh stats. */
+export interface ReviewSummary {
+  reviewed: number;
+  kept: number;
+  moved: number;
+  dropped: number;
+  /** Tracks the review moved to a genre with no playlist (or a full one), so left out. */
+  unplaced: number;
+  verdicts: Array<{
+    artist: string;
+    title: string;
+    recordingMbid: string | null;
+    from: string;
+    to: string | null;
+    action: ReviewVerdict['action'];
+    reason: string;
+    confidence: ReviewVerdict['confidence'];
+    cached: boolean;
+  }>;
+}
+
 export interface BuildInput {
   candidates: Candidate[];
   exploration: Candidate[];
@@ -138,6 +187,11 @@ export interface BuildInput {
   rebuild?: Set<string>;
   /** The served playlists of the previous cycle and their tracks, for units not rebuilt. */
   carried?: { playlists: Playlist[]; tracks: Map<string, Track> };
+  /**
+   * A final check of the genre playlists (see ai-review.ts): verdicts by track id. A track it
+   * has no verdict for keeps the rules' placement. Not given, the rules decide alone.
+   */
+  review?: (drafts: ReviewDraft[]) => Promise<Map<string, ReviewVerdict>>;
   options: BuildOptions;
 }
 
@@ -155,6 +209,8 @@ export interface BuildResult {
   candidateKeys: Map<string, string>;
   /** The ids of the playlists built this run; the rest were carried over unchanged. */
   rebuilt: Set<string>;
+  /** What the review changed; null when there was no review. */
+  review: ReviewSummary | null;
 }
 
 interface Picker {
@@ -163,6 +219,8 @@ interface Picker {
   tracks: Map<string, Track>;
   /** Track id to the key of the candidate it was resolved from. */
   candidateKeys: Map<string, string>;
+  /** Track id to the candidate it was resolved from, for the AI review's evidence. */
+  candidates: Map<string, Candidate>;
 }
 
 /**
@@ -219,6 +277,7 @@ async function makeGenrePlaylist(
         usedKeys: new Set(),
         tracks: new Map(),
         candidateKeys: new Map(),
+        candidates: new Map(),
       }
     : picker;
   const wanted = (candidate: Candidate) => {
@@ -231,25 +290,27 @@ async function makeGenrePlaylist(
   };
   const label = spec.genres.length === 1 ? spec.genres[0] : undefined;
   const { maxPerArtist } = input.options;
+  // A review trims the draft back to `size` (see `applyReview`).
+  const draftSize = input.review ? Math.ceil(spec.size * (1 + REVIEW_MARGIN)) : spec.size;
   let tracks = await fill(
     own,
     input.candidates.filter(
       (candidate) => !own.usedKeys.has(candidateKey(candidate)) && wanted(candidate),
     ),
-    spec.size,
+    draftSize,
     maxPerArtist,
     input,
     label,
   );
   for (const genre of spec.genres) {
-    if (tracks.length >= spec.size) {
+    if (tracks.length >= draftSize) {
       break;
     }
     const extra = (
       await input.expandGenre(genre, { seeds: spec.seeds, tagRadio: spec.tagRadio })
     ).filter((candidate) => inYears(yearOf(candidate, input), spec.years));
     tracks = tracks.concat(
-      await fill(own, extra, spec.size - tracks.length, maxPerArtist, input, genre),
+      await fill(own, extra, draftSize - tracks.length, maxPerArtist, input, genre),
     );
   }
   if (tracks.length < spec.minTracks) {
@@ -263,6 +324,10 @@ async function makeGenrePlaylist(
   if (spec.shared) {
     for (const track of tracks) {
       picker.tracks.set(track.id, own.tracks.get(track.id) ?? track);
+      const candidate = own.candidates.get(track.id);
+      if (candidate) {
+        picker.candidates.set(track.id, candidate);
+      }
     }
   }
   return {
@@ -271,6 +336,144 @@ async function makeGenrePlaylist(
     comment: `30 second previews: ${label ?? spec.name} you do not own yet`,
     trackIds: tracks.map((track) => track.id),
   };
+}
+
+interface Drafted {
+  playlist: Playlist;
+  spec: GenreEntry;
+}
+
+/** The artist part of a track's dedupe key, as `fill` caps artists by. */
+function artistOf(picker: Picker, id: string): string {
+  const key = picker.candidateKeys.get(id) ?? picker.tracks.get(id)?.matchKey ?? '';
+  return key.split('|')[0] ?? '';
+}
+
+/**
+ * Sends the drafted genre playlists for review and applies the verdicts. A playlist keeps
+ * the tracks the review leaves in its genres (or has no verdict for), in the rules' order, up
+ * to its size; then it takes tracks the review moved to one of its genres from other
+ * playlists, while it has room and the artist cap allows. A track moved to a genre with no
+ * playlist, or one that is full, is left out, as is a dropped one. A playlist that ends below
+ * its `minTracks` is not published. Tracks left out are released for the playlists after.
+ */
+async function applyReview(
+  drafted: Drafted[],
+  playlists: Playlist[],
+  picker: Picker,
+  input: BuildInput,
+): Promise<ReviewSummary> {
+  const summary: ReviewSummary = {
+    reviewed: 0,
+    kept: 0,
+    moved: 0,
+    dropped: 0,
+    unplaced: 0,
+    verdicts: [],
+  };
+  const drafts: ReviewDraft[] = drafted.flatMap(({ playlist, spec }) =>
+    playlist.trackIds.flatMap((trackId) => {
+      const track = picker.tracks.get(trackId);
+      if (!track) {
+        return [];
+      }
+      const candidate = picker.candidates.get(trackId) ?? null;
+      return [
+        {
+          trackId,
+          playlist: { id: playlist.id, name: playlist.name, genres: spec.genres },
+          bucket: track.bucket ?? spec.genres[0] ?? '',
+          track,
+          candidate,
+          years: candidate
+            ? yearsOf(candidate, input, track)
+            : { confirmed: null, bound: track.year, source: 'store' },
+        },
+      ];
+    }),
+  );
+  if (drafts.length === 0 || !input.review) {
+    return summary;
+  }
+  const verdicts = await input.review(drafts).catch(() => new Map<string, ReviewVerdict>());
+  const { maxPerArtist } = input.options;
+  const final = new Map<string, string[]>();
+  const movers: Array<{ id: string; bucket: string }> = [];
+  for (const { playlist, spec } of drafted) {
+    const keep: string[] = [];
+    for (const id of playlist.trackIds) {
+      const verdict = verdicts.get(id);
+      if (!verdict || (verdict.bucket !== null && spec.genres.includes(verdict.bucket))) {
+        keep.push(id);
+      } else if (verdict.bucket !== null) {
+        movers.push({ id, bucket: verdict.bucket });
+      }
+    }
+    final.set(playlist.id, keep.slice(0, spec.size));
+  }
+  const movedTo = new Map<string, string>();
+  for (const { id, bucket } of movers) {
+    const target = drafted.find(({ spec }) => spec.genres.includes(bucket));
+    const list = target ? final.get(target.playlist.id) : undefined;
+    const track = picker.tracks.get(id);
+    const artist = artistOf(picker, id);
+    if (
+      target &&
+      list &&
+      track &&
+      !list.includes(id) &&
+      list.length < target.spec.size &&
+      list.filter((other) => artistOf(picker, other) === artist).length < maxPerArtist &&
+      inYears(track.year, target.spec.years)
+    ) {
+      list.push(id);
+      movedTo.set(id, target.playlist.name);
+      picker.tracks.set(id, { ...track, bucket });
+    }
+  }
+  for (const { playlist, spec } of drafted) {
+    const ids = final.get(playlist.id) ?? [];
+    playlist.trackIds = ids.length >= spec.minTracks ? ids : [];
+  }
+  for (const draft of drafts) {
+    const verdict = verdicts.get(draft.trackId);
+    if (!verdict) {
+      continue;
+    }
+    summary.reviewed += 1;
+    const placed = playlists.find((playlist) => playlist.trackIds.includes(draft.trackId));
+    const to = movedTo.get(draft.trackId) ?? placed?.name ?? null;
+    if (verdict.bucket === null) {
+      summary.dropped += 1;
+    } else if (draft.playlist.genres.includes(verdict.bucket)) {
+      summary.kept += 1;
+    } else if (movedTo.has(draft.trackId)) {
+      summary.moved += 1;
+    } else {
+      summary.unplaced += 1;
+    }
+    summary.verdicts.push({
+      artist: draft.track.artist,
+      title: draft.track.title,
+      recordingMbid: draft.track.recordingMbid,
+      from: draft.playlist.name,
+      to,
+      action: verdict.action,
+      reason: verdict.reason,
+      confidence: verdict.confidence,
+      cached: verdict.cached,
+    });
+  }
+  // Tracks in no playlist now are free for the playlists built after.
+  const placed = new Set(playlists.flatMap((playlist) => playlist.trackIds));
+  for (const { trackId, track } of drafts) {
+    if (!placed.has(trackId)) {
+      picker.used.delete(trackId);
+      picker.usedKeys.delete(`track:${track.matchKey}`);
+      picker.tracks.delete(trackId);
+    }
+  }
+  return summary;
 }
 
 /**
@@ -322,6 +525,7 @@ async function fill(
     picker.used.add(track.id);
     picker.usedKeys.add(`track:${track.matchKey}`);
     picker.candidateKeys.set(track.id, key);
+    picker.candidates.set(track.id, candidate);
     perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1);
     picker.tracks.set(track.id, {
       ...track,
@@ -412,6 +616,7 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     usedKeys: new Set(),
     tracks: new Map(),
     candidateKeys: new Map(),
+    candidates: new Map(),
   };
   const playlists: Playlist[] = [];
   const settings = {
@@ -486,6 +691,8 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
   );
   /** The buckets of the genre playlists built, in order. */
   const chosen: string[] = [];
+  /** The genre playlists built this run, for the review. */
+  const drafted: Drafted[] = [];
   for (const spec of options.genrePlaylists) {
     if (keep(unitOf(spec))) {
       if (spec.kind === 'genre') {
@@ -520,6 +727,7 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
       const playlist = await makeGenrePlaylist(spec, picker, input);
       if (playlist) {
         playlists.push(playlist);
+        drafted.push({ playlist, spec });
         rebuilt.add(playlist.id);
         chosen.push(...spec.genres.filter((genre) => !chosen.includes(genre)));
       }
@@ -533,31 +741,32 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
       if (fixed.has(bucket) || chosen.includes(bucket)) {
         continue;
       }
-      const playlist = await makeGenrePlaylist(
-        {
-          kind: 'genre',
-          id: genrePlaylistId(bucket),
-          name: genrePlaylistName(bucket),
-          genres: [bucket],
-          years: null,
-          size: spec.size,
-          minTracks: spec.minTracks,
-          shared: false,
-          color: null,
-          seeds: 5,
-          tagRadio: true,
-        },
-        picker,
-        input,
-      );
+      const entry: GenreEntry = {
+        kind: 'genre',
+        id: genrePlaylistId(bucket),
+        name: genrePlaylistName(bucket),
+        genres: [bucket],
+        years: null,
+        size: spec.size,
+        minTracks: spec.minTracks,
+        shared: false,
+        color: null,
+        seeds: 5,
+        tagRadio: true,
+      };
+      const playlist = await makeGenrePlaylist(entry, picker, input);
       if (playlist) {
         playlists.push(playlist);
+        drafted.push({ playlist, spec: entry });
         rebuilt.add(playlist.id);
         chosen.push(bucket);
         made += 1;
       }
     }
   }
+
+  // The review settles the genre playlists before the playlists after them take their pick.
+  const review = input.review ? await applyReview(drafted, playlists, picker, input) : null;
 
   // Pass-through of the user's ListenBrainz Weekly Exploration.
   if (options.explorationPlaylist && !keep(EXPLORATION.id)) {
@@ -620,5 +829,6 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     candidateKeys: picker.candidateKeys,
     poolAfterWeekly,
     rebuilt,
+    review,
   };
 }

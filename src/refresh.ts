@@ -21,7 +21,16 @@ import { getTrackById, latestCycle, starredSongIds, upsertTrack } from './catalo
 import type { RefreshStats, Track } from './catalog/types.ts';
 import type { Config } from './config.ts';
 import { releaseLock, transaction, tryLock, type Db } from './db.ts';
-import { buildPlaylists, DISCOVER_WEEKLY, EARLIER_PICKS, EXPLORATION } from './discovery/build.ts';
+import Anthropic from '@anthropic-ai/sdk';
+
+import { AiReviewer, type ListenerPlaylist, type ReviewClient } from './ai-review.ts';
+import {
+  buildPlaylists,
+  DISCOVER_WEEKLY,
+  EARLIER_PICKS,
+  EXPLORATION,
+  type ReviewDraft,
+} from './discovery/build.ts';
 import { candidateKey, provenanceOf, type Candidate } from './discovery/candidates.ts';
 import { artistVariants } from './discovery/normalize.ts';
 import { expandGenre, userGenres, type UserGenres } from './discovery/genres.ts';
@@ -181,6 +190,8 @@ export interface RefreshDeps {
   hooks: HookDispatcher;
   services: Services;
   walkOptions?: WalkOptions;
+  /** The client for the AI review (SD_AI_REVIEW); the Anthropic SDK's when not given. */
+  reviewClient?: ReviewClient;
 }
 
 /** Another process holds the refresh lock; `until` is when that lock expires. */
@@ -280,6 +291,23 @@ async function firstReleaseYears(
   }
   log.info('first-release years', { wanted: mbids.length, fromCache: mbids.length - asked, asked });
   return years;
+}
+
+/**
+ * The listener's genre playlists for the review: every configured one and every one drafted
+ * this run (top-genre playlists), by name.
+ */
+function listenerPlaylists(config: Config, drafts: ReviewDraft[]): ListenerPlaylist[] {
+  const byName = new Map<string, ListenerPlaylist>();
+  for (const spec of config.genrePlaylists) {
+    if (spec.kind === 'genre') {
+      byName.set(spec.name, { name: spec.name, genres: spec.genres });
+    }
+  }
+  for (const { playlist } of drafts) {
+    byName.set(playlist.name, { name: playlist.name, genres: playlist.genres });
+  }
+  return [...byName.values()];
 }
 
 /**
@@ -732,6 +760,20 @@ export class RefreshJob {
       }
     }
     const passedOver = new Map<string, number>();
+    // The SDK finds its credential itself (ANTHROPIC_API_KEY and so on); a missing one is
+    // reported by the first request, and the review then leaves the rules' result.
+    const reviewer =
+      config.aiReview.enabled && rebuildsGenres
+        ? new AiReviewer(
+            db,
+            this.deps.reviewClient ?? new Anthropic(),
+            {
+              ...config.aiReview,
+              webSearch: config.aiReview.webSearch && config.aiReview.maxSearches > 0,
+            },
+            config.vocabulary,
+          )
+        : null;
     await services.resolver.prefetch([...candidates.slice(0, 600), ...exploration, ...newReleases]);
     const result = await buildPlaylists({
       candidates,
@@ -773,6 +815,12 @@ export class RefreshJob {
       cachedYear: (candidate) => services.resolver.cachedYear(candidate),
       passedOver,
       rebuild,
+      ...(reviewer
+        ? {
+            review: (drafts: ReviewDraft[]) =>
+              reviewer.review(drafts, listenerPlaylists(config, drafts)),
+          }
+        : {}),
       carried: { playlists: previous?.playlists ?? [], tracks: carriedTracks },
       vocabulary: config.vocabulary,
       expandGenre: async (bucket, options) => {
@@ -798,6 +846,23 @@ export class RefreshJob {
       },
     });
     log.info('candidates passed over while filling', Object.fromEntries(passedOver));
+    if (result.review && reviewer) {
+      const { verdicts, ...counts } = result.review;
+      log.info('AI review applied', {
+        ...counts,
+        sent: reviewer.stats.sent,
+        cached: reviewer.stats.cached,
+      });
+      for (const verdict of verdicts.filter((entry) => entry.action !== 'keep')) {
+        log.info('AI review verdict', {
+          artist: verdict.artist,
+          title: verdict.title,
+          from: verdict.from,
+          to: verdict.to ?? 'left out',
+          reason: verdict.reason,
+        });
+      }
+    }
     if (result.songCount === catalog.songCount && catalog.songCount > 0) {
       log.warn(
         'the song count is unchanged (the playlists rebuilt had no track to spare), so clients that compare it will not resync',
@@ -851,6 +916,15 @@ export class RefreshJob {
           return [playlist.name, counts];
         }),
       ),
+      ...(result.review && reviewer
+        ? {
+            aiReview: {
+              model: config.aiReview.model,
+              ...reviewer.stats,
+              ...result.review,
+            },
+          }
+        : {}),
       schedules: schedulesCovered(scope, config),
       rebuilt: [...result.rebuilt],
       songCount: result.songCount,

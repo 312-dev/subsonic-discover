@@ -14,7 +14,7 @@
  * while the server is up: the database is shared, a refresh lock stops two refreshes running
  * at once, and the server picks up a cycle the CLI commits within a few seconds.
  */
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -131,6 +131,37 @@ function refreshScope(args: string[], config: Config): RefreshScope {
     return { kind: 'schedules', keys };
   }
   return { kind: 'all' };
+}
+
+/**
+ * The AI review's latest verdict on a recording, from the cache of an earlier refresh, as
+ * lines for `classify`; empty when it was never reviewed or there is no database yet.
+ */
+function reviewedAs(dataDir: string, mbid: string): string {
+  if (!existsSync(path.join(dataDir, 'subsonic-discover.db'))) {
+    return '';
+  }
+  const db = openDb(dataDir);
+  try {
+    const row = db
+      .prepare(
+        'SELECT model, verdict, created_at FROM ai_verdicts WHERE key = ? ORDER BY created_at DESC LIMIT 1',
+      )
+      .get(mbid) as { model: string; verdict: string; created_at: number } | undefined;
+    if (!row) {
+      return '';
+    }
+    const verdict = JSON.parse(row.verdict) as {
+      bucket: string | null;
+      reason: string;
+      confidence: string;
+    };
+    const where = verdict.bucket ? `belongs in ${verdict.bucket}` : 'fits none of the playlists';
+    const when = new Date(row.created_at).toISOString().slice(0, 10);
+    return `AI review (${row.model}, ${when}): ${where}, ${verdict.confidence} confidence: ${verdict.reason}\n`;
+  } finally {
+    db.close();
+  }
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -475,7 +506,9 @@ async function classify(args: string[], config: Config): Promise<number> {
         }
       }
       process.stdout.write(
-        header + explainBucket(tags, years, config.vocabulary, config.genrePlaylists),
+        header +
+          explainBucket(tags, years, config.vocabulary, config.genrePlaylists) +
+          reviewedAs(config.dataDir, mbid),
       );
       return 0;
     }

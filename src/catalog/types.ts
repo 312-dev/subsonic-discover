@@ -70,6 +70,34 @@ export interface RefreshStats {
    */
   schedules?: string[];
   rebuilt?: string[];
+  /**
+   * The AI review, when on (SD_AI_REVIEW): the model, tracks sent and reused from earlier
+   * refreshes, what it changed, any problem that left tracks to the rules, and each verdict
+   * with its reason next to where the rules had put the track.
+   */
+  aiReview?: {
+    model: string;
+    sent: number;
+    cached: number;
+    received: number;
+    problem: string | null;
+    reviewed: number;
+    kept: number;
+    moved: number;
+    dropped: number;
+    unplaced: number;
+    verdicts: Array<{
+      artist: string;
+      title: string;
+      recordingMbid: string | null;
+      from: string;
+      to: string | null;
+      action: 'keep' | 'move' | 'drop';
+      reason: string;
+      confidence: 'high' | 'medium' | 'low';
+      cached: boolean;
+    }>;
+  };
   songCount: number;
   previousSongCount: number;
   libraryTracks: number | null;

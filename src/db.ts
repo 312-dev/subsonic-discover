@@ -173,6 +173,18 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE playlists ADD COLUMN built_at INTEGER;
   `,
+  // The AI review's verdicts, by recording, the rules it was told and the model, so a
+  // recording is reviewed once (see ai-review.ts).
+  `
+  CREATE TABLE ai_verdicts (
+    key TEXT NOT NULL,
+    rules TEXT NOT NULL,
+    model TEXT NOT NULL,
+    verdict TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (key, rules, model)
+  );
+  `,
 ];
 
 /**

@@ -23,6 +23,9 @@ First release.
   password, token and API key auth.
 - Stream relay with Range support and one re-lookup of expired preview links.
 - New Releases playlist type: the last week's releases from artists you listen to.
+- Optional AI review of the genre playlists (`SD_AI_REVIEW`, off by default): Claude, with web
+  search, keeps, moves or drops each drafted track before a refresh commits, one request a
+  refresh, verdicts cached by recording; any failure leaves the rules' result.
 - Per-playlist reset days: `"refresh": { "day": "fri", "hour": 5 }` in a playlist definition;
   a run rebuilds only the playlists due and keeps the rest as served, start-up catches up each
   missed schedule on its own, `refresh --playlist ID` and `--schedule DAY`, each playlist's

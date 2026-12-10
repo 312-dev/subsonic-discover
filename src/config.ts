@@ -109,6 +109,17 @@ export interface Config {
    * that it is never offered again. 0 bars every earlier offer.
    */
   offerWindowDays: number;
+  /**
+   * The AI review of the genre playlists (see ai-review.ts). Off unless SD_AI_REVIEW is on;
+   * the credential is the Anthropic SDK's own (ANTHROPIC_API_KEY and so on), never set here.
+   */
+  aiReview: {
+    enabled: boolean;
+    model: string;
+    webSearch: boolean;
+    maxSearches: number;
+    effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  };
   /** Lane depths set by hand; the rest are sized from the playlists (see `laneDepth`). */
   laneDepth: {
     recommendations?: number;
@@ -187,6 +198,11 @@ export const ENV_VARS = [
   'SD_OWNED_SWEEP_MINUTES',
   'SD_OFFER_WINDOW_DAYS',
   'SD_PLAYED_PERCENT',
+  'SD_AI_REVIEW',
+  'SD_AI_MODEL',
+  'SD_AI_WEB_SEARCH',
+  'SD_AI_MAX_SEARCHES',
+  'SD_AI_EFFORT',
   'SD_RECOMMENDATIONS',
   'SD_PEERS',
   'SD_PEER_TRACKS',
@@ -530,6 +546,14 @@ function parseGenres(value: unknown): string[] {
   return value as string[];
 }
 
+function aiEffort(value: string): Config['aiReview']['effort'] {
+  const lowered = value.toLowerCase();
+  if (['low', 'medium', 'high', 'xhigh', 'max'].includes(lowered)) {
+    return lowered as Config['aiReview']['effort'];
+  }
+  throw new ConfigError(`SD_AI_EFFORT must be low, medium, high, xhigh or max, got "${value}"`);
+}
+
 function parseDay(value: string | undefined): number | 'daily' {
   if (value === undefined) {
     return 1;
@@ -772,6 +796,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ownedSweepMinutes: read.int('SD_OWNED_SWEEP_MINUTES', 60, 0, 10_080),
     offerWindowDays: read.int('SD_OFFER_WINDOW_DAYS', 6, 0, 365),
     playedPercent: read.int('SD_PLAYED_PERCENT', 50, 0, 100),
+    aiReview: {
+      enabled: read.bool('SD_AI_REVIEW', false),
+      model: read.string('SD_AI_MODEL', 'claude-opus-5-5'),
+      webSearch: read.bool('SD_AI_WEB_SEARCH', true),
+      maxSearches: read.int('SD_AI_MAX_SEARCHES', 20, 0, 200),
+      effort: aiEffort(read.string('SD_AI_EFFORT', 'medium')),
+    },
     laneDepth: Object.fromEntries(
       (
         [

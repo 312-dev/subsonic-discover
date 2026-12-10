@@ -30,6 +30,7 @@ import {
   scheduleKey,
   WALK_RETRY_MS,
 } from './scheduler.ts';
+import type { ReviewClient } from './ai-review.ts';
 import { scheduleGroups, scheduleOfPlaylist, type RefreshScope } from './discovery/schedules.ts';
 import { removeOwned } from './owned-sweep.ts';
 import { buildLibraryIndex } from './sources/library.ts';
@@ -91,6 +92,8 @@ export interface AppOptions {
   walkRetryDelaysMs?: number[];
   /** The clock for play timing; tests replace it. */
   now?: () => number;
+  /** The AI review's client; the Anthropic SDK's when not given. Tests pass a fake. */
+  reviewClient?: ReviewClient;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -230,6 +233,7 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     hooks,
     services,
     walkOptions: options.walkOptions,
+    ...(options.reviewClient ? { reviewClient: options.reviewClient } : {}),
   });
   const hosts = upstreamHosts(config);
   const covers = new CoverService({
