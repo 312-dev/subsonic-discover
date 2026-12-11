@@ -37,7 +37,7 @@ import { logger } from './log.ts';
 const log = logger('ai-scout');
 
 /** Changing the instructions below changes this, so earlier scores are not reused. */
-export const PROMPT_VERSION = 1;
+export const PROMPT_VERSION = 2;
 /** Weeks a score is reused before the artist is researched again. */
 export const CACHE_WEEKS = 8;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -97,7 +97,7 @@ const INSTRUCTIONS = `You scout new artists for one listener. A weekly discovery
 
 His taste profile follows: his most played artists lately and over all time with play counts, his top genres, and artists he played a lot and has dropped. Weigh what he plays now above what he dropped.
 
-Use what you know about each artist. Search the web for an artist you do not know well enough to place (what they sound like, who they resemble, anything new about them); most well-known artists need no search.
+Use what you know about each artist. Do not guess at an artist you cannot place: if your confidence in a score would be low, search the web first (what they sound like, who they resemble, anything new about them), then score. Well-known artists need no search.
 
 Score each artist from 1 (he will not like it) to 10 (a near certain favourite), and give a reason of one short sentence a listener would find interesting: what they sound like, which of his artists they resemble, or why now. Give your confidence.
 
