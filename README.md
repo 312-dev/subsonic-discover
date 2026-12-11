@@ -159,7 +159,8 @@ has more than one, and logs a warning when none has a track to spare.
   A candidate is owned if its recording MBID, ISRC or normalised artist and title match.
 - **Heard tracks.** Your complete ListenBrainz history is indexed once and then kept up to date
   incrementally; a walk that is interrupted resumes where it stopped. Plays scrobbled to this
-  server count as heard too. Set `SD_HISTORY_WALK=false` to use only recent listens.
+  server count as heard too. Set `SD_HISTORY_WALK=false` to use only recent listens; the New
+  Releases playlist then picks by all-time listens alone, as it cannot count recent ones.
 - **Preview lookup.** A track with an Apple Music link in MusicBrainz is looked up by its
   iTunes id. Otherwise the iTunes catalogue is searched; the result must have the same artist
   and a close title, and karaoke, tribute, cover, live, remix and similar versions are
@@ -409,7 +410,7 @@ World), and `playlists` says which playlists to build:
 ```
 
 `{ "newReleases": {} }` adds a playlist of the last week's releases from artists you listen to
-(up to 50 tracks, 2 per artist). A `genres` list of names (one playlist each, as with
+now (5 or more listens in the last year, up to 50 tracks, 2 per artist). A `genres` list of names (one playlist each, as with
 `SD_GENRE_MODE=list`) still works.
 [docs/PLAYLISTS.md](docs/PLAYLISTS.md) explains how a track finds its genre, lists the shipped
 genres and their tags, and shows how to check a definition with `node dist/cli.js classify`.

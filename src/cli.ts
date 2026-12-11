@@ -447,7 +447,8 @@ function describePlaylists(specs: GenrePlaylistSpec[]): string {
         spec.kind === 'auto'
           ? `your top ${spec.count} genres`
           : spec.kind === 'newReleases'
-            ? `${spec.name} (last ${spec.days} days, up to ${spec.size}, ${spec.perArtist} per artist)`
+            ? `${spec.name} (last ${spec.days} days, up to ${spec.size}, ${spec.perArtist} per artist, ` +
+              `artists with ${spec.recentListens}+ listens in ${spec.recentDays} days)`
             : `${spec.name} (${spec.genres.join(' + ')})`,
       )
       .join(', ') || 'none'

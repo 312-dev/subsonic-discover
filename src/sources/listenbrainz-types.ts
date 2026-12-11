@@ -144,7 +144,9 @@ export interface LbListen {
   track_metadata: {
     artist_name: string;
     track_name: string;
-    additional_info?: { recording_mbid?: string | null };
-    mbid_mapping?: { recording_mbid?: string | null };
+    /** As submitted by the player; `artist_mbids` only when the player sent them. */
+    additional_info?: { recording_mbid?: string | null; artist_mbids?: string[] | null };
+    /** ListenBrainz's match to MusicBrainz; absent for a listen it could not match. */
+    mbid_mapping?: { recording_mbid?: string | null; artist_mbids?: string[] | null };
   };
 }

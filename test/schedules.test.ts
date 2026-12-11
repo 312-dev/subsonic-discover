@@ -34,6 +34,8 @@ const env = (extra: Record<string, string> = {}) =>
 
 before(async () => {
   world = await startFakeWorld({ owned: [], heard: [] });
+  // Release Radar takes releases by artists played lately; these are the release artists.
+  world.recentPlays = [6, 7, 8, 9, 10];
   dataDir = mkdtempSync(path.join(tmpdir(), 'sd-schedules-'));
   writeFileSync(
     path.join(dataDir, 'config.json'),

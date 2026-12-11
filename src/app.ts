@@ -235,6 +235,11 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     walkOptions: options.walkOptions,
     ...(options.reviewClient ? { reviewClient: options.reviewClient } : {}),
   });
+  if (!config.historyWalk && config.genrePlaylists.some((spec) => spec.kind === 'newReleases')) {
+    logger('refresh').warn(
+      'SD_HISTORY_WALK is off, so the New Releases playlist cannot count recent listens and picks by all-time listens only',
+    );
+  }
   const hosts = upstreamHosts(config);
   const covers = new CoverService({
     cacheDir: path.join(config.dataDir, 'cache', 'covers'),

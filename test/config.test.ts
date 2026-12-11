@@ -314,6 +314,8 @@ test('a newReleases entry takes its defaults, a custom name and id, and refuses 
     size: 50,
     perArtist: 2,
     minListens: 1,
+    recentListens: 5,
+    recentDays: 365,
     minTracks: 1,
     color: null,
   });
@@ -327,4 +329,18 @@ test('a newReleases entry takes its defaults, a custom name and id, and refuses 
   const file = path.join(dir, 'bad-new.json');
   writeFileSync(file, JSON.stringify({ playlists: [{ newReleases: { weeks: 1 } }] }));
   assert.match(error({ SD_CONFIG_FILE: file }), /"newReleases.weeks" is not a setting/);
+  const [recent] = withFile({
+    playlists: [{ newReleases: { recentListens: 0, recentDays: 90 } }],
+  }).genrePlaylists;
+  assert.equal(recent?.kind === 'newReleases' && recent.recentListens, 0);
+  assert.equal(recent?.kind === 'newReleases' && recent.recentDays, 90);
+  for (const [settings, message] of [
+    [{ days: 91 }, /"newReleases.days" must be a whole number from 1 to 90/],
+    [{ recentDays: 0 }, /"newReleases.recentDays" must be a whole number from 1 to 500/],
+    [{ recentListens: 2.5 }, /"newReleases.recentListens" must be a whole number from 0 to 500/],
+    [{ recentListens: '5' }, /"newReleases.recentListens" must be a whole number/],
+  ] as const) {
+    writeFileSync(file, JSON.stringify({ playlists: [{ newReleases: settings }] }));
+    assert.match(error({ SD_CONFIG_FILE: file }), message);
+  }
 });

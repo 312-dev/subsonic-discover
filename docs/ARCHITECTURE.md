@@ -63,7 +63,9 @@ catch-up compares each schedule's last run with its most recent scheduled time.
    keeps sets of recording MBIDs, ISRCs and normalised `artist|title` keys.
 3. **Listen index.** First run: walks the whole ListenBrainz history backwards, 20 pages per
    pass, committing after each page so an interrupted walk resumes. Later runs fetch only
-   listens newer than the last one seen. Keys are stored in `heard`.
+   listens newer than the last one seen. Keys are stored in `heard`. With a New Releases
+   playlist, the listens of its `recentDays` window are also kept by artist in
+   `artist_listens`, counted back over the window on the first run after it is set.
 4. **Candidates.** Lanes are fetched in turn: recommendations, Weekly Jams, Weekly Exploration,
    Daily Jams, top tracks you have not heard lately, similar recordings, peers' top recordings,
    fresh releases, similar artists and related bands. Their depth follows the places the
@@ -237,6 +239,7 @@ failed rows. See
 | `offered`                                | match keys and when first offered (not repeated later)  |
 | `ai_verdicts`                            | AI review verdicts by recording, rules described, model |
 | `heard`, `listen_state`                  | the listen index and the walk position                  |
+| `artist_listens`                         | recent listens by artist, for New Releases              |
 | `plays`, `stars`, `ratings`, `blocklist` | user actions                                            |
 | `preview_cache`                          | resolver hits and misses with expiry                    |
 | `deliveries`                             | the hook outbox                                         |

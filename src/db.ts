@@ -185,6 +185,17 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (key, rules, model)
   );
   `,
+  // Each recent listen by artist, for the New Releases playlist's recent-listens rule, and how
+  // far back the history walk has counted them (see listen-index.ts).
+  `
+  CREATE TABLE artist_listens (
+    artist TEXT NOT NULL,
+    listened_at INTEGER NOT NULL,
+    PRIMARY KEY (artist, listened_at)
+  ) WITHOUT ROWID;
+  CREATE INDEX artist_listens_time ON artist_listens (listened_at);
+  ALTER TABLE listen_state ADD COLUMN artists_from_ts INTEGER;
+  `,
 ];
 
 /**

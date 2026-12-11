@@ -89,8 +89,16 @@ export interface FakeWorld {
    * other lane offers that recording.
    */
   freshReleases: Array<{ artist: number; date: string }>;
+  /**
+   * Artists the user has played lately: each has `RECENT_PLAYS` listens in the hours before
+   * the world started, newer than every listen in `heard`, matched to the artist's MBID.
+   */
+  recentPlays: number[];
   close(): Promise<void>;
 }
+
+/** Listens of each artist in `recentPlays`. */
+export const RECENT_PLAYS = 5;
 
 /** The MBID of artist `a`'s new release in `freshReleases`. */
 export const releaseMbid = (a: number) => uuid(900_000 + a);
@@ -155,6 +163,7 @@ const audio = Buffer.alloc(AUDIO_BYTES, 7);
 export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWorld> {
   const owned = options.owned ?? [];
   const heard = options.heard ?? [];
+  const startedTs = Math.floor(Date.now() / 1000);
   const art = await sharp({
     create: { width: 100, height: 100, channels: 3, background: '#3366aa' },
   })
@@ -165,6 +174,7 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     server: undefined as unknown as Server,
     requests: [],
     freshReleases: [],
+    recentPlays: [],
     abortedAudio: 0,
     hookBodies: [],
     wishlistStatus: [],
@@ -228,19 +238,31 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
 
     // ListenBrainz API.
     if (p === '/1/user/tester/listen-count') {
-      return json(res, { payload: { count: heard.length } });
+      return json(res, {
+        payload: { count: world.recentPlays.length * RECENT_PLAYS + heard.length },
+      });
     }
     if (p === '/1/user/tester/listens') {
       const maxTs = q.get('max_ts') ? Number(q.get('max_ts')) : Number.POSITIVE_INFINITY;
-      const listens = heard
-        .map(([a, r], index) => ({
-          listened_at: 1_700_000_000 + (heard.length - index) * 100,
+      const recent = world.recentPlays.flatMap((a, i) =>
+        Array.from({ length: RECENT_PLAYS }, (_, k) => ({
+          listened_at: startedTs - (i * RECENT_PLAYS + k + 1) * 600,
           track_metadata: {
             artist_name: artistName(a),
-            track_name: trackTitle(a, r),
-            mbid_mapping: { recording_mbid: recordingMbid(a, r) },
+            track_name: `Interlude ${a}-${k}`,
+            mbid_mapping: { artist_mbids: [artistMbid(a)] },
           },
-        }))
+        })),
+      );
+      const older = heard.map(([a, r], index) => ({
+        listened_at: 1_700_000_000 + (heard.length - index) * 100,
+        track_metadata: {
+          artist_name: artistName(a),
+          track_name: trackTitle(a, r),
+          mbid_mapping: { recording_mbid: recordingMbid(a, r) },
+        },
+      }));
+      const listens = [...recent, ...older]
         .filter((listen) => listen.listened_at < maxTs)
         .slice(0, 2);
       return json(res, { payload: { listens } });
