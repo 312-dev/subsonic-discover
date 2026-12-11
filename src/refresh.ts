@@ -272,6 +272,8 @@ export function isRetryable(error: unknown): boolean {
 const FEED_DAYS = 90;
 /** Artists, most played lately first, whose earlier releases the fill looks up. */
 const FILL_ARTISTS = 60;
+/** Fill candidates read per place left in the playlist (see `FillOptions.limit`). */
+const FILL_SLACK = 2;
 /** Days a release's track list is reused from `mb_cache`. */
 const TRACKS_DAYS = 30;
 
@@ -653,6 +655,7 @@ export class RefreshJob {
     ctx: GatherContext,
     library: LibraryIndex | null,
     heard: Set<string>,
+    offered: Set<string>,
   ): Promise<Candidate[]> {
     const spec = this.deps.config.genrePlaylists.find((entry) => entry.kind === 'newReleases');
     const user = this.deps.config.listenbrainzUser;
@@ -692,6 +695,9 @@ export class RefreshJob {
         found = await newReleaseCandidates([...eligible, ...fill], spec, today, tracksOf, {
           releases: new Set(fill),
           heard: (track) => isHeard(heard, track),
+          offered: (track) => offered.has(candidateKey(track)),
+          // Room for previews not found and tracks refused later.
+          limit: spec.size * FILL_SLACK,
         });
       }
       const hydrated = await hydrate(ctx, found);
@@ -1078,7 +1084,7 @@ export class RefreshJob {
     }
     const pinnedIds = new Set([...starredIds].filter((id) => !ownedStarred.has(id)));
 
-    const newReleases = needsNew ? await this.newReleases(ctx, library, heard) : [];
+    const newReleases = needsNew ? await this.newReleases(ctx, library, heard, offered) : [];
     const carriedTracks = new Map<string, Track>();
     for (const id of (previous?.playlists ?? []).flatMap((playlist) => playlist.trackIds)) {
       const track = getTrackById(db, id);

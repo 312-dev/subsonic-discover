@@ -172,6 +172,13 @@ export interface FillOptions {
   releases: Set<LbFreshRelease>;
   /** Whether the user has heard a track; a fill release with a heard track is left out. */
   heard: (track: { artist: string; title: string; recordingMbid: string }) => boolean;
+  /** Whether a track was offered before; it is not taken, as the playlist would refuse it. */
+  offered: (track: { artist: string; title: string }) => boolean;
+  /**
+   * Fill candidates wanted at most: once reached, no further fill release's track list is
+   * read (MusicBrainz, one request a second, and a year holds hundreds of releases).
+   */
+  limit: number;
 }
 
 /**
@@ -192,6 +199,7 @@ export async function newReleaseCandidates(
   const yearStart = `${today.slice(0, 4)}-01-01`;
   const perArtist = new Map<string, number>();
   const out: Candidate[] = [];
+  let filled = 0;
   for (const release of releases) {
     const artist = release.artist_mbids[0] ?? normalizeName(release.artist_credit_name);
     const room = options.perArtist - (perArtist.get(artist) ?? 0);
@@ -199,6 +207,9 @@ export async function newReleaseCandidates(
       continue;
     }
     const earlier = fill?.releases.has(release) ?? false;
+    if (earlier && filled >= (fill?.limit ?? Number.POSITIVE_INFINITY)) {
+      continue;
+    }
     const all = await releaseTracks(release.release_mbid);
     if (
       earlier &&
@@ -213,7 +224,11 @@ export async function newReleaseCandidates(
       continue;
     }
     const from = earlier ? yearStart : weekFrom;
-    const tracks = all.filter((track) => !track.firstReleaseDate || track.firstReleaseDate >= from);
+    const tracks = all.filter(
+      (track) =>
+        (!track.firstReleaseDate || track.firstReleaseDate >= from) &&
+        !(earlier && fill?.offered({ artist: release.artist_credit_name, title: track.title })),
+    );
     const title = normalizeName(release.release_name);
     const ordered = [
       ...tracks.filter((track) => normalizeName(track.title) === title),
@@ -237,6 +252,9 @@ export async function newReleaseCandidates(
       });
     }
     perArtist.set(artist, (perArtist.get(artist) ?? 0) + ordered.length);
+    if (earlier) {
+      filled += ordered.length;
+    }
   }
   return out;
 }

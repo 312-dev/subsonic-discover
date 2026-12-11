@@ -214,9 +214,10 @@ listens, library, new music only) and that you have heard nothing from, after th
 by recent listens, then newest first, with the per-artist cap counted across both. The last
 90 days come from the same fresh releases feed. Before that, MusicBrainz is asked about the
 60 artists you have played most lately: their albums, EPs and singles, then each new one's
-release, one request a second. The answers are kept (an artist's list for 28 days, a
-release and its track list for longer), so the first run after the setting takes a few
-minutes and later ones take seconds. A track offered once is not offered again, so the fill
+release, one request a second. Track lists are read, best release first, only until the
+fill holds twice the tracks wanted, tracks offered before aside. The answers are kept (an
+artist's list for 28 days, a release for good, a track list for 30 days), so the first run
+after the setting takes a few minutes and later ones take seconds. A track offered once is not offered again, so the fill
 drains over the weeks; the description adds "then releases from earlier this year you have
 not heard" whenever the list holds any. The fill needs the recent counts, so it waits while
 they are not ready. Fewer than `size` is still fine; with none, the playlist is left out that

@@ -110,7 +110,12 @@ test('fill candidates follow the week, skip a release with a heard track and an 
     { days: 7, perArtist: 2 },
     TODAY,
     async (mbid) => tracks[mbid] ?? [],
-    { releases: new Set(fill), heard: (track) => track.title === 'Heard Song' },
+    {
+      releases: new Set(fill),
+      heard: (track) => track.title === 'Heard Song',
+      offered: () => false,
+      limit: 10,
+    },
   );
   assert.deepEqual(
     found.map((c) => [c.title, c.earlierRelease === true]),
@@ -122,6 +127,37 @@ test('fill candidates follow the week, skip a release with a heard track and an 
       ['Autumn Two', true],
     ],
   );
+});
+
+test('the fill stops reading track lists once it has enough, and skips tracks offered before', async () => {
+  const fill = [
+    release('Starset', '2026-03-02'),
+    release('Lorde', '2026-05-13'),
+    release('Seether', '2026-10-01'),
+  ];
+  const read: string[] = [];
+  const found = await newReleaseCandidates(
+    fill,
+    { days: 7, perArtist: 2 },
+    TODAY,
+    async (mbid) => {
+      read.push(mbid);
+      return tracks[mbid] ?? [];
+    },
+    {
+      releases: new Set(fill),
+      heard: () => false,
+      offered: (track) => track.title === 'Spring Song',
+      limit: 1,
+    },
+  );
+  // Spring Song was offered in an earlier week; Lorde's single fills the one place wanted,
+  // and Seether's track list is never read.
+  assert.deepEqual(
+    found.map((c) => c.title),
+    ['Heard Song'],
+  );
+  assert.deepEqual(read, ['Starset-2026-03-02', 'Lorde-2026-05-13']);
 });
 
 test('earlier releases come from MusicBrainz once, then from the cache', async () => {
