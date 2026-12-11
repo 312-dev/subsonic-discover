@@ -127,9 +127,12 @@ test('the Deezer client keeps to its rate window and waits out a quota answer', 
   const local = await server(0);
   try {
     const client = new DeezerClient({ api: local.api, rateLimit: 3, windowMs: 300 });
+    // Timed from the start: the first request may reach the server late under load, but the
+    // fourth cannot be sent until a window after the first was.
+    const started = Date.now();
     await Promise.all(Array.from({ length: 4 }, () => client.track('7')));
-    const [first, , , fourth] = local.times;
-    assert.ok((fourth as number) - (first as number) >= 290, 'the fourth waited for the window');
+    const fourth = local.times[3] as number;
+    assert.ok(fourth - started >= 299, 'the fourth waited for the window');
   } finally {
     local.close();
   }
