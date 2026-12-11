@@ -66,6 +66,8 @@ import { PreviewResolver } from './preview/resolver.ts';
 import { buildLibraryIndex, isOwned, type LibraryIndex } from './sources/library.ts';
 import {
   artistListenCounts,
+  countedArtistNames,
+  topArtistsByName,
   isHeard,
   loadHeard,
   syncListenIndex,
@@ -245,13 +247,22 @@ export function isRetryable(error: unknown): boolean {
 }
 
 /** Match keys of blocked songs. */
+/** Days of recent listens that seed the Deezer lanes. */
+export const TASTE_DAYS = 365;
+/** Artist names offered as Deezer seeds; the lanes use the first that Deezer knows. */
+const DEEZER_SEED_NAMES = 20;
+
 /**
- * Days of listens the history walk keeps by artist: the New Releases playlist's `recentDays`,
- * or 0 when there is no such playlist.
+ * Days of listens the history walk keeps by artist: the longest window in use, the New
+ * Releases playlist's `recentDays` and `TASTE_DAYS` for the Deezer lanes, or 0 when neither
+ * is configured.
  */
 export function recentWindowDays(config: Config): number {
   const spec = config.genrePlaylists.find((entry) => entry.kind === 'newReleases');
-  return spec?.kind === 'newReleases' ? spec.recentDays : 0;
+  return Math.max(
+    spec?.kind === 'newReleases' ? spec.recentDays : 0,
+    config.deezerLane ? TASTE_DAYS : 0,
+  );
 }
 
 function blockedKeys(db: Db): Set<string> {
@@ -708,7 +719,19 @@ export class RefreshJob {
       warnings,
       storeTopTracks: (artist, limit, source) =>
         services.resolver.artistTopTracks(artist, limit, source),
+      ...(config.deezerLane && config.historyWalk
+        ? {
+            deezerLane: {
+              client: services.deezer,
+              seeds: topArtistsByName(db, TASTE_DAYS, DEEZER_SEED_NAMES).map((a) => a.name),
+              counted: countedArtistNames(db),
+            },
+          }
+        : {}),
     };
+    if (config.deezerLane && !config.historyWalk && needsGather) {
+      log.warn('the Deezer lanes are seeded by the history walk, and SD_HISTORY_WALK is off');
+    }
     const warningsBefore = warnings.length;
     const gathered: Gathered = needsGather
       ? await gatherCandidates(ctx)

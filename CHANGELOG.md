@@ -6,6 +6,13 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Deezer lanes (`SD_DEEZER_LANE`, off by default): the Deezer artist radio of the artists you
+  played most in the last year, and the top tracks of related artists you have never played,
+  each with its ISRC and Deezer link. Deezer requests keep to 40 per 5 seconds and wait out a
+  quota answer.
+
 ### Changed
 
 - New Releases takes artists you play now: an artist needs `newReleases.recentListens` (5)

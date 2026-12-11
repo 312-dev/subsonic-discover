@@ -32,7 +32,8 @@ starring one can add it to a wishlist through a webhook.
 
 - **Discover Weekly**: 30 tracks, at most 2 per artist, from ListenBrainz recommendations,
   your Weekly Jams and Weekly Exploration, similar recordings, similar artists, fresh releases
-  and the top tracks of users with similar taste.
+  and the top tracks of users with similar taste; optionally (`SD_DEEZER_LANE`) Deezer's artist
+  radio of the artists you play most and its related artists that are new to you.
 - **Genre playlists** named `Discover: <Genre>` for your top genres, or for a list you choose.
 - **Weekly Exploration** mirrored from ListenBrainz, and **Earlier picks**: last week's tracks
   you did not play.
@@ -351,6 +352,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_ITUNES_COUNTRY`                                                                                       | `us`                   | iTunes store front for searches.                                                                                                       |
 | `SD_ITUNES_RATE`                                                                                          | `20`                   | iTunes requests per minute.                                                                                                            |
 | `SD_PREVIEW_DEEZER`                                                                                       | `false`                | Fall back to Deezer previews.                                                                                                          |
+| `SD_DEEZER_LANE`                                                                                          | `false`                | Add the Deezer lanes (artist radio and related new artists, seeded by your last year's listening; needs `SD_HISTORY_WALK`).            |
 | `SD_EXCLUDE_HOLIDAY`                                                                                      | `true`                 | Leave out Christmas and holiday music.                                                                                                 |
 | `SD_PREVIEW_CACHE_DAYS`                                                                                   | `30`                   | Days a found preview stays cached.                                                                                                     |
 | `SD_PREVIEW_MISS_DAYS`                                                                                    | `7`                    | Days a miss stays cached.                                                                                                              |

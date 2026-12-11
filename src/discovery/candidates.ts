@@ -48,6 +48,8 @@ export interface Candidate {
   exactVersion?: boolean;
   /** The user's listen count for the artist, for the New Releases playlist. */
   artistListens?: number;
+  /** The user's artist that led to it (the Deezer lanes' seed). */
+  via?: string;
   /** Which source lane produced this, e.g. "recommendations" or "weekly-jams". */
   source: string;
 }

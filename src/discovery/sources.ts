@@ -13,6 +13,8 @@
  *   peer:<n>            what each of eight similar listeners played this month
  *   fresh-releases      a track from each new release, through MusicBrainz track lists
  *   similar-artists     top tracks of artists similar to spread top artists
+ *   deezer-radio        Deezer artist radio of recent top artists (SD_DEEZER_LANE)
+ *   deezer-related      top tracks of Deezer-related artists new to the user (SD_DEEZER_LANE)
  *   library-corners     top tracks of artists similar to neglected library artists
  *   related-bands       top tracks of other bands the members of top artists play in
  */
@@ -42,6 +44,7 @@ import {
   spread,
   type Candidate,
 } from './candidates.ts';
+import { deezerLanes, type DeezerLaneClient } from './deezer-lane.ts';
 import { decideBucket, hasExcludedGenre } from './genre.ts';
 import type { Vocabulary } from './vocabulary.ts';
 import { artistVariants, normalizeName } from './normalize.ts';
@@ -111,6 +114,11 @@ export interface GatherContext {
   storeTopTracks?: (artist: string, limit: number, source: string) => Promise<Candidate[]>;
   /** Set once the popularity endpoint has refused an anonymous request; it is not asked again. */
   popularityRefused?: boolean;
+  /**
+   * The Deezer lanes' client, seeds (the user's most played artists lately, by normalized
+   * name) and every artist name with a recent listen; absent when SD_DEEZER_LANE is off.
+   */
+  deezerLane?: { client: DeezerLaneClient; seeds: string[]; counted: Set<string> };
 }
 
 export interface Gathered {
@@ -481,6 +489,27 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
     'similar-artists',
   );
 
+  // Deezer: radio of the user's recent artists, and related artists new to him.
+  const deezerLane = ctx.deezerLane;
+  const deezer = deezerLane
+    ? await safe(
+        ctx,
+        'Deezer lanes',
+        () =>
+          deezerLanes({
+            deezer: deezerLane.client,
+            seeds: deezerLane.seeds,
+            isKnown: (name) =>
+              ownsArtist(ctx.library, name) ||
+              artistVariants(name).some(
+                (variant) => deezerLane.counted.has(variant) || artistMbidByName.has(variant),
+              ),
+            artistMbid: (name) => artistMbidByName.get(normalizeName(name)) ?? null,
+          }),
+        { radio: [], related: [], seeds: [] },
+      )
+    : null;
+
   // Neglected corners of the library: one seed per genre, ids looked up in the user's stats.
   const cornerSeeds: string[] = [];
   const cornerGenres = new Set<string>();
@@ -536,6 +565,12 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
     ...peerLanes.map((lane, index): [string, Candidate[]] => [`peer-${index + 1}`, lane]),
     ['fresh-releases', freshLane],
     ['similar-artists', similarArtistLane],
+    ...(deezer
+      ? ([
+          ['deezer-radio', deezer.radio],
+          ['deezer-related', deezer.related],
+        ] as Array<[string, Candidate[]]>)
+      : []),
     ['library-corners', cornerLane],
     ['related-bands', relatedLane],
   ];

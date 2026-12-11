@@ -149,6 +149,8 @@ export interface Config {
   itunesCountry: string;
   itunesRatePerMinute: number;
   previewDeezer: boolean;
+  /** The Deezer discovery lanes (see discovery/deezer-lane.ts); needs the history walk. */
+  deezerLane: boolean;
   /** Leave out Christmas and other holiday music. */
   excludeHoliday: boolean;
   previewCacheDays: number;
@@ -218,6 +220,7 @@ export const ENV_VARS = [
   'SD_ITUNES_COUNTRY',
   'SD_ITUNES_RATE',
   'SD_PREVIEW_DEEZER',
+  'SD_DEEZER_LANE',
   'SD_EXCLUDE_HOLIDAY',
   'SD_PREVIEW_CACHE_DAYS',
   'SD_PREVIEW_MISS_DAYS',
@@ -829,6 +832,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     itunesCountry: country,
     itunesRatePerMinute: read.int('SD_ITUNES_RATE', 20, 1, 600),
     previewDeezer: read.bool('SD_PREVIEW_DEEZER', false),
+    deezerLane: read.bool('SD_DEEZER_LANE', false),
     excludeHoliday: read.bool('SD_EXCLUDE_HOLIDAY', true),
     previewCacheDays: read.int('SD_PREVIEW_CACHE_DAYS', 30, 1, 3650),
     previewMissDays: read.int('SD_PREVIEW_MISS_DAYS', 7, 1, 3650),

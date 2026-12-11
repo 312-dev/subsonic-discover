@@ -12,7 +12,8 @@
  * back even while the rate-limit headers show room to spare.
  *
  * The same walk keeps the user's listens of the last `recentDays` days by artist in the
- * `artist_listens` table, for the New Releases playlist's recent-listens rule: one row per
+ * `artist_listens` table, for the New Releases playlist's recent-listens rule and the Deezer
+ * lanes' seeds: one row per
  * artist key and listen time, so a page read twice counts once (and so do two listens of one
  * artist in the same second, which are mostly a play submitted twice). `artists_from_ts` in
  * `listen_state` is the oldest listen counted; the counts are complete once it reaches back
@@ -47,8 +48,8 @@ export interface ListenState {
 
 export interface WalkOptions {
   /**
-   * Days of listens to keep by artist (the New Releases window); 0 or absent keeps none and
-   * empties the table.
+   * Days of listens to keep by artist (the longest window in use, see `recentWindowDays` in
+   * refresh.ts); 0 or absent keeps none and empties the table.
    */
   recentDays?: number;
   /** Milliseconds since the epoch; tests pass a fixed clock. */
@@ -207,6 +208,45 @@ export function artistListenCounts(
     ready: true,
     counts: new Map(rows.map((row) => [row.artist, { window: row.window, recent: row.recent }])),
   };
+}
+
+/** An artist by normalized name, with its listens in a window and in its last 90 days. */
+export interface ArtistByName extends ArtistListens {
+  name: string;
+}
+
+/**
+ * The artists played most in the last `days` days, by normalized name (the `n:` keys, so a
+ * credit like "a feat b" is listed apart from "a"), most played first, the last 90 days
+ * counting twice. Reads what the history walk has counted so far, newest first, even when it
+ * has not reached back over the whole window yet.
+ */
+export function topArtistsByName(
+  db: Db,
+  days: number,
+  limit: number,
+  now = Date.now(),
+): ArtistByName[] {
+  const nowTs = Math.floor(now / 1000);
+  const recentFromTs = nowTs - Math.min(days, RECENT_DAYS) * DAY_SECONDS;
+  const rows = db
+    .prepare(
+      `SELECT substr(artist, 3) AS name, COUNT(*) AS window, SUM(listened_at >= ?) AS recent
+       FROM artist_listens WHERE artist LIKE 'n:%' AND listened_at >= ?
+       GROUP BY artist ORDER BY window + recent DESC, name LIMIT ?`,
+    )
+    .all(recentFromTs, nowTs - days * DAY_SECONDS, limit) as unknown as ArtistByName[];
+  return rows.map((row) => ({ ...row }));
+}
+
+/** Every artist name with a listen counted in `artist_listens`, normalized. */
+export function countedArtistNames(db: Db): Set<string> {
+  const rows = db
+    .prepare(
+      "SELECT DISTINCT substr(artist, 3) AS name FROM artist_listens WHERE artist LIKE 'n:%'",
+    )
+    .all() as Array<{ name: string }>;
+  return new Set(rows.map((row) => row.name));
 }
 
 export function addHeardKeys(db: Db, keys: Iterable<string>): void {
