@@ -271,10 +271,11 @@ published. Its verdict on a track is one of:
 The verdicts are applied playlist by playlist, in definition order. A playlist keeps the
 tracks the review left in its genres (and any it had no verdict for), in the rules' order, up
 to its `size`; the extra 30 percent is there so a dropped track is replaced by one the review
-has already seen. Then it takes tracks moved to one of its genres from other playlists, while
-it has room and `SD_MAX_PER_ARTIST` allows, and within its `years`. A track moved to a genre
-with no playlist (Metal, when you have no Metal playlist) or to one that is full is left out,
-as is a dropped track. A playlist that ends below its `minTracks` is not published. Tracks
+has already seen. Then it takes tracks moved to one of its genres from other playlists, when
+`SD_MAX_PER_ARTIST` allows and within its `years`. In a playlist already at its `size`, a moved
+track takes the place of the lowest-ranked track the playlist drafted itself. A track moved to
+a genre with no playlist (Metal, when you have no Metal playlist) is left out, as is a dropped
+track. A playlist that ends below its `minTracks` is not published. Tracks
 left out are free for Weekly Exploration and Earlier picks.
 
 The request describes the genre definitions above, the era rules in plain words and your

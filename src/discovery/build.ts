@@ -127,7 +127,7 @@ export interface ReviewSummary {
   kept: number;
   moved: number;
   dropped: number;
-  /** Tracks the review moved to a genre with no playlist (or a full one), so left out. */
+  /** Tracks the review moved that could not be placed (no playlist, artist cap or years). */
   unplaced: number;
   verdicts: Array<{
     artist: string;
@@ -353,8 +353,9 @@ function artistOf(picker: Picker, id: string): string {
  * Sends the drafted genre playlists for review and applies the verdicts. A playlist keeps
  * the tracks the review leaves in its genres (or has no verdict for), in the rules' order, up
  * to its size; then it takes tracks the review moved to one of its genres from other
- * playlists, while it has room and the artist cap allows. A track moved to a genre with no
- * playlist, or one that is full, is left out, as is a dropped one. A playlist that ends below
+ * playlists, when the artist cap and its `years` allow. In a full playlist a moved track takes
+ * the place of the lowest-ranked track the playlist drafted itself. A track moved to a genre
+ * with no playlist is left out, as is a dropped one. A playlist that ends below
  * its `minTracks` is not published. Tracks left out are released for the playlists after.
  */
 async function applyReview(
@@ -422,10 +423,18 @@ async function applyReview(
       list &&
       track &&
       !list.includes(id) &&
-      list.length < target.spec.size &&
       list.filter((other) => artistOf(picker, other) === artist).length < maxPerArtist &&
       inYears(track.year, target.spec.years)
     ) {
+      if (list.length >= target.spec.size) {
+        // Full: the review placed this track here by name, which outweighs the rules' lowest
+        // pick. Only a track the playlist drafted itself gives way, never an earlier move.
+        const last = list.findLastIndex((other) => !movedTo.has(other));
+        if (last < 0) {
+          continue;
+        }
+        list.splice(last, 1);
+      }
       list.push(id);
       movedTo.set(id, target.playlist.name);
       picker.tracks.set(id, { ...track, bucket });

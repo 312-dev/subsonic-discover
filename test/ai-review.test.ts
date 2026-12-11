@@ -205,14 +205,22 @@ test('a move respects the artist cap and the size of the playlist it goes to', a
   // Pop has room, but already two tracks by P1, the cap.
   assert.deepEqual(lists.get('pl-discover-pop'), [idOf('P1', 'a'), idOf('P1', 'b')]);
   assert.equal(result.review?.unplaced, 1);
-  // A full playlist takes no move either.
+  // A full playlist stays at its size: the move takes the place of its last drafted track.
   const full = await build(
     [...rock, ...pop, candidate('P3', 'song', 'pop')],
     [playlist('Rock'), playlist('Pop')],
     { review: reviewFrom({ [idOf('R1', 'song')]: { action: 'move', bucket: 'Pop' } }) },
   );
-  assert.equal(full.lists.get('pl-discover-pop')?.length, 3);
-  assert.ok(!full.lists.get('pl-discover-pop')?.includes(idOf('R1', 'song')));
+  const popList = full.lists.get('pl-discover-pop') ?? [];
+  const unreviewed = await build(
+    [...rock, ...pop, candidate('P3', 'song', 'pop')],
+    [playlist('Rock'), playlist('Pop')],
+    {},
+  );
+  const before = unreviewed.lists.get('pl-discover-pop') ?? [];
+  assert.equal(popList.length, 3);
+  assert.deepEqual(popList, [...before.slice(0, 2), idOf('R1', 'song')]);
+  assert.equal(full.result.review?.moved, 1);
 });
 
 // The reviewer, with a fake client.
