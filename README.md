@@ -162,6 +162,15 @@ has more than one, and logs a warning when none has a track to spare.
   incrementally; a walk that is interrupted resumes where it stopped. Plays scrobbled to this
   server count as heard too. Set `SD_HISTORY_WALK=false` to use only recent listens; the New
   Releases playlist then picks by all-time listens alone, as it cannot count recent ones.
+- **Leaving a playlist out of your taste.** `SD_TASTE_EXCLUDE_PLAYLISTS` names playlists on your
+  library server, such as background music. Their songs do not count as recent listens of
+  their artists, so they do not qualify an artist for New Releases or seed the Deezer lanes;
+  they still count as heard and are never offered. A
+  listen and a playlist song are matched by recording MBID when both have one, else by artist
+  and title, and a song is left out whenever it was played, not only at background. The list is
+  read at each refresh and applied when the counts are read, so a change to the playlist takes
+  effect at the next refresh. ListenBrainz's own recommendations, generated playlists and
+  similar listeners are computed on its servers from all your listens and cannot be filtered.
 - **Preview lookup.** A track with an Apple Music link in MusicBrainz is looked up by its
   iTunes id. Otherwise the iTunes catalogue is searched; the result must have the same artist
   and a close title, and karaoke, tribute, cover, live, remix and similar versions are
@@ -326,6 +335,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_LISTENBRAINZ_LOVE_ON_STAR`                                                                            | `false`                | Send a ListenBrainz love on star.                                                                                                      |
 | `SD_HISTORY_WALK`                                                                                         | `true`                 | Index your whole listen history.                                                                                                       |
 | `SD_LIBRARY_URL`, `SD_LIBRARY_USER`, `SD_LIBRARY_PASSWORD`                                                |                        | Your own Subsonic server; its songs are never offered.                                                                                 |
+| `SD_TASTE_EXCLUDE_PLAYLISTS`                                                                              |                        | Playlists on your library server (comma-separated names) whose songs are left out of taste; see below.                                 |
 | `SD_REFRESH_DAY`                                                                                          | `mon`                  | `mon`..`sun`, `0`..`6` (0 is Sunday) or `daily`; playlists without their own `refresh` follow it.                                      |
 | `SD_REFRESH_HOUR`                                                                                         | `5`                    | Hour of the refresh, local time (`TZ`); also a playlist `refresh` with no `hour`.                                                      |
 | `SD_REFRESH_ON_START`                                                                                     | `true`                 | Refresh at start when there is no catalog or a schedule's run was missed.                                                              |

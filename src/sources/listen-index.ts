@@ -19,6 +19,10 @@
  * `listen_state` is the oldest listen counted; the counts are complete once it reaches back
  * past the window. A first run, or a longer window, walks back from there (or from the newest
  * listen) in the same passes; rows older than the window are deleted after each walk.
+ *
+ * Each row also records the listen's song (recording MBID and `matchKey`), so the songs of
+ * the playlists left out of taste (`taste_excluded`, SD_TASTE_EXCLUDE_PLAYLISTS) are skipped
+ * whenever the counts are read; they stay in `heard`.
  */
 import { transaction, type Db } from '../db.ts';
 import { sleep } from '../http.ts';
@@ -150,15 +154,55 @@ export function listenArtistKeys(listen: LbListen): string[] {
 
 function addArtistListens(db: Db, page: LbListen[], fromTs: number): void {
   const insert = db.prepare(
-    'INSERT OR IGNORE INTO artist_listens (artist, listened_at) VALUES (?, ?)',
+    'INSERT OR IGNORE INTO artist_listens (artist, listened_at, recording, song) VALUES (?, ?, ?, ?)',
   );
   for (const listen of page) {
     if (listen.listened_at >= fromTs) {
+      const meta = listen.track_metadata;
+      const recording =
+        meta.mbid_mapping?.recording_mbid ?? meta.additional_info?.recording_mbid ?? null;
+      const song = matchKey(meta.artist_name, meta.track_name);
       for (const key of listenArtistKeys(listen)) {
-        insert.run(key, listen.listened_at);
+        insert.run(key, listen.listened_at, recording, song);
       }
     }
   }
+}
+
+/**
+ * A condition on an `artist_listens` row: its song is not in a playlist left out of taste. A
+ * listen and a playlist song are the same by recording MBID when both have one, else by
+ * normalized artist and title (`matchKey`).
+ */
+const NOT_EXCLUDED = `NOT EXISTS (SELECT 1 FROM taste_excluded x
+  WHERE (x.recording IS NOT NULL AND x.recording = artist_listens.recording)
+     OR (x.song = artist_listens.song AND (x.recording IS NULL OR artist_listens.recording IS NULL)))`;
+
+/** A song of a playlist left out of taste. */
+export interface ExcludedSong {
+  artist: string;
+  title: string;
+  recordingMbid?: string | null;
+}
+
+/**
+ * Replaces the songs left out of taste (SD_TASTE_EXCLUDE_PLAYLISTS). Their listens stay in
+ * `artist_listens` and in the heard index, and every count read here skips them, so a change
+ * to the playlists takes effect at once and nothing has to be counted again.
+ */
+export function setTasteExcluded(db: Db, songs: ExcludedSong[]): void {
+  transaction(db, () => {
+    db.exec('DELETE FROM taste_excluded');
+    const insert = db.prepare('INSERT INTO taste_excluded (song, recording) VALUES (?, ?)');
+    for (const song of songs) {
+      insert.run(matchKey(song.artist, song.title), song.recordingMbid || null);
+    }
+  });
+}
+
+/** How many songs are left out of taste. */
+export function tasteExcludedCount(db: Db): number {
+  return (db.prepare('SELECT COUNT(*) AS n FROM taste_excluded').get() as { n: number }).n;
 }
 
 /** Listens by one artist key: in the whole window, and in its last `RECENT_DAYS` days. */
@@ -201,7 +245,7 @@ export function artistListenCounts(
   const rows = db
     .prepare(
       `SELECT artist, COUNT(*) AS window, SUM(listened_at >= ?) AS recent
-       FROM artist_listens WHERE listened_at >= ? GROUP BY artist`,
+       FROM artist_listens WHERE listened_at >= ? AND ${NOT_EXCLUDED} GROUP BY artist`,
     )
     .all(recentFromTs, windowFromTs) as Array<{ artist: string; window: number; recent: number }>;
   return {
@@ -232,18 +276,22 @@ export function topArtistsByName(
   const rows = db
     .prepare(
       `SELECT substr(artist, 3) AS name, COUNT(*) AS window, SUM(listened_at >= ?) AS recent
-       FROM artist_listens WHERE artist LIKE 'n:%' AND listened_at >= ?
+       FROM artist_listens WHERE artist LIKE 'n:%' AND listened_at >= ? AND ${NOT_EXCLUDED}
        GROUP BY artist ORDER BY window + recent DESC, name LIMIT ?`,
     )
     .all(recentFromTs, nowTs - days * DAY_SECONDS, limit) as unknown as ArtistByName[];
   return rows.map((row) => ({ ...row }));
 }
 
-/** Every artist name with a listen counted in `artist_listens`, normalized. */
+/**
+ * Every artist name with a listen counted in `artist_listens` (songs left out of taste
+ * aside), normalized.
+ */
 export function countedArtistNames(db: Db): Set<string> {
   const rows = db
     .prepare(
-      "SELECT DISTINCT substr(artist, 3) AS name FROM artist_listens WHERE artist LIKE 'n:%'",
+      `SELECT DISTINCT substr(artist, 3) AS name FROM artist_listens
+       WHERE artist LIKE 'n:%' AND ${NOT_EXCLUDED}`,
     )
     .all() as Array<{ name: string }>;
   return new Set(rows.map((row) => row.name));

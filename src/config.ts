@@ -100,6 +100,11 @@ export interface Config {
   libraryUrl: string | null;
   libraryUser: string | null;
   libraryPassword: string | null;
+  /**
+   * Playlists on the library server whose songs are left out of taste: they do not count as
+   * recent listens of their artists (still heard). SD_TASTE_EXCLUDE_PLAYLISTS, comma-separated.
+   */
+  tasteExcludePlaylists: string[];
 
   refreshDay: number | 'daily';
   refreshHour: number;
@@ -194,6 +199,7 @@ export const ENV_VARS = [
   'SD_LIBRARY_URL',
   'SD_LIBRARY_USER',
   'SD_LIBRARY_PASSWORD',
+  'SD_TASTE_EXCLUDE_PLAYLISTS',
   'SD_REFRESH_DAY',
   'SD_REFRESH_HOUR',
   'SD_REFRESH_ON_START',
@@ -792,6 +798,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     libraryUrl,
     libraryUser,
     libraryPassword,
+    tasteExcludePlaylists: (read.raw('SD_TASTE_EXCLUDE_PLAYLISTS') ?? '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean),
 
     refreshDay: parseDay(read.raw('SD_REFRESH_DAY')),
     refreshHour: read.int('SD_REFRESH_HOUR', 5, 0, 23),

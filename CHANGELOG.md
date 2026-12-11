@@ -12,6 +12,10 @@ All notable changes are listed here. The format follows
   played most in the last year, and the top tracks of related artists you have never played,
   each with its ISRC and Deezer link. Deezer requests keep to 40 per 5 seconds and wait out a
   quota answer.
+- `SD_TASTE_EXCLUDE_PLAYLISTS`: playlists on your library server (background music, say)
+  whose songs do not count as recent listens of their artists; they stay heard. Upgrading
+  counts the recent-listens window once more (about 30 seconds of ListenBrainz paging for a
+  heavy listener), because each counted listen now records its song.
 
 ### Changed
 

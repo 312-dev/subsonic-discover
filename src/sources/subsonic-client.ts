@@ -79,6 +79,20 @@ export class SubsonicClient {
     return envelope as T;
   }
 
+  /** The user's playlists on the server: `getPlaylists`. */
+  async playlists(): Promise<Array<{ id: string; name: string }>> {
+    const body = await this.call<{
+      playlists?: { playlist?: Array<{ id: string; name: string }> };
+    }>('getPlaylists');
+    return body.playlists?.playlist ?? [];
+  }
+
+  /** A playlist's songs: `getPlaylist`. */
+  async playlistSongs(id: string): Promise<SubsonicSong[]> {
+    const body = await this.call<{ playlist?: { entry?: SubsonicSong[] } }>('getPlaylist', { id });
+    return body.playlist?.entry ?? [];
+  }
+
   /** One page of songs from an empty-query `search3`. */
   async songPage(offset: number, count: number, query: string): Promise<SubsonicSong[]> {
     const body = await this.call<{ searchResult3?: { song?: SubsonicSong[] } }>('search3', {

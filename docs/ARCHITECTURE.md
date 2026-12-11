@@ -60,13 +60,17 @@ catch-up compares each schedule's last run with its most recent scheduled time.
    run that fails to renew is aborted, and the commit checks the lock inside its transaction.
    A cycle left `running` by a crash is marked failed.
 2. **Library index** (optional). Pages through `search3` with an empty query on your server and
-   keeps sets of recording MBIDs, ISRCs and normalised `artist|title` keys.
+   keeps sets of recording MBIDs, ISRCs and normalised `artist|title` keys. Reads the songs of
+   the playlists named in `SD_TASTE_EXCLUDE_PLAYLISTS` (`getPlaylists`, `getPlaylist`); when
+   that read fails, the list read last time stays.
 3. **Listen index.** First run: walks the whole ListenBrainz history backwards, 20 pages per
    pass, committing after each page so an interrupted walk resumes. Later runs fetch only
    listens newer than the last one seen. Keys are stored in `heard`. With a New Releases
    playlist or the Deezer lanes, the listens of the longest window in use (its `recentDays`,
    365 days for the lanes) are also kept by artist in `artist_listens`, counted back over the
-   window on the first run after it is set.
+   window on the first run after it is set. The songs of the library playlists named in
+   `SD_TASTE_EXCLUDE_PLAYLISTS`, read in step 2 into `taste_excluded`, are skipped whenever
+   those counts are read.
 4. **Candidates.** Lanes are fetched in turn: recommendations, Weekly Jams, Weekly Exploration,
    Daily Jams, top tracks you have not heard lately, similar recordings, peers' top recordings,
    fresh releases, similar artists, Deezer artist radio and related new artists
@@ -243,6 +247,7 @@ failed rows. See
 | `ai_verdicts`                            | AI review verdicts by recording, rules described, model |
 | `heard`, `listen_state`                  | the listen index and the walk position                  |
 | `artist_listens`                         | recent listens by artist (New Releases, Deezer seeds)   |
+| `taste_excluded`                         | songs of the playlists left out of taste                |
 | `plays`, `stars`, `ratings`, `blocklist` | user actions                                            |
 | `preview_cache`                          | resolver hits and misses with expiry                    |
 | `deliveries`                             | the hook outbox                                         |

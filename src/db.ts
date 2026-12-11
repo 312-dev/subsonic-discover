@@ -196,6 +196,18 @@ const MIGRATIONS: string[] = [
   CREATE INDEX artist_listens_time ON artist_listens (listened_at);
   ALTER TABLE listen_state ADD COLUMN artists_from_ts INTEGER;
   `,
+  // Which song each counted listen was, so the songs of the playlists left out of taste
+  // (SD_TASTE_EXCLUDE_PLAYLISTS, kept in taste_excluded) are skipped when the counts are read.
+  // Rows counted before carry no song: they are deleted and the walk counts the window again.
+  `
+  DELETE FROM artist_listens;
+  ALTER TABLE artist_listens ADD COLUMN recording TEXT;
+  ALTER TABLE artist_listens ADD COLUMN song TEXT;
+  UPDATE listen_state SET artists_from_ts = NULL;
+  CREATE TABLE taste_excluded (song TEXT NOT NULL, recording TEXT);
+  CREATE INDEX taste_excluded_song ON taste_excluded (song);
+  CREATE INDEX taste_excluded_recording ON taste_excluded (recording);
+  `,
 ];
 
 /**

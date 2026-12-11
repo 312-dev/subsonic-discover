@@ -172,3 +172,40 @@ export async function buildLibraryIndex(client: SubsonicClient): Promise<Library
   });
   return index;
 }
+
+/**
+ * The songs of the named playlists on the library server (names compared without case), for
+ * the playlists left out of taste (SD_TASTE_EXCLUDE_PLAYLISTS); `missing` lists the names the
+ * server has no playlist for. A song's `musicBrainzId` is read as its recording MBID, as the
+ * owned index reads it.
+ */
+export async function readPlaylistSongs(
+  client: SubsonicClient,
+  names: string[],
+): Promise<{
+  songs: Array<{ artist: string; title: string; recordingMbid: string | null }>;
+  missing: string[];
+}> {
+  const all = await client.playlists();
+  const songs: Array<{ artist: string; title: string; recordingMbid: string | null }> = [];
+  const missing: string[] = [];
+  for (const name of names) {
+    const wanted = name.trim().toLowerCase();
+    const found = all.filter((playlist) => playlist.name.trim().toLowerCase() === wanted);
+    if (found.length === 0) {
+      missing.push(name);
+    }
+    for (const playlist of found) {
+      for (const song of await client.playlistSongs(playlist.id)) {
+        if (song.artist && song.title) {
+          songs.push({
+            artist: song.artist,
+            title: song.title,
+            recordingMbid: song.musicBrainzId || null,
+          });
+        }
+      }
+    }
+  }
+  return { songs, missing };
+}

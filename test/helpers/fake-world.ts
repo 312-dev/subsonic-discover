@@ -80,6 +80,11 @@ export interface FakeWorld {
   artMaxPixels: number;
   /** Songs added to the user's library after start, as when the user buys a track. */
   librarySongs: Array<{ artist: string; title: string }>;
+  /** Playlists on the library server (`getPlaylists`, `getPlaylist`). */
+  libraryPlaylists: Array<{
+    name: string;
+    songs: Array<{ artist: string; title: string; musicBrainzId?: string }>;
+  }>;
   /** Requests whose path matches `slowMatch` are answered after `slowMs` milliseconds. */
   slowMs: number;
   slowMatch: RegExp;
@@ -184,6 +189,7 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     htmlServed: 0,
     artMaxPixels: 3000,
     librarySongs: [],
+    libraryPlaylists: [],
     slowMs: 0,
     slowMatch: /\/listens$/,
     close: () => new Promise((resolve) => world.server.close(() => resolve())),
@@ -566,6 +572,36 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     }
 
     // The user's library (a Subsonic server).
+    if (p === '/library/rest/getPlaylists' || p === '/library/rest/getPlaylists.view') {
+      return json(res, {
+        'subsonic-response': {
+          status: 'ok',
+          version: '1.16.1',
+          playlists: {
+            playlist: world.libraryPlaylists.map((playlist, index) => ({
+              id: `pl-${index}`,
+              name: playlist.name,
+            })),
+          },
+        },
+      });
+    }
+    if (p === '/library/rest/getPlaylist' || p === '/library/rest/getPlaylist.view') {
+      const playlist = world.libraryPlaylists[Number((q.get('id') ?? '').replace('pl-', ''))];
+      return json(res, {
+        'subsonic-response': playlist
+          ? {
+              status: 'ok',
+              version: '1.16.1',
+              playlist: {
+                id: q.get('id'),
+                name: playlist.name,
+                entry: playlist.songs.map((song, index) => ({ id: `pls-${index}`, ...song })),
+              },
+            }
+          : { status: 'failed', version: '1.16.1', error: { code: 70, message: 'not found' } },
+      });
+    }
     if (p === '/library/rest/search3' || p === '/library/rest/search3.view') {
       const query = q.get('query') ?? '';
       const answers = options.libraryNeedsQuotes ? query === '""' : query === '' || query === '""';

@@ -63,10 +63,17 @@ import { logger } from './log.ts';
 import { DeezerClient } from './preview/deezer.ts';
 import { ItunesClient } from './preview/itunes.ts';
 import { PreviewResolver } from './preview/resolver.ts';
-import { buildLibraryIndex, isOwned, type LibraryIndex } from './sources/library.ts';
+import {
+  buildLibraryIndex,
+  isOwned,
+  readPlaylistSongs,
+  type LibraryIndex,
+} from './sources/library.ts';
 import {
   artistListenCounts,
   countedArtistNames,
+  setTasteExcluded,
+  tasteExcludedCount,
   topArtistsByName,
   isHeard,
   loadHeard,
@@ -577,6 +584,37 @@ export class RefreshJob {
   }
 
   /**
+   * Reads the songs of the playlists left out of taste (SD_TASTE_EXCLUDE_PLAYLISTS) from the
+   * library server. With none named the list is emptied; when the server cannot be read the
+   * list read last time stays, so a passing outage does not let those songs back into taste.
+   */
+  private async readTasteExcluded(client: SubsonicClient): Promise<void> {
+    const names = this.deps.config.tasteExcludePlaylists;
+    if (names.length === 0) {
+      setTasteExcluded(this.deps.db, []);
+      return;
+    }
+    try {
+      const { songs, missing } = await readPlaylistSongs(client, names);
+      if (missing.length > 0) {
+        log.warn('playlists named in SD_TASTE_EXCLUDE_PLAYLISTS are not on the library server', {
+          missing: missing.join(', '),
+        });
+      }
+      setTasteExcluded(this.deps.db, songs);
+      log.info('songs left out of taste', {
+        playlists: names.length - missing.length,
+        songs: songs.length,
+      });
+    } catch (error) {
+      log.warn('the playlists left out of taste could not be read; the last list read stays', {
+        kept: tasteExcludedCount(this.deps.db),
+        error,
+      });
+    }
+  }
+
+  /**
    * The user's recent listens by artist for the New Releases rule; null, after one log line
    * saying why, when the history walk is off or has not counted back over the whole window.
    */
@@ -642,20 +680,25 @@ export class RefreshJob {
     this.phase = 'library';
     let library: LibraryIndex | null = null;
     if (config.libraryUrl && config.libraryUser && config.libraryPassword) {
+      const client = new SubsonicClient({
+        url: config.libraryUrl,
+        user: config.libraryUser,
+        password: config.libraryPassword,
+      });
       try {
-        library = await buildLibraryIndex(
-          new SubsonicClient({
-            url: config.libraryUrl,
-            user: config.libraryUser,
-            password: config.libraryPassword,
-          }),
-        );
+        library = await buildLibraryIndex(client);
       } catch (error) {
         warnings.push(`library index failed: ${(error as Error).message}`);
         log.warn('library index failed; owned tracks cannot be filtered this time', { error });
       }
+      await this.readTasteExcluded(client);
     } else {
       log.warn('no library server configured (SD_LIBRARY_URL); owned tracks cannot be filtered');
+      if (config.tasteExcludePlaylists.length > 0) {
+        log.warn(
+          'SD_TASTE_EXCLUDE_PLAYLISTS names playlists on the library server, and none is configured',
+        );
+      }
     }
 
     // 2. Heard index.
