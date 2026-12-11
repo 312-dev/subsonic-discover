@@ -23,6 +23,7 @@ import type { Config } from './config.ts';
 import { releaseLock, transaction, tryLock, type Db } from './db.ts';
 import Anthropic from '@anthropic-ai/sdk';
 
+import { AiEnergy, orderByEnergy } from './ai-energy.ts';
 import { AiReviewer, type ListenerPlaylist, type ReviewClient } from './ai-review.ts';
 import {
   AiScout,
@@ -311,6 +312,33 @@ export function recentWindowDays(config: Config): number {
     spec?.kind === 'newReleases' ? spec.recentDays : 0,
     config.deezerLane || config.aiScout.enabled ? TASTE_DAYS : 0,
   );
+}
+
+/**
+ * Whether a playlist takes the energy order: every one unless its definition says
+ * `"energyOrder": false` (for an "auto" entry, every top-genre playlist it makes).
+ */
+export function energyOrderWanted(config: Config, playlistId: string): boolean {
+  const fixedIds = new Set(
+    config.genrePlaylists.flatMap((spec) => (spec.kind === 'auto' ? [] : [spec.id])),
+  );
+  for (const spec of config.genrePlaylists) {
+    if (spec.energyOrder !== false) {
+      continue;
+    }
+    if (spec.kind !== 'auto' && spec.id === playlistId) {
+      return false;
+    }
+    if (
+      spec.kind === 'auto' &&
+      playlistId.startsWith('pl-discover-') &&
+      playlistId !== DISCOVER_WEEKLY.id &&
+      !fixedIds.has(playlistId)
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Profile sizes for the AI scout: artists per list, and dropped artists. */
@@ -1162,6 +1190,33 @@ export class RefreshJob {
         });
       }
     }
+    // The energy order: which tracks are in a playlist is settled; only their order moves.
+    let energyStats: RefreshStats['energyOrder'] | undefined;
+    if (config.aiEnergyOrder) {
+      const ordered = result.playlists.filter(
+        (playlist) => result.rebuilt.has(playlist.id) && energyOrderWanted(config, playlist.id),
+      );
+      const energy = new AiEnergy(db, this.deps.reviewClient ?? new Anthropic(), {
+        model: config.aiReview.model,
+      });
+      const tracks = [...new Set(ordered.flatMap((playlist) => playlist.trackIds))].flatMap(
+        (id) => result.tracks.get(id) ?? [],
+      );
+      const energies = await energy.energies(tracks);
+      const reordered: string[] = [];
+      for (const playlist of ordered) {
+        const next = orderByEnergy(playlist.trackIds, (id) => energies.get(id));
+        if (next !== playlist.trackIds) {
+          playlist.trackIds = next;
+          reordered.push(playlist.name);
+        }
+        log.info('energy order', {
+          playlist: playlist.name,
+          energies: playlist.trackIds.map((id) => energies.get(id) ?? '-').join(' '),
+        });
+      }
+      energyStats = { model: config.aiReview.model, ...energy.stats, reordered };
+    }
     if (result.songCount === catalog.songCount && catalog.songCount > 0) {
       log.warn(
         'the song count is unchanged (the playlists rebuilt had no track to spare), so clients that compare it will not resync',
@@ -1225,6 +1280,7 @@ export class RefreshJob {
           }
         : {}),
       ...(scouted ? { aiScout: scouted } : {}),
+      ...(energyStats ? { energyOrder: energyStats } : {}),
       schedules: schedulesCovered(scope, config),
       rebuilt: [...result.rebuilt],
       songCount: result.songCount,

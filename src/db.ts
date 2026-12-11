@@ -227,6 +227,18 @@ const MIGRATIONS: string[] = [
   `
   CREATE TABLE mb_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, checked_at INTEGER NOT NULL);
   `,
+  // Each song's energy from 1 to 10 for the energy order, by recording, model and prompt
+  // version (see ai-energy.ts).
+  `
+  CREATE TABLE ai_energy (
+    key TEXT NOT NULL,
+    model TEXT NOT NULL,
+    prompt INTEGER NOT NULL,
+    energy INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (key, model, prompt)
+  );
+  `,
 ];
 
 /**

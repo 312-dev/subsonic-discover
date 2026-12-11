@@ -87,6 +87,8 @@ export type GenrePlaylistSpec = (
    * "daily", and an hour (null: `SD_REFRESH_HOUR`).
    */
   refresh?: { day: number | 'daily'; hour: number | null } | null;
+  /** False: keep the built order when SD_AI_ENERGY_ORDER orders playlists by energy. */
+  energyOrder?: boolean;
 };
 
 export interface BuildOptions {

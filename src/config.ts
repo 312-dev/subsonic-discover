@@ -133,6 +133,12 @@ export interface Config {
     enabled: boolean;
     maxArtists: number;
   };
+  /**
+   * Order each rebuilt playlist from the most exciting track to the calmest, by Claude's
+   * energy rating (see ai-energy.ts); SD_AI_ENERGY_ORDER, off by default. A playlist
+   * definition opts out with `"energyOrder": false`.
+   */
+  aiEnergyOrder: boolean;
   /** Lane depths set by hand; the rest are sized from the playlists (see `laneDepth`). */
   laneDepth: {
     recommendations?: number;
@@ -221,6 +227,7 @@ export const ENV_VARS = [
   'SD_AI_EFFORT',
   'SD_AI_SCOUT',
   'SD_AI_SCOUT_ARTISTS',
+  'SD_AI_ENERGY_ORDER',
   'SD_RECOMMENDATIONS',
   'SD_PEERS',
   'SD_PEER_TRACKS',
@@ -830,6 +837,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       enabled: read.bool('SD_AI_SCOUT', false),
       maxArtists: read.int('SD_AI_SCOUT_ARTISTS', 30, 1, 200),
     },
+    aiEnergyOrder: read.bool('SD_AI_ENERGY_ORDER', false),
     laneDepth: Object.fromEntries(
       (
         [

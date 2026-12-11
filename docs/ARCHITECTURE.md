@@ -32,6 +32,7 @@ and deliver hook events.
 | `src/scheduler.ts` | Next and previous scheduled run times; one timer per schedule.                  |
 | `src/ai-review.ts` | The optional AI review of the genre playlists: request, cache, verdict checks.  |
 | `src/ai-scout.ts`  | The optional AI artist scout: taste profile, request, cache, score order.       |
+| `src/ai-energy.ts` | The optional energy order: ratings request, cache, order within a playlist.     |
 | `src/sources/`     | ListenBrainz, MusicBrainz and Subsonic clients; the library and listen indexes. |
 | `src/discovery/`   | Candidate gathering, normalisation, genre buckets, playlist building.           |
 | `src/preview/`     | iTunes and Deezer clients, version matching, the cached resolver.               |
@@ -116,7 +117,10 @@ catch-up compares each schedule's last run with its most recent scheduled time.
    each playlist to its size before Weekly Exploration and Earlier picks are built. The
    verdicts come back through a tool, not JSON output, because web search results always
    carry citations and the API refuses citations with `output_config.format`. A failure of
-   any kind leaves the rules' placement.
+   any kind leaves the rules' placement. With `SD_AI_ENERGY_ORDER=on`, once every playlist is
+   chosen, one more request rates the songs not rated before (cached in `ai_energy`) and each
+   rebuilt playlist not opted out is ordered from the highest energy to the lowest; its tracks
+   do not change.
 9. **Song count.** If the total number of songs equals last week's, one track is removed from
    Earlier picks (or added, or removed from the first playlist that can spare one). Only
    playlists this run rebuilt change, and none is emptied for it. See below.
@@ -250,6 +254,7 @@ failed rows. See
 | `offered`                                | match keys and when first offered (not repeated later)  |
 | `ai_verdicts`                            | AI review verdicts by recording, rules described, model |
 | `ai_artist_scores`                       | AI scout scores by artist, model, prompt version        |
+| `ai_energy`                              | energy ratings by recording, model, prompt version      |
 | `mb_cache`                               | MusicBrainz answers for the New Releases fill           |
 | `heard`, `listen_state`                  | the listen index and the walk position                  |
 | `artist_listens`                         | recent listens by artist (New Releases, Deezer seeds)   |

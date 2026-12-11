@@ -122,20 +122,21 @@ pattern that is not a valid regular expression, a `parent` or `before` that name
 `playlists` in `config.json` replaces the `genres` list and `SD_GENRE_MODE`. Each entry is a
 playlist of one or more genres, or your top genres:
 
-| Key         | Default                                  | Meaning                                                                                              |
-| ----------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `genre`     |                                          | One genre name. Give this or `genres`.                                                               |
-| `genres`    |                                          | Several genre names; a track in any of them qualifies. Needs a `name`.                               |
-| `name`      | `Discover: <genre>`                      | The playlist name clients show.                                                                      |
-| `id`        | `pl-` and the name in lower case, dashed | The id clients pin. "Discover: Hip Hop" is `pl-discover-hip-hop`. Keep it when renaming.             |
-| `years`     | any                                      | `{ "from": 1970, "to": 1979 }`, inclusive, either end optional. Tracks of unknown year are left out. |
-| `size`      | `SD_GENRE_PLAYLIST_SIZE` (20)            | Tracks wanted.                                                                                       |
-| `minTracks` | `SD_GENRE_MIN_TRACKS` (15)               | Fewer than this and the playlist is not published that week.                                         |
-| `color`     | the template's palette                   | Cover colour, `#rrggbb`.                                                                             |
-| `shared`    | `false`                                  | May repeat tracks that earlier genre playlists hold.                                                 |
-| `seeds`     | `5`                                      | Seeds for each personal lane that widens it: your most played recordings and artists in its genres.  |
-| `tagRadio`  | `true`                                   | Whether ListenBrainz tag radio may fill what the personal lanes leave.                               |
-| `refresh`   | the global schedule                      | When it resets: `{ "day": "fri", "hour": 5 }`, `hour` optional. See [Reset days](#reset-days).       |
+| Key           | Default                                  | Meaning                                                                                              |
+| ------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `genre`       |                                          | One genre name. Give this or `genres`.                                                               |
+| `genres`      |                                          | Several genre names; a track in any of them qualifies. Needs a `name`.                               |
+| `name`        | `Discover: <genre>`                      | The playlist name clients show.                                                                      |
+| `id`          | `pl-` and the name in lower case, dashed | The id clients pin. "Discover: Hip Hop" is `pl-discover-hip-hop`. Keep it when renaming.             |
+| `years`       | any                                      | `{ "from": 1970, "to": 1979 }`, inclusive, either end optional. Tracks of unknown year are left out. |
+| `size`        | `SD_GENRE_PLAYLIST_SIZE` (20)            | Tracks wanted.                                                                                       |
+| `minTracks`   | `SD_GENRE_MIN_TRACKS` (15)               | Fewer than this and the playlist is not published that week.                                         |
+| `color`       | the template's palette                   | Cover colour, `#rrggbb`.                                                                             |
+| `shared`      | `false`                                  | May repeat tracks that earlier genre playlists hold.                                                 |
+| `seeds`       | `5`                                      | Seeds for each personal lane that widens it: your most played recordings and artists in its genres.  |
+| `tagRadio`    | `true`                                   | Whether ListenBrainz tag radio may fill what the personal lanes leave.                               |
+| `refresh`     | the global schedule                      | When it resets: `{ "day": "fri", "hour": 5 }`, `hour` optional. See [Reset days](#reset-days).       |
+| `energyOrder` | `true`                                   | `false` keeps the built order when `SD_AI_ENERGY_ORDER` orders playlists by energy.                  |
 
 `{ "auto": "topGenres", "count": 4 }` stands for your `count` most-listened genres, each its own
 playlist, skipping genres a fixed entry already covers; `size` and `minTracks` work as above.
@@ -177,6 +178,7 @@ as 30 second previews like the rest:
 | `name`, `id`                | `New Releases`, `pl-new-releases` | As for other playlists.                                                    |
 | `minTracks`, `color`        | `1`, palette                      | As for other playlists.                                                    |
 | `refresh`                   | the global schedule               | When it resets, as for other playlists.                                    |
+| `energyOrder`               | `true`                            | As for other playlists.                                                    |
 
 The releases come from ListenBrainz's fresh releases for your user: one request covers every
 artist you have played, and it reports your listen count for each over all time. ListenBrainz

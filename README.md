@@ -256,6 +256,21 @@ the credential with the review.
 - **Never in the way:** any failure logs a warning and the candidates keep the rules' order.
   `status` lists each score and reason (`lastRefresh.aiScout`).
 
+### Energy order
+
+With `SD_AI_ENERGY_ORDER=on`, every playlist a refresh rebuilds is ordered from its most
+exciting track to its calmest. Which tracks are in a playlist does not change (affinity, the
+scout and the rules decide that); only their order within it moves. A playlist definition
+keeps its built order with `"energyOrder": false`.
+
+Energy is Claude's rating of each song from 1 (calmest) to 10 (most exciting): one request a
+refresh for the songs not rated before (artist, title and store genre; no web search, low
+effort, the `SD_AI_MODEL` model), kept in the database by recording for good. Deezer's BPM was
+measured first and set aside: it covered under half of 60 real playlist tracks and misread
+ballads, its loudness follows a record's era more than its energy, and the server image has no
+audio decoder to analyse previews. A track without a rating keeps its place, a playlist with
+fewer than half its tracks rated keeps its order, and any failure leaves every order as built.
+
 ## Playlist covers
 
 Playlist covers are drawn from a template: an SVG file with placeholders, a small JSON manifest
@@ -376,6 +391,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_AI_EFFORT`                                                                                            | `medium`               | `low`, `medium`, `high`, `xhigh` or `max`: how much thought the review gives.                                                          |
 | `SD_AI_SCOUT`                                                                                             | `off`                  | `on`: Claude scores the candidates' new artists against your taste (see [AI artist scout](#ai-artist-scout)). Shares the AI settings.  |
 | `SD_AI_SCOUT_ARTISTS`                                                                                     | `30`                   | New artists the scout researches per refresh at most.                                                                                  |
+| `SD_AI_ENERGY_ORDER`                                                                                      | `off`                  | `on`: each rebuilt playlist runs from its most exciting track to its calmest (see [Energy order](#energy-order)).                      |
 | `SD_PLAYED_PERCENT`                                                                                       | `50`                   | Share of a preview, 0 to 100, played before the next start to count it.                                                                |
 | `SD_OFFER_WINDOW_DAYS`                                                                                    | `6`                    | Days a first offer may repeat (a rebuild that week); later, never again.                                                               |
 | `SD_OWNED_SWEEP_MINUTES`                                                                                  | `60`                   | Minutes between library reads that drop bought tracks; `0` turns it off.                                                               |

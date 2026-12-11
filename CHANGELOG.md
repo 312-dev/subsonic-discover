@@ -17,6 +17,10 @@ All notable changes are listed here. The format follows
   one request a refresh (`SD_AI_SCOUT_ARTISTS`, 30, at most); the best move up among the new
   artists' places, those under 4 of 10 are left out, and scores with their reasons show in
   `status`. Scores are cached by artist for 8 weeks.
+- Energy order (`SD_AI_ENERGY_ORDER`, off by default): every rebuilt playlist runs from its most
+  exciting track to its calmest, by Claude's 1 to 10 rating of each song, one request a refresh,
+  cached by recording. Only the order within a playlist moves; `"energyOrder": false` in a
+  playlist definition keeps the built order.
 - New Releases fills a thin week (`newReleases.fillFromYear`, on by default) with releases from
   earlier in the calendar year by artists you play now that you have heard nothing from, after
   the week's, by recent listens then newest. Before the fresh releases feed's 90 days they come

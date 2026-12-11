@@ -98,6 +98,16 @@ export interface RefreshStats {
       cached: boolean;
     }>;
   };
+  /** The energy order's run (see ai-energy.ts), when SD_AI_ENERGY_ORDER is on. */
+  energyOrder?: {
+    model: string;
+    sent: number;
+    cached: number;
+    received: number;
+    problem: string | null;
+    /** The playlists whose order moved. */
+    reordered: string[];
+  };
   /** The AI artist scout's run (see ai-scout.ts), when it ran. */
   aiScout?: {
     model: string;

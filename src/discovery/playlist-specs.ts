@@ -10,6 +10,9 @@
  *
  * or the user's top genres, each its own playlist: { "auto": "topGenres", "count": 4 }.
  *
+ * Any entry may keep its built order when SD_AI_ENERGY_ORDER orders playlists by energy:
+ * "energyOrder": false (for an "auto" entry, every playlist it makes).
+ *
  * Any entry may reset on its own day: "refresh": { "day": "fri", "hour": 5 } ("hour" is
  * optional); without it the playlist follows SD_REFRESH_DAY and SD_REFRESH_HOUR.
  *
@@ -43,6 +46,7 @@ const KEYS = new Set([
   'seeds',
   'tagRadio',
   'refresh',
+  'energyOrder',
 ]);
 
 /** `"refresh": { "day": "fri", "hour": 5 }`, the hour optional; undefined when not given. */
@@ -171,7 +175,7 @@ function parseEntry(
       throw new PlaylistSpecError(`${where}: "auto" must be "topGenres"`);
     }
     for (const key of Object.keys(record)) {
-      if (!['auto', 'count', 'size', 'minTracks', 'refresh'].includes(key)) {
+      if (!['auto', 'count', 'size', 'minTracks', 'refresh', 'energyOrder'].includes(key)) {
         throw new PlaylistSpecError(`${where}: "${key}" is not a setting of an "auto" entry`);
       }
     }
@@ -181,6 +185,7 @@ function parseEntry(
       size: count(record.size, where, 'size', defaults.size, 1),
       minTracks: count(record.minTracks, where, 'minTracks', defaults.minTracks, 0),
       ...withRefresh(parseRefresh(record.refresh, where)),
+      ...withEnergyOrder(record.energyOrder, where),
     };
   }
   for (const key of Object.keys(record)) {
@@ -255,7 +260,19 @@ function parseEntry(
     seeds: count(record.seeds, label, 'seeds', 5, 0),
     tagRadio: record.tagRadio !== false,
     ...withRefresh(parseRefresh(record.refresh, label)),
+    ...withEnergyOrder(record.energyOrder, label),
   };
+}
+
+/** `"energyOrder": false` opts a playlist out of the energy order; true is the default. */
+function withEnergyOrder(value: unknown, label: string): { energyOrder?: false } {
+  if (value === undefined || value === true) {
+    return {};
+  }
+  if (value !== false) {
+    throw new PlaylistSpecError(`${label}: "energyOrder" must be true or false`);
+  }
+  return { energyOrder: false };
 }
 
 function withRefresh(refresh: { day: number | 'daily'; hour: number | null } | undefined): {
@@ -276,7 +293,9 @@ function parseNewReleases(
   defaults: PlaylistDefaults,
 ): GenrePlaylistSpec {
   for (const key of Object.keys(record)) {
-    if (!['newReleases', 'name', 'id', 'minTracks', 'color', 'refresh'].includes(key)) {
+    if (
+      !['newReleases', 'name', 'id', 'minTracks', 'color', 'refresh', 'energyOrder'].includes(key)
+    ) {
       throw new PlaylistSpecError(`${where}: "${key}" is not a setting of a "newReleases" entry`);
     }
   }
@@ -335,6 +354,7 @@ function parseNewReleases(
     minTracks: count(record.minTracks, label, 'minTracks', 1, 0),
     color: (record.color as string | undefined) ?? null,
     ...withRefresh(parseRefresh(record.refresh, label)),
+    ...withEnergyOrder(record.energyOrder, label),
   };
 }
 
