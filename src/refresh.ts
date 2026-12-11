@@ -25,6 +25,15 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { AiReviewer, type ListenerPlaylist, type ReviewClient } from './ai-review.ts';
 import {
+  AiScout,
+  applyScores,
+  DROPPED_BELOW,
+  leadArtist,
+  newArtists,
+  type ArtistScore,
+  type TasteProfile,
+} from './ai-scout.ts';
+import {
   buildPlaylists,
   DISCOVER_WEEKLY,
   EARLIER_PICKS,
@@ -32,7 +41,7 @@ import {
   type ReviewDraft,
 } from './discovery/build.ts';
 import { candidateKey, provenanceOf, type Candidate } from './discovery/candidates.ts';
-import { artistVariants } from './discovery/normalize.ts';
+import { artistVariants, normalizeName } from './discovery/normalize.ts';
 import { expandGenre, userGenres, type UserGenres } from './discovery/genres.ts';
 import { hasHolidayTag, isExcludedAppleGenre, isHolidayAppleGenre } from './discovery/genre.ts';
 import {
@@ -81,6 +90,7 @@ import {
   type WalkOptions,
 } from './sources/listen-index.ts';
 import { ListenBrainzClient } from './sources/listenbrainz.ts';
+import type { LbArtistStat } from './sources/listenbrainz-types.ts';
 import { MusicBrainzClient } from './sources/musicbrainz.ts';
 import { SubsonicClient } from './sources/subsonic-client.ts';
 
@@ -261,15 +271,66 @@ const DEEZER_SEED_NAMES = 20;
 
 /**
  * Days of listens the history walk keeps by artist: the longest window in use, the New
- * Releases playlist's `recentDays` and `TASTE_DAYS` for the Deezer lanes, or 0 when neither
- * is configured.
+ * Releases playlist's `recentDays` and `TASTE_DAYS` for the Deezer lanes and the AI scout's
+ * taste profile, or 0 when none of them is configured.
  */
 export function recentWindowDays(config: Config): number {
   const spec = config.genrePlaylists.find((entry) => entry.kind === 'newReleases');
   return Math.max(
     spec?.kind === 'newReleases' ? spec.recentDays : 0,
-    config.deezerLane ? TASTE_DAYS : 0,
+    config.deezerLane || config.aiScout.enabled ? TASTE_DAYS : 0,
   );
+}
+
+/** Profile sizes for the AI scout: artists per list, and dropped artists. */
+const PROFILE_ARTISTS = 50;
+const PROFILE_DROPPED = 25;
+
+/**
+ * The AI scout's taste profile, from this app's data only (see ai-scout.ts): the history
+ * walk's counts for the last 90 and 365 days, ListenBrainz's all-time artist statistics,
+ * the genre ranking when it ran, and all-time top artists the last year barely touched.
+ */
+export function tasteProfile(db: Db, artistStats: LbArtistStat[], genres: string[]): TasteProfile {
+  const year = topArtistsByName(db, TASTE_DAYS, 2000);
+  const yearCount = new Map(year.map((artist) => [artist.name, artist.window]));
+  const counted = (list: Array<{ name: string; window: number }>) =>
+    list.slice(0, PROFILE_ARTISTS).map((artist) => ({ name: artist.name, listens: artist.window }));
+  const allTime = artistStats.map((stat) => ({
+    name: stat.artist_name,
+    listens: stat.listen_count,
+  }));
+  return {
+    last90Days: counted(topArtistsByName(db, 90, PROFILE_ARTISTS)),
+    last365Days: counted(year),
+    allTime: allTime.slice(0, PROFILE_ARTISTS),
+    genres: genres.slice(0, 10),
+    dropped: allTime
+      .filter((artist) => (yearCount.get(normalizeName(artist.name)) ?? 0) < DROPPED_BELOW)
+      .slice(0, PROFILE_DROPPED),
+  };
+}
+
+/**
+ * Whether the listener knows an artist: any credit form of its name has a listen anywhere in
+ * his history (the heard index's track and local-play keys), a recent listen, or a song in
+ * his library.
+ */
+export function knownArtists(
+  heard: Set<string>,
+  counted: Set<string>,
+  library: LibraryIndex | null,
+): (name: string) => boolean {
+  const names = new Set<string>();
+  for (const key of heard) {
+    if (key.startsWith('t:') || key.startsWith('l:')) {
+      names.add(key.slice(2, key.indexOf('|')));
+    }
+  }
+  return (name) =>
+    artistVariants(name).some(
+      (variant) => names.has(variant) || counted.has(variant) || library?.artistNames.has(variant),
+    );
 }
 
 function blockedKeys(db: Db): Set<string> {
@@ -784,6 +845,7 @@ export class RefreshJob {
           exploration: [],
           topArtistsAllTime: [],
           artistMbidByName: new Map(),
+          artistStats: [],
         };
     const sourceFailures = warnings.length - warningsBefore;
 
@@ -846,6 +908,55 @@ export class RefreshJob {
     } else if (config.genrePlaylists.length > 0) {
       genres = await userGenres(ctx, gathered.topArtistsAllTime).catch(() => genres);
     }
+    // The AI scout reorders and trims the new artists among the candidates.
+    let pool = candidates;
+    let scouted: RefreshStats['aiScout'] | undefined;
+    if (config.aiScout.enabled && needsPool) {
+      const isKnown = knownArtists(heard, countedArtistNames(db), library);
+      const scout = new AiScout(db, this.deps.reviewClient ?? new Anthropic(), {
+        model: config.aiReview.model,
+        webSearch: config.aiReview.webSearch,
+        maxSearches: config.aiReview.maxSearches,
+        effort: config.aiReview.effort,
+        maxArtists: config.aiScout.maxArtists,
+      });
+      const fresh = newArtists(candidates, isKnown);
+      const scores = await scout.scout(
+        fresh,
+        tasteProfile(
+          db,
+          gathered.artistStats,
+          genres.ranked.map((entry) => entry.bucket),
+        ),
+      );
+      const applied = applyScores(candidates, isKnown, scores);
+      pool = applied.candidates;
+      scouted = {
+        model: config.aiReview.model,
+        ...scout.stats,
+        leftOut: applied.leftOut,
+        artists: fresh
+          .map((artist) => ({ artist, score: scores.get(leadArtist(artist.name)) }))
+          .filter((entry) => entry.score !== undefined)
+          .map(({ artist, score }) => ({ artist: artist.name, ...(score as ArtistScore) }))
+          .sort((a, b) => b.score - a.score),
+      };
+      log.info('AI scout applied', {
+        newArtists: fresh.length,
+        sent: scout.stats.sent,
+        cached: scout.stats.cached,
+        scored: scouted.artists.length,
+        leftOut: applied.leftOut,
+      });
+      for (const entry of scouted.artists) {
+        log.info('AI scout score', {
+          artist: entry.artist,
+          score: entry.score,
+          confidence: entry.confidence,
+          reason: entry.reason,
+        });
+      }
+    }
     const previous = latestCycle(db);
     const previousGenres = (previous?.playlists ?? [])
       .filter(
@@ -903,9 +1014,9 @@ export class RefreshJob {
             config.vocabulary,
           )
         : null;
-    await services.resolver.prefetch([...candidates.slice(0, 600), ...exploration, ...newReleases]);
+    await services.resolver.prefetch([...pool.slice(0, 600), ...exploration, ...newReleases]);
     const result = await buildPlaylists({
-      candidates,
+      candidates: pool,
       exploration,
       newReleases,
       rankedGenres: genres.ranked.map((entry) => entry.bucket),
@@ -1054,6 +1165,7 @@ export class RefreshJob {
             },
           }
         : {}),
+      ...(scouted ? { aiScout: scouted } : {}),
       schedules: schedulesCovered(scope, config),
       rebuilt: [...result.rebuilt],
       songCount: result.songCount,

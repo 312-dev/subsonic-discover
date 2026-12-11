@@ -164,8 +164,8 @@ has more than one, and logs a warning when none has a track to spare.
   Releases playlist then picks by all-time listens alone, as it cannot count recent ones.
 - **Leaving a playlist out of your taste.** `SD_TASTE_EXCLUDE_PLAYLISTS` names playlists on your
   library server, such as background music. Their songs do not count as recent listens of
-  their artists, so they do not qualify an artist for New Releases or seed the Deezer lanes;
-  they still count as heard and are never offered. A
+  their artists, so they do not qualify an artist for New Releases, seed the Deezer lanes or
+  shape the AI scout's taste profile; they still count as heard and are never offered. A
   listen and a playlist song are matched by recording MBID when both have one, else by artist
   and title, and a song is left out whenever it was played, not only at background. The list is
   read at each refresh and applied when the counts are read, so a change to the playlist takes
@@ -229,6 +229,32 @@ as a 1980s pop hit tagged "rock" once.
   playlist the rules chose (`lastRefresh.aiReview`); `classify --mbid` shows the cached verdict.
 
 See [docs/PLAYLISTS.md](docs/PLAYLISTS.md#ai-review) for how verdicts are applied.
+
+### AI artist scout
+
+With `SD_AI_SCOUT=on`, each refresh that rebuilds Discover Weekly or a genre playlist sends
+Claude the artists among the candidates that are new to you (no listen anywhere in your
+history, none in your library), up to `SD_AI_SCOUT_ARTISTS` (30) a refresh. With web search
+where it knows an artist too little, it scores each from 1 to 10 for how much you are likely
+to enjoy them, with a one-line reason (what they sound like, which of your artists they
+resemble, why now). The best new artists move up among the places new artists hold in the
+candidate order, and an artist scored under 4 is left out; your known artists keep their
+places. It shares `SD_AI_MODEL`, `SD_AI_EFFORT`, `SD_AI_WEB_SEARCH`, `SD_AI_MAX_SEARCHES` and
+the credential with the review.
+
+- **What is sent:** a taste profile built from this app's data: your most played artists in
+  the last 90 and 365 days with counts (the history walk's counts, playlists in
+  `SD_TASTE_EXCLUDE_PLAYLISTS` left out), your most played artists of all time with counts
+  (ListenBrainz's all-time artist statistics, the only all-time count the app has; computed by
+  ListenBrainz on its own schedule and not filtered by `SD_TASTE_EXCLUDE_PLAYLISTS`), your top
+  genres when the genre ranking ran, and artists you played a lot and have dropped. For each
+  new artist: a few of its candidate tracks, its genre tags, the lanes that found it and, for
+  the Deezer lanes, which of your artists led to it. Never your user name, single listens or
+  their times.
+- **Cost:** one request a refresh; an artist scored once is not asked about again for 8 weeks
+  (scores are kept by artist, model and prompt version). Token use is logged.
+- **Never in the way:** any failure logs a warning and the candidates keep the rules' order.
+  `status` lists each score and reason (`lastRefresh.aiScout`).
 
 ## Playlist covers
 
@@ -348,6 +374,8 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_AI_WEB_SEARCH`                                                                                        | `on`                   | Whether the review may search the web for tracks it is unsure about.                                                                   |
 | `SD_AI_MAX_SEARCHES`                                                                                      | `20`                   | Searches per review at most (0 turns search off).                                                                                      |
 | `SD_AI_EFFORT`                                                                                            | `medium`               | `low`, `medium`, `high`, `xhigh` or `max`: how much thought the review gives.                                                          |
+| `SD_AI_SCOUT`                                                                                             | `off`                  | `on`: Claude scores the candidates' new artists against your taste (see [AI artist scout](#ai-artist-scout)). Shares the AI settings.  |
+| `SD_AI_SCOUT_ARTISTS`                                                                                     | `30`                   | New artists the scout researches per refresh at most.                                                                                  |
 | `SD_PLAYED_PERCENT`                                                                                       | `50`                   | Share of a preview, 0 to 100, played before the next start to count it.                                                                |
 | `SD_OFFER_WINDOW_DAYS`                                                                                    | `6`                    | Days a first offer may repeat (a rebuild that week); later, never again.                                                               |
 | `SD_OWNED_SWEEP_MINUTES`                                                                                  | `60`                   | Minutes between library reads that drop bought tracks; `0` turns it off.                                                               |

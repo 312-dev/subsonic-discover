@@ -131,6 +131,8 @@ export interface Gathered {
   topArtistsAllTime: LbArtistStat[];
   /** Artist name to MBID from the user's statistics, first (most played) wins. */
   artistMbidByName: Map<string, string>;
+  /** The user's all-time artist statistics (up to 1,000), most played first. */
+  artistStats: LbArtistStat[];
 }
 
 async function safe<T>(
@@ -598,6 +600,7 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
     exploration: explorationLane,
     topArtistsAllTime,
     artistMbidByName,
+    artistStats,
   };
 }
 

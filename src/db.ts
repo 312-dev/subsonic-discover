@@ -208,6 +208,20 @@ const MIGRATIONS: string[] = [
   CREATE INDEX taste_excluded_song ON taste_excluded (song);
   CREATE INDEX taste_excluded_recording ON taste_excluded (recording);
   `,
+  // The AI scout's scores of new artists, by artist, model and prompt version (see
+  // ai-scout.ts); a score older than its expiry is asked for again.
+  `
+  CREATE TABLE ai_artist_scores (
+    key TEXT NOT NULL,
+    model TEXT NOT NULL,
+    prompt INTEGER NOT NULL,
+    score INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    confidence TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (key, model, prompt)
+  );
+  `,
 ];
 
 /**

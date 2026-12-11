@@ -98,6 +98,24 @@ export interface RefreshStats {
       cached: boolean;
     }>;
   };
+  /** The AI artist scout's run (see ai-scout.ts), when it ran. */
+  aiScout?: {
+    model: string;
+    newArtists: number;
+    sent: number;
+    cached: number;
+    received: number;
+    problem: string | null;
+    /** Candidates left out because their artist scored below the minimum. */
+    leftOut: number;
+    artists: Array<{
+      artist: string;
+      score: number;
+      reason: string;
+      confidence: 'high' | 'medium' | 'low';
+      cached: boolean;
+    }>;
+  };
   songCount: number;
   previousSongCount: number;
   libraryTracks: number | null;

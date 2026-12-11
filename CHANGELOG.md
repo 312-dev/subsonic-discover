@@ -12,6 +12,11 @@ All notable changes are listed here. The format follows
   played most in the last year, and the top tracks of related artists you have never played,
   each with its ISRC and Deezer link. Deezer requests keep to 40 per 5 seconds and wait out a
   quota answer.
+- AI artist scout (`SD_AI_SCOUT`, off by default): Claude scores the candidates' artists that
+  are new to you against a taste profile built from your own listening, with web search, in
+  one request a refresh (`SD_AI_SCOUT_ARTISTS`, 30, at most); the best move up among the new
+  artists' places, those under 4 of 10 are left out, and scores with their reasons show in
+  `status`. Scores are cached by artist for 8 weeks.
 - `SD_TASTE_EXCLUDE_PLAYLISTS`: playlists on your library server (background music, say)
   whose songs do not count as recent listens of their artists; they stay heard. Upgrading
   counts the recent-listens window once more (about 30 seconds of ListenBrainz paging for a

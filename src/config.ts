@@ -125,6 +125,14 @@ export interface Config {
     maxSearches: number;
     effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
   };
+  /**
+   * The AI artist scout (see ai-scout.ts). Off unless SD_AI_SCOUT is on; model, effort, web
+   * search and its budget are the genre review's settings.
+   */
+  aiScout: {
+    enabled: boolean;
+    maxArtists: number;
+  };
   /** Lane depths set by hand; the rest are sized from the playlists (see `laneDepth`). */
   laneDepth: {
     recommendations?: number;
@@ -211,6 +219,8 @@ export const ENV_VARS = [
   'SD_AI_WEB_SEARCH',
   'SD_AI_MAX_SEARCHES',
   'SD_AI_EFFORT',
+  'SD_AI_SCOUT',
+  'SD_AI_SCOUT_ARTISTS',
   'SD_RECOMMENDATIONS',
   'SD_PEERS',
   'SD_PEER_TRACKS',
@@ -815,6 +825,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       webSearch: read.bool('SD_AI_WEB_SEARCH', true),
       maxSearches: read.int('SD_AI_MAX_SEARCHES', 20, 0, 200),
       effort: aiEffort(read.string('SD_AI_EFFORT', 'medium')),
+    },
+    aiScout: {
+      enabled: read.bool('SD_AI_SCOUT', false),
+      maxArtists: read.int('SD_AI_SCOUT_ARTISTS', 30, 1, 200),
     },
     laneDepth: Object.fromEntries(
       (

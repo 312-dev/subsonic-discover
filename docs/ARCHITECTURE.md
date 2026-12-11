@@ -31,6 +31,7 @@ and deliver hook events.
 | `src/refresh.ts`   | The refresh job: one run at a time, from history sync to commit.                |
 | `src/scheduler.ts` | Next and previous scheduled run times; one timer per schedule.                  |
 | `src/ai-review.ts` | The optional AI review of the genre playlists: request, cache, verdict checks.  |
+| `src/ai-scout.ts`  | The optional AI artist scout: taste profile, request, cache, score order.       |
 | `src/sources/`     | ListenBrainz, MusicBrainz and Subsonic clients; the library and listen indexes. |
 | `src/discovery/`   | Candidate gathering, normalisation, genre buckets, playlist building.           |
 | `src/preview/`     | iTunes and Deezer clients, version matching, the cached resolver.               |
@@ -98,7 +99,10 @@ catch-up compares each schedule's last run with its most recent scheduled time.
    is not known (only a release or store year, which may be a reissue's), its first-release
    date is looked up on MusicBrainz and cached in `release_years`, for those records only.
    A track found through an artist without a recording MBID uses the artist's tags; Apple's
-   broad genre names decide only when there are no curated genres.
+   broad genre names decide only when there are no curated genres. With `SD_AI_SCOUT`, the
+   candidates' artists that are new to you are then scored by Claude against a taste profile
+   (one request, cached by artist for 8 weeks in `ai_artist_scores`); the best move up among
+   the new artists' places and those under 4 of 10 are left out.
 7. **Previews.** Candidates with an Apple Music link are looked up in batches; the rest are
    searched one by one, lazily, only as far as the playlists need. A token bucket keeps iTunes
    requests under `SD_ITUNES_RATE` per minute. Hits and misses are cached.
@@ -245,6 +249,7 @@ failed rows. See
 | `playlists`, `playlist_entries`          | the playlists of each cycle, and when each was built    |
 | `offered`                                | match keys and when first offered (not repeated later)  |
 | `ai_verdicts`                            | AI review verdicts by recording, rules described, model |
+| `ai_artist_scores`                       | AI scout scores by artist, model, prompt version        |
 | `heard`, `listen_state`                  | the listen index and the walk position                  |
 | `artist_listens`                         | recent listens by artist (New Releases, Deezer seeds)   |
 | `taste_excluded`                         | songs of the playlists left out of taste                |
