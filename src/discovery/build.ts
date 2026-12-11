@@ -76,6 +76,8 @@ export type GenrePlaylistSpec = (
       /** The user's listens for the artist needed in the last `recentDays` days. */
       recentListens: number;
       recentDays: number;
+      /** When the week is thin, fill with releases from earlier in the year. */
+      fillFromYear: boolean;
       minTracks: number;
       color: string | null;
     }
@@ -720,10 +722,14 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     if (spec.kind === 'newReleases') {
       const tracks = await fill(picker, input.newReleases ?? [], spec.size, spec.perArtist, input);
       if (tracks.length >= spec.minTracks) {
+        // A list filled from earlier in the year says so.
+        const earlier = tracks.some((track) => picker.candidates.get(track.id)?.earlierRelease);
         playlists.push({
           id: spec.id,
           name: spec.name,
-          comment: `30 second previews: new releases of the last ${spec.days} days from artists you listen to`,
+          comment: earlier
+            ? `30 second previews: new releases of the last ${spec.days} days from artists you listen to, then releases from earlier this year you have not heard`
+            : `30 second previews: new releases of the last ${spec.days} days from artists you listen to`,
           trackIds: tracks.map((track) => track.id),
         });
         rebuilt.add(spec.id);

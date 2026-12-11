@@ -22,6 +22,11 @@
  *   the original recordings.
  * - Tracks come from the release's MusicBrainz track list: the title track first (a single's
  *   song), then the rest in track order.
+ * - Fill (`fillFromYear`, on by default): when the week's releases give fewer tracks than
+ *   `size`, releases from earlier in the calendar year follow, by artists that pass the
+ *   recent-listens rule, with no track the user has heard (`fillReleases`), after the week's.
+ *   The per-artist cap covers both; a track offered before is not offered again, so the fill
+ *   drains over the weeks. It needs the recent counts, so it waits while they are not ready.
  */
 import { artistKeys, type ArtistListens } from '../sources/listen-index.ts';
 import type { LbFreshRelease } from '../sources/listenbrainz-types.ts';
@@ -57,10 +62,25 @@ export function releaseListens(
 }
 
 const RELEASE_TYPES = new Set(['album', 'ep', 'single']);
-const NOT_NEW = new Set(['live', 'compilation', 'remix', 'demo', 'dj-mix', 'mixtape/street']);
+export const NOT_NEW = new Set([
+  'live',
+  'compilation',
+  'remix',
+  'demo',
+  'dj-mix',
+  'mixtape/street',
+]);
+
+/** Album, EP or single, and not live, compilation, remix or demo. */
+function isNewMusic(release: LbFreshRelease): boolean {
+  return (
+    RELEASE_TYPES.has(String(release.release_group_primary_type).toLowerCase()) &&
+    !NOT_NEW.has(String(release.release_group_secondary_type ?? '').toLowerCase())
+  );
+}
 
 /** The first day after the window: a release dated after `today` minus `days` is in it. */
-function windowStart(today: string, days: number): string {
+export function windowStart(today: string, days: number): string {
   const start = new Date(`${today}T00:00:00Z`);
   start.setUTCDate(start.getUTCDate() - days + 1);
   return start.toISOString().slice(0, 10);
@@ -88,8 +108,7 @@ export function eligibleReleases(
       (release) =>
         release.release_date >= from &&
         release.release_date <= today &&
-        RELEASE_TYPES.has(String(release.release_group_primary_type).toLowerCase()) &&
-        !NOT_NEW.has(String(release.release_group_secondary_type ?? '').toLowerCase()) &&
+        isNewMusic(release) &&
         (release.confidence ?? 0) >= options.minListens &&
         (!recent || (listens.get(release)?.listens ?? 0) >= recent.minListens) &&
         (!inLibrary || inLibrary(release.artist_credit_name)),
@@ -102,16 +121,75 @@ export function eligibleReleases(
 }
 
 /**
+ * The fill from earlier in the year, in playlist order: releases first out between 1 January
+ * and the window, from the fresh releases feed (`feed`, the last 90 days) and from
+ * MusicBrainz (`earlier`, before that; see earlier-releases.ts). The feed's `listen_count`
+ * cannot tell a release the user has played (it was 0 on every one of 1,278 releases on
+ * 2026-12-11, 17 of them with a heard title track), so `newReleaseCandidates` checks each
+ * fill release's tracks against the heard index. The same rules as the week's: new music only, the
+ * artist in the library when one is configured, `recent.minListens` recent listens, and
+ * `minListens` all-time listens, for which a release MusicBrainz found counts its recent
+ * listens (all-time listens are at least as many). By recent listens, then newest first.
+ */
+export function fillReleases(
+  feed: LbFreshRelease[],
+  earlier: LbFreshRelease[],
+  options: { days: number; minListens: number },
+  today: string,
+  recent: RecentListens,
+  inLibrary?: (artist: string) => boolean,
+): LbFreshRelease[] {
+  const yearStart = `${today.slice(0, 4)}-01-01`;
+  const weekFrom = windowStart(today, options.days);
+  const inFeed = new Set(feed.map((release) => release.release_group_mbid));
+  const listens = new Map<LbFreshRelease, { listens: number; score: number }>();
+  const listensOf = (release: LbFreshRelease) => {
+    let found = listens.get(release);
+    if (!found) {
+      found = releaseListens(release, recent.counts);
+      listens.set(release, found);
+    }
+    return found;
+  };
+  return [...feed, ...earlier.filter((release) => !inFeed.has(release.release_group_mbid))]
+    .filter(
+      (release) =>
+        release.release_date >= yearStart &&
+        release.release_date < weekFrom &&
+        isNewMusic(release) &&
+        Math.max(release.confidence ?? 0, listensOf(release).listens) >= options.minListens &&
+        listensOf(release).listens >= recent.minListens &&
+        (!inLibrary || inLibrary(release.artist_credit_name)),
+    )
+    .sort(
+      (a, b) =>
+        listensOf(b).score - listensOf(a).score || b.release_date.localeCompare(a.release_date),
+    );
+}
+
+/** The fill releases among those passed to `newReleaseCandidates`, and the heard check. */
+export interface FillOptions {
+  releases: Set<LbFreshRelease>;
+  /** Whether the user has heard a track; a fill release with a heard track is left out. */
+  heard: (track: { artist: string; title: string; recordingMbid: string }) => boolean;
+}
+
+/**
  * Candidates from the qualifying releases, at most `perArtist` per artist, in playlist
  * order. `releaseTracks` reads a release's track list (MusicBrainz, one request a second).
+ * The releases of `fill` are from earlier in the year: a track first released before that
+ * year is left out, as is the whole release when the user has heard any of its tracks, and
+ * their candidates are marked `earlierRelease`.
  */
 export async function newReleaseCandidates(
   releases: LbFreshRelease[],
   options: { days: number; perArtist: number },
   today: string,
   releaseTracks: (releaseMbid: string) => Promise<MbReleaseTrack[]>,
+  fill?: FillOptions,
 ): Promise<Candidate[]> {
-  const from = windowStart(today, options.days);
+  const weekFrom = windowStart(today, options.days);
+  const yearStart = `${today.slice(0, 4)}-01-01`;
   const perArtist = new Map<string, number>();
   const out: Candidate[] = [];
   for (const release of releases) {
@@ -120,9 +198,22 @@ export async function newReleaseCandidates(
     if (room <= 0) {
       continue;
     }
-    const tracks = (await releaseTracks(release.release_mbid)).filter(
-      (track) => !track.firstReleaseDate || track.firstReleaseDate >= from,
-    );
+    const earlier = fill?.releases.has(release) ?? false;
+    const all = await releaseTracks(release.release_mbid);
+    if (
+      earlier &&
+      all.some((track) =>
+        fill?.heard({
+          artist: release.artist_credit_name,
+          title: track.title,
+          recordingMbid: track.recordingMbid,
+        }),
+      )
+    ) {
+      continue;
+    }
+    const from = earlier ? yearStart : weekFrom;
+    const tracks = all.filter((track) => !track.firstReleaseDate || track.firstReleaseDate >= from);
     const title = normalizeName(release.release_name);
     const ordered = [
       ...tracks.filter((track) => normalizeName(track.title) === title),
@@ -142,6 +233,7 @@ export async function newReleaseCandidates(
         releaseDate: release.release_date,
         exactVersion: true,
         artistListens: release.confidence ?? 0,
+        ...(earlier ? { earlierRelease: true } : {}),
       });
     }
     perArtist.set(artist, (perArtist.get(artist) ?? 0) + ordered.length);

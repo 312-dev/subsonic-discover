@@ -102,7 +102,8 @@ test('a Friday run rebuilds only the new releases list, without the discovery la
   }
   const asked = world.requests.join('\n');
   assert.doesNotMatch(asked, /cf\/recommendation|similar-users|createdfor/);
-  assert.match(asked, /fresh_releases\?days=7\b/);
+  // The whole feed: the week is picked from it, and the fill from earlier this year takes the rest.
+  assert.match(asked, /fresh_releases\?days=90\b/);
   assertExclusive();
 });
 

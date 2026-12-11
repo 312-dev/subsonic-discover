@@ -266,8 +266,9 @@ function withRefresh(refresh: { day: number | 'daily'; hour: number | null } | u
 
 /**
  * `{ "newReleases": { "days": 7, "size": 50, "perArtist": 2, "minListens": 1,
- * "recentListens": 5, "recentDays": 365 } }` with an optional name, id, minTracks and color;
- * every setting has that default. `days` is at most 90, the most ListenBrainz serves.
+ * "recentListens": 5, "recentDays": 365, "fillFromYear": true } }` with an optional name, id,
+ * minTracks and color; every setting has that default. `days` is at most 90, the most
+ * ListenBrainz serves.
  */
 function parseNewReleases(
   record: Record<string, unknown>,
@@ -285,9 +286,22 @@ function parseNewReleases(
   }
   const s = settings as Record<string, unknown>;
   for (const key of Object.keys(s)) {
-    if (!['days', 'size', 'perArtist', 'minListens', 'recentListens', 'recentDays'].includes(key)) {
+    if (
+      ![
+        'days',
+        'size',
+        'perArtist',
+        'minListens',
+        'recentListens',
+        'recentDays',
+        'fillFromYear',
+      ].includes(key)
+    ) {
       throw new PlaylistSpecError(`${where}: "newReleases.${key}" is not a setting`);
     }
+  }
+  if (s.fillFromYear !== undefined && typeof s.fillFromYear !== 'boolean') {
+    throw new PlaylistSpecError(`${where}: "newReleases.fillFromYear" must be true or false`);
   }
   if (record.name !== undefined && (typeof record.name !== 'string' || !record.name.trim())) {
     throw new PlaylistSpecError(`${where}: "name" must be text`);
@@ -317,6 +331,7 @@ function parseNewReleases(
     minListens: count(s.minListens, label, 'newReleases.minListens', 1, 0),
     recentListens: count(s.recentListens, label, 'newReleases.recentListens', 5, 0),
     recentDays: count(s.recentDays, label, 'newReleases.recentDays', 365, 1),
+    fillFromYear: s.fillFromYear !== false,
     minTracks: count(record.minTracks, label, 'minTracks', 1, 0),
     color: (record.color as string | undefined) ?? null,
     ...withRefresh(parseRefresh(record.refresh, label)),

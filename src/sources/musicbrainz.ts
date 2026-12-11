@@ -1,5 +1,6 @@
 /**
- * MusicBrainz client: related bands (through shared members) and a release's track list.
+ * MusicBrainz client: related bands (through shared members), a release's track list, and an
+ * artist's release groups and a group's releases (New Releases' fill from earlier this year).
  *
  * MusicBrainz allows one request per second per address and blocks callers that exceed it, so
  * every request goes through one serial queue spaced 1.1 s apart. It also requires a
@@ -41,6 +42,29 @@ export interface MbReleaseTrack {
   /** When the recording first came out (YYYY-MM-DD, or shorter), if MusicBrainz knows. */
   firstReleaseDate?: string;
 }
+
+/** A release group from a browse by artist. */
+export interface MbReleaseGroup {
+  id: string;
+  title: string;
+  /** YYYY-MM-DD, or shorter, or empty when MusicBrainz has no date. */
+  firstReleaseDate: string;
+  primaryType: string | null;
+  secondaryTypes: string[];
+}
+
+/** An official release of a release group, with its credit. */
+export interface MbGroupRelease {
+  id: string;
+  date: string;
+  credit: string;
+  artistMbids: string[];
+}
+
+/** Release groups per browse page; the most MusicBrainz allows. */
+const BROWSE_LIMIT = 100;
+/** Pages read per artist at most: an artist with more groups than this is cut short. */
+const BROWSE_PAGES = 3;
 
 export class MusicBrainzClient {
   private readonly api: string;
@@ -164,6 +188,60 @@ export class MusicBrainzClient {
       }
     }
     return related;
+  }
+
+  /** An artist's albums, EPs and singles: a browse of release groups by artist. */
+  async releaseGroups(artistMbid: string): Promise<MbReleaseGroup[]> {
+    const out: MbReleaseGroup[] = [];
+    for (let page = 0; page < BROWSE_PAGES; page += 1) {
+      const body = await this.getJson<{
+        'release-group-count'?: number;
+        'release-groups'?: Array<{
+          id: string;
+          title: string;
+          'first-release-date'?: string;
+          'primary-type'?: string | null;
+          'secondary-types'?: string[];
+        }>;
+      }>(
+        `/release-group?artist=${artistMbid}&type=album|ep|single&limit=${BROWSE_LIMIT}&offset=${page * BROWSE_LIMIT}&fmt=json`,
+      );
+      const groups = body['release-groups'] ?? [];
+      out.push(
+        ...groups.map((group) => ({
+          id: group.id,
+          title: group.title,
+          firstReleaseDate: group['first-release-date'] ?? '',
+          primaryType: group['primary-type'] ?? null,
+          secondaryTypes: group['secondary-types'] ?? [],
+        })),
+      );
+      if (groups.length < BROWSE_LIMIT || out.length >= (body['release-group-count'] ?? 0)) {
+        break;
+      }
+    }
+    return out;
+  }
+
+  /** A release group's official releases with their artist credits. */
+  async groupReleases(groupMbid: string): Promise<MbGroupRelease[]> {
+    const body = await this.getJson<{
+      releases?: Array<{
+        id: string;
+        date?: string;
+        'artist-credit'?: Array<{ name: string; joinphrase?: string; artist?: { id: string } }>;
+      }>;
+    }>(`/release?release-group=${groupMbid}&status=official&inc=artist-credits&limit=25&fmt=json`);
+    return (body.releases ?? []).map((release) => ({
+      id: release.id,
+      date: release.date ?? '',
+      credit: (release['artist-credit'] ?? [])
+        .map((part) => `${part.name}${part.joinphrase ?? ''}`)
+        .join(''),
+      artistMbids: (release['artist-credit'] ?? [])
+        .map((part) => part.artist?.id)
+        .filter((id): id is string => Boolean(id)),
+    }));
   }
 
   /** The tracks of a release, in order. */

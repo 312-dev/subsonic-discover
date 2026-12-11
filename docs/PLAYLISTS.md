@@ -173,6 +173,7 @@ as 30 second previews like the rest:
 | `newReleases.minListens`    | `1`                               | Your listens for the artist needed, over all time.                         |
 | `newReleases.recentListens` | `5`                               | Your listens for the artist needed in the last `recentDays` days (0: any). |
 | `newReleases.recentDays`    | `365`                             | The window `recentListens` counts in, in days (1 to 500).                  |
+| `newReleases.fillFromYear`  | `true`                            | When the week is thin, fill with this year's releases you missed.          |
 | `name`, `id`                | `New Releases`, `pl-new-releases` | As for other playlists.                                                    |
 | `minTracks`, `color`        | `1`, palette                      | As for other playlists.                                                    |
 | `refresh`                   | the global schedule               | When it resets, as for other playlists.                                    |
@@ -203,8 +204,21 @@ equals, the newer release comes first. A track named as a version ("Dogs
 (early version rough mix)", "Jiyara (extended mix)") is matched only to a store track with
 that version's words in its title; when the store has only the original or the album cut, the
 track is left out rather than previewed as a different recording. Blocked, owned, heard and
-already-offered tracks are skipped as everywhere else. Fewer than `size` is fine; with none,
-the playlist is left out that week.
+already-offered tracks are skipped as everywhere else.
+
+When the week's releases give fewer than `size` tracks, `fillFromYear` fills the rest with
+releases from earlier in the calendar year by artists that pass the same rules (recent
+listens, library, new music only) and that you have heard nothing from, after the week's:
+by recent listens, then newest first, with the per-artist cap counted across both. The last
+90 days come from the same fresh releases feed. Before that, MusicBrainz is asked about the
+60 artists you have played most lately: their albums, EPs and singles, then each new one's
+release, one request a second. The answers are kept (an artist's list for 28 days, a
+release and its track list for longer), so the first run after the setting takes a few
+minutes and later ones take seconds. A track offered once is not offered again, so the fill
+drains over the weeks; the description adds "then releases from earlier this year you have
+not heard" whenever the list holds any. The fill needs the recent counts, so it waits while
+they are not ready. Fewer than `size` is still fine; with none, the playlist is left out that
+week.
 
 ```json
 {
@@ -244,7 +258,8 @@ Each playlist's description ends with when it resets, from its schedule as confi
 
 A scheduled run rebuilds the playlists due that day and leaves the others exactly as they
 were, still served. It gathers only what those playlists need: a run for a new releases list
-alone brings the listen history up to date (its recent-listens rule reads it) and does not
+alone brings the listen history up to date (its recent-listens rule reads it), asks MusicBrainz
+for its fill, and does not
 read the discovery lanes. Across schedules:
 
 - **No repeats while served.** A track in a playlist that is not rebuilt is not put in any

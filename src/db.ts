@@ -222,6 +222,11 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (key, model, prompt)
   );
   `,
+  // MusicBrainz answers kept between refreshes, by a key naming the lookup (see
+  // discovery/earlier-releases.ts), so a weekly run does not repeat them.
+  `
+  CREATE TABLE mb_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, checked_at INTEGER NOT NULL);
+  `,
 ];
 
 /**

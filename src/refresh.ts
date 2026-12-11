@@ -61,10 +61,13 @@ import {
   type GatherContext,
   type Gathered,
 } from './discovery/sources.ts';
+import { earlierReleases, readCache, writeCache } from './discovery/earlier-releases.ts';
 import {
   eligibleReleases,
+  fillReleases,
   newReleaseCandidates,
   releaseListens,
+  windowStart,
   type RecentListens,
 } from './discovery/new-releases.ts';
 import type { HookDispatcher } from './hooks/dispatcher.ts';
@@ -90,8 +93,8 @@ import {
   type WalkOptions,
 } from './sources/listen-index.ts';
 import { ListenBrainzClient } from './sources/listenbrainz.ts';
-import type { LbArtistStat } from './sources/listenbrainz-types.ts';
-import { MusicBrainzClient } from './sources/musicbrainz.ts';
+import type { LbArtistStat, LbFreshRelease } from './sources/listenbrainz-types.ts';
+import { MusicBrainzClient, type MbReleaseTrack } from './sources/musicbrainz.ts';
 import { SubsonicClient } from './sources/subsonic-client.ts';
 
 const log = logger('refresh');
@@ -264,6 +267,34 @@ export function isRetryable(error: unknown): boolean {
 }
 
 /** Match keys of blocked songs. */
+/** Days of fresh releases read from ListenBrainz: the most it serves. */
+const FEED_DAYS = 90;
+/** Artists, most played lately first, whose earlier releases the fill looks up. */
+const FILL_ARTISTS = 60;
+/** Days a release's track list is reused from `mb_cache`. */
+const TRACKS_DAYS = 30;
+
+/**
+ * A release's track list, from `mb_cache` when read in the last `TRACKS_DAYS` days, else from
+ * MusicBrainz. An empty list is not kept: MusicBrainz may not have the tracks yet.
+ */
+export async function cachedReleaseTracks(
+  db: Db,
+  mb: MusicBrainzClient,
+  releaseMbid: string,
+): Promise<MbReleaseTrack[]> {
+  const now = Date.now();
+  const cached = readCache<MbReleaseTrack[]>(db, `release-tracks:${releaseMbid}`, TRACKS_DAYS, now);
+  if (cached) {
+    return cached;
+  }
+  const tracks = await mb.releaseTracks(releaseMbid);
+  if (tracks.length > 0) {
+    writeCache(db, `release-tracks:${releaseMbid}`, tracks, now);
+  }
+  return tracks;
+}
+
 /** Days of recent listens that seed the Deezer lanes. */
 export const TASTE_DAYS = 365;
 /** Artist names offered as Deezer seeds; the lanes use the first that Deezer knows. */
@@ -587,11 +618,13 @@ export class RefreshJob {
    * Candidates for a `newReleases` playlist, when the configuration has one: the user's fresh
    * releases on ListenBrainz in its window, by artists played recently (counted by the history
    * walk), from artists in the library when a library server is configured, with their
-   * MusicBrainz track lists (see src/discovery/new-releases.ts).
+   * MusicBrainz track lists; when they give fewer tracks than the playlist's size, followed
+   * by the fill from earlier in the year (see src/discovery/new-releases.ts).
    */
   private async newReleases(
     ctx: GatherContext,
     library: LibraryIndex | null,
+    heard: Set<string>,
   ): Promise<Candidate[]> {
     const spec = this.deps.config.genrePlaylists.find((entry) => entry.kind === 'newReleases');
     const user = this.deps.config.listenbrainzUser;
@@ -600,27 +633,53 @@ export class RefreshJob {
     }
     try {
       const today = new Date().toISOString().slice(0, 10);
-      const releases = await ctx.lb.freshReleases(user, spec.days);
+      // The whole feed, 90 days: the week is picked from it, and the fill takes the rest.
+      const releases = await ctx.lb.freshReleases(user, FEED_DAYS);
       const inLibrary = library
         ? (artist: string) => artistVariants(artist).some((name) => library.artistNames.has(name))
         : undefined;
       const recent = this.recentListens(user, spec.recentDays, spec.recentListens);
       const eligible = eligibleReleases(releases, spec, today, inLibrary, recent);
-      const found = await newReleaseCandidates(eligible, spec, today, (mbid) =>
-        ctx.mb.releaseTracks(mbid),
-      );
+      const tracksOf = (mbid: string) => cachedReleaseTracks(this.deps.db, ctx.mb, mbid);
+      let found = await newReleaseCandidates(eligible, spec, today, tracksOf);
+      let fill: LbFreshRelease[] = [];
+      if (spec.fillFromYear && recent && found.length < spec.size) {
+        // Earlier this year, before the feed: the artists played most lately, on MusicBrainz.
+        const artists = [...recent.counts]
+          .filter(([key, count]) => key.startsWith('m:') && count.window >= recent.minListens)
+          .sort((a, b) => b[1].window + b[1].recent - (a[1].window + a[1].recent))
+          .slice(0, FILL_ARTISTS)
+          .map(([key]) => key.slice(2));
+        const feedStart = windowStart(today, FEED_DAYS);
+        const before = new Date(`${feedStart}T00:00:00Z`);
+        before.setUTCDate(before.getUTCDate() - 1);
+        const earlier = await earlierReleases(
+          this.deps.db,
+          ctx.mb,
+          artists,
+          `${today.slice(0, 4)}-01-01`,
+          before.toISOString().slice(0, 10),
+        );
+        fill = fillReleases(releases, earlier, spec, today, recent, inLibrary);
+        found = await newReleaseCandidates([...eligible, ...fill], spec, today, tracksOf, {
+          releases: new Set(fill),
+          heard: (track) => isHeard(heard, track),
+        });
+      }
       const hydrated = await hydrate(ctx, found);
       log.info('new releases', {
         listed: releases.length,
         eligible: eligible.length,
         artists: new Set(eligible.map((release) => release.artist_credit_name)).size,
+        fill: fill.length,
         candidates: hydrated.length,
+        earlierCandidates: hydrated.filter((candidate) => candidate.earlierRelease).length,
         rule: recent ? 'recent listens' : 'all-time listens',
         library: library ? 'filtered' : 'not configured',
       });
       const recentOf = new Map(
         recent
-          ? eligible.map((release) => [
+          ? [...eligible, ...fill].map((release) => [
               release.artist_credit_name,
               releaseListens(release, recent.counts).listens,
             ])
@@ -991,7 +1050,7 @@ export class RefreshJob {
     }
     const pinnedIds = new Set([...starredIds].filter((id) => !ownedStarred.has(id)));
 
-    const newReleases = needsNew ? await this.newReleases(ctx, library) : [];
+    const newReleases = needsNew ? await this.newReleases(ctx, library, heard) : [];
     const carriedTracks = new Map<string, Track>();
     for (const id of (previous?.playlists ?? []).flatMap((playlist) => playlist.trackIds)) {
       const track = getTrackById(db, id);

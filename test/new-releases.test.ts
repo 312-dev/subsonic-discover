@@ -230,6 +230,7 @@ test('the playlist skips owned, heard or already-offered tracks and keeps the or
           minListens: 1,
           recentListens: 5,
           recentDays: 365,
+          fillFromYear: true,
           minTracks: 1,
           color: null,
         },

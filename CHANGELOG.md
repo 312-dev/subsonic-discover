@@ -17,6 +17,11 @@ All notable changes are listed here. The format follows
   one request a refresh (`SD_AI_SCOUT_ARTISTS`, 30, at most); the best move up among the new
   artists' places, those under 4 of 10 are left out, and scores with their reasons show in
   `status`. Scores are cached by artist for 8 weeks.
+- New Releases fills a thin week (`newReleases.fillFromYear`, on by default) with releases from
+  earlier in the calendar year by artists you play now that you have heard nothing from, after
+  the week's, by recent listens then newest. Before the fresh releases feed's 90 days they come
+  from MusicBrainz, cached so a weekly run does not ask again. The feed is now read for its
+  full 90 days.
 - `SD_TASTE_EXCLUDE_PLAYLISTS`: playlists on your library server (background music, say)
   whose songs do not count as recent listens of their artists; they stay heard. Upgrading
   counts the recent-listens window once more (about 30 seconds of ListenBrainz paging for a

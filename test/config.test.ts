@@ -316,6 +316,7 @@ test('a newReleases entry takes its defaults, a custom name and id, and refuses 
     minListens: 1,
     recentListens: 5,
     recentDays: 365,
+    fillFromYear: true,
     minTracks: 1,
     color: null,
   });

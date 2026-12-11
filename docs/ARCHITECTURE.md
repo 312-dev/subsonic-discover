@@ -250,6 +250,7 @@ failed rows. See
 | `offered`                                | match keys and when first offered (not repeated later)  |
 | `ai_verdicts`                            | AI review verdicts by recording, rules described, model |
 | `ai_artist_scores`                       | AI scout scores by artist, model, prompt version        |
+| `mb_cache`                               | MusicBrainz answers for the New Releases fill           |
 | `heard`, `listen_state`                  | the listen index and the walk position                  |
 | `artist_listens`                         | recent listens by artist (New Releases, Deezer seeds)   |
 | `taste_excluded`                         | songs of the playlists left out of taste                |

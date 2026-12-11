@@ -41,6 +41,8 @@ export interface Candidate {
   firstReleaseYear?: number | null;
   /** A new release's date (YYYY-MM-DD), for the New Releases playlist. */
   releaseDate?: string;
+  /** From New Releases' fill: released earlier in the year, not in the playlist's window. */
+  earlierRelease?: boolean;
   /**
    * The title names the one version wanted ("Dogs (early version rough mix)", a new release),
    * so a store track without that version's words is not a stand-in for it.
