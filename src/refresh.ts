@@ -52,14 +52,25 @@ import {
   type GatherContext,
   type Gathered,
 } from './discovery/sources.ts';
-import { eligibleReleases, newReleaseCandidates } from './discovery/new-releases.ts';
+import {
+  eligibleReleases,
+  newReleaseCandidates,
+  releaseListens,
+  type RecentListens,
+} from './discovery/new-releases.ts';
 import type { HookDispatcher } from './hooks/dispatcher.ts';
 import { logger } from './log.ts';
 import { DeezerClient } from './preview/deezer.ts';
 import { ItunesClient } from './preview/itunes.ts';
 import { PreviewResolver } from './preview/resolver.ts';
 import { buildLibraryIndex, isOwned, type LibraryIndex } from './sources/library.ts';
-import { isHeard, loadHeard, syncListenIndex, type WalkOptions } from './sources/listen-index.ts';
+import {
+  artistListenCounts,
+  isHeard,
+  loadHeard,
+  syncListenIndex,
+  type WalkOptions,
+} from './sources/listen-index.ts';
 import { ListenBrainzClient } from './sources/listenbrainz.ts';
 import { MusicBrainzClient } from './sources/musicbrainz.ts';
 import { SubsonicClient } from './sources/subsonic-client.ts';
@@ -234,6 +245,15 @@ export function isRetryable(error: unknown): boolean {
 }
 
 /** Match keys of blocked songs. */
+/**
+ * Days of listens the history walk keeps by artist: the New Releases playlist's `recentDays`,
+ * or 0 when there is no such playlist.
+ */
+export function recentWindowDays(config: Config): number {
+  const spec = config.genrePlaylists.find((entry) => entry.kind === 'newReleases');
+  return spec?.kind === 'newReleases' ? spec.recentDays : 0;
+}
+
 function blockedKeys(db: Db): Set<string> {
   const rows = db.prepare('SELECT match_key FROM blocklist').all() as Array<{ match_key: string }>;
   return new Set(rows.map((row) => row.match_key));
@@ -463,6 +483,7 @@ export class RefreshJob {
     const renew = setInterval(() => renewLock(db, owner, controller), LOCK_RENEW_MS);
     renew.unref();
     const walk = syncListenIndex(db, services.lb, user, {
+      recentDays: recentWindowDays(config),
       ...this.deps.walkOptions,
       signal: controller.signal,
     }).then((state) => {
@@ -485,8 +506,9 @@ export class RefreshJob {
 
   /**
    * Candidates for a `newReleases` playlist, when the configuration has one: the user's fresh
-   * releases on ListenBrainz in its window, from artists in the library when a library server
-   * is configured, with their MusicBrainz track lists (see src/discovery/new-releases.ts).
+   * releases on ListenBrainz in its window, by artists played recently (counted by the history
+   * walk), from artists in the library when a library server is configured, with their
+   * MusicBrainz track lists (see src/discovery/new-releases.ts).
    */
   private async newReleases(
     ctx: GatherContext,
@@ -503,7 +525,8 @@ export class RefreshJob {
       const inLibrary = library
         ? (artist: string) => artistVariants(artist).some((name) => library.artistNames.has(name))
         : undefined;
-      const eligible = eligibleReleases(releases, spec, today, inLibrary);
+      const recent = this.recentListens(user, spec.recentDays, spec.recentListens);
+      const eligible = eligibleReleases(releases, spec, today, inLibrary, recent);
       const found = await newReleaseCandidates(eligible, spec, today, (mbid) =>
         ctx.mb.releaseTracks(mbid),
       );
@@ -513,14 +536,26 @@ export class RefreshJob {
         eligible: eligible.length,
         artists: new Set(eligible.map((release) => release.artist_credit_name)).size,
         candidates: hydrated.length,
+        rule: recent ? 'recent listens' : 'all-time listens',
         library: library ? 'filtered' : 'not configured',
       });
+      const recentOf = new Map(
+        recent
+          ? eligible.map((release) => [
+              release.artist_credit_name,
+              releaseListens(release, recent.counts).listens,
+            ])
+          : [],
+      );
       for (const candidate of hydrated) {
         log.info('new release candidate', {
           artist: candidate.artist,
           title: candidate.title,
           released: candidate.releaseDate,
           listens: candidate.artistListens,
+          ...(recentOf.has(candidate.artist)
+            ? { recentListens: recentOf.get(candidate.artist) }
+            : {}),
         });
       }
       return hydrated;
@@ -528,6 +563,33 @@ export class RefreshJob {
       log.warn('new releases failed; the playlist is skipped this week', { error });
       return [];
     }
+  }
+
+  /**
+   * The user's recent listens by artist for the New Releases rule; null, after one log line
+   * saying why, when the history walk is off or has not counted back over the whole window.
+   */
+  private recentListens(user: string, days: number, minListens: number): RecentListens | null {
+    if (!this.deps.config.historyWalk) {
+      log.warn(
+        'new releases use all-time listens: recent listens are counted by the history walk, and SD_HISTORY_WALK is off',
+      );
+      return null;
+    }
+    const counted = artistListenCounts(this.deps.db, user, days);
+    if (!counted.ready) {
+      const day = (ts: number) => new Date(ts * 1000).toISOString().slice(0, 10);
+      log.warn(
+        'new releases use all-time listens this time: recent listen counts are not ready, the history walk continues counting with each refresh',
+        {
+          countedBackTo:
+            counted.countedFromTs === null ? 'nothing yet' : day(counted.countedFromTs),
+          needed: day(counted.windowFromTs),
+        },
+      );
+      return null;
+    }
+    return { counts: counted.counts, minListens };
   }
 
   private async execute(
@@ -592,6 +654,7 @@ export class RefreshJob {
       this.phase = 'history';
       try {
         const state = await syncListenIndex(db, services.lb, user, {
+          recentDays: recentWindowDays(config),
           ...this.deps.walkOptions,
           signal,
         });

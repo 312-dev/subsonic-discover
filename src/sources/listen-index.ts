@@ -10,11 +10,19 @@
  * The walk runs in passes of `PAGES_PER_PASS` pages with a pause between them: measured
  * against the live service, a connection is dropped after about thirty pages fetched back to
  * back even while the rate-limit headers show room to spare.
+ *
+ * The same walk keeps the user's listens of the last `recentDays` days by artist in the
+ * `artist_listens` table, for the New Releases playlist's recent-listens rule: one row per
+ * artist key and listen time, so a page read twice counts once (and so do two listens of one
+ * artist in the same second, which are mostly a play submitted twice). `artists_from_ts` in
+ * `listen_state` is the oldest listen counted; the counts are complete once it reaches back
+ * past the window. A first run, or a longer window, walks back from there (or from the newest
+ * listen) in the same passes; rows older than the window are deleted after each walk.
  */
 import { transaction, type Db } from '../db.ts';
 import { sleep } from '../http.ts';
 import { logger } from '../log.ts';
-import { matchKey, trackKeys } from '../discovery/normalize.ts';
+import { artistVariants, matchKey, trackKeys } from '../discovery/normalize.ts';
 import type { ListenBrainzClient } from './listenbrainz.ts';
 import type { LbListen } from './listenbrainz-types.ts';
 
@@ -22,6 +30,9 @@ const log = logger('history');
 
 export const PAGES_PER_PASS = 20;
 const PAGE_SIZE = 1000;
+const DAY_SECONDS = 86_400;
+/** MusicBrainz's "[unknown]" artist, which many unrelated listens and releases share. */
+const UNKNOWN_ARTIST_MBID = '125ec42a-7229-4250-afc5-e057484327fe';
 
 export interface ListenState {
   username: string;
@@ -30,9 +41,18 @@ export interface ListenState {
   complete: boolean;
   indexedCount: number;
   listenCount: number;
+  /** The oldest listen counted in `artist_listens`; null before the first count. */
+  artistsFromTs: number | null;
 }
 
 export interface WalkOptions {
+  /**
+   * Days of listens to keep by artist (the New Releases window); 0 or absent keeps none and
+   * empties the table.
+   */
+  recentDays?: number;
+  /** Milliseconds since the epoch; tests pass a fixed clock. */
+  now?: () => number;
   pauseMs?: number;
   maxFailures?: number;
   failurePauseMs?: number;
@@ -48,6 +68,7 @@ export function readListenState(db: Db, username: string): ListenState | null {
         complete: number;
         indexed_count: number;
         listen_count: number;
+        artists_from_ts: number | null;
       }
     | undefined;
   if (!row) {
@@ -60,16 +81,19 @@ export function readListenState(db: Db, username: string): ListenState | null {
     complete: row.complete === 1,
     indexedCount: row.indexed_count,
     listenCount: row.listen_count,
+    artistsFromTs: row.artists_from_ts,
   };
 }
 
 function writeListenState(db: Db, state: ListenState): void {
   db.prepare(
-    `INSERT INTO listen_state (username, latest_ts, oldest_ts, complete, indexed_count, listen_count, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO listen_state (username, latest_ts, oldest_ts, complete, indexed_count, listen_count,
+       artists_from_ts, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(username) DO UPDATE SET latest_ts = excluded.latest_ts, oldest_ts = excluded.oldest_ts,
        complete = excluded.complete, indexed_count = excluded.indexed_count,
-       listen_count = excluded.listen_count, updated_at = excluded.updated_at`,
+       listen_count = excluded.listen_count, artists_from_ts = excluded.artists_from_ts,
+       updated_at = excluded.updated_at`,
   ).run(
     state.username,
     state.latestTs,
@@ -77,6 +101,7 @@ function writeListenState(db: Db, state: ListenState): void {
     state.complete ? 1 : 0,
     state.indexedCount,
     state.listenCount,
+    state.artistsFromTs,
     Date.now(),
   );
 }
@@ -90,6 +115,98 @@ export function listenKeys(listen: LbListen): string[] {
     keys.push(`m:${mbid}`);
   }
   return keys;
+}
+
+/**
+ * The keys an artist is counted under: `m:` and each artist MBID, and `n:` and each name
+ * variant (the full credit and its lead artist, see `artistVariants`). The "[unknown]" artist
+ * and names that normalize to nothing get no key. A release is matched against a listen
+ * through the same keys.
+ */
+export function artistKeys(mbids: Iterable<string | null | undefined>, name: string): string[] {
+  const keys = new Set<string>();
+  for (const mbid of mbids) {
+    if (mbid && mbid !== UNKNOWN_ARTIST_MBID) {
+      keys.add(`m:${mbid}`);
+    }
+  }
+  if (name.trim().toLowerCase() !== '[unknown]') {
+    for (const variant of artistVariants(name)) {
+      keys.add(`n:${variant}`);
+    }
+  }
+  return [...keys];
+}
+
+/** A listen's artist keys: the MBIDs ListenBrainz matched, else those the player sent. */
+export function listenArtistKeys(listen: LbListen): string[] {
+  const meta = listen.track_metadata;
+  const mbids = meta.mbid_mapping?.artist_mbids?.length
+    ? meta.mbid_mapping.artist_mbids
+    : (meta.additional_info?.artist_mbids ?? []);
+  return artistKeys(mbids, meta.artist_name);
+}
+
+function addArtistListens(db: Db, page: LbListen[], fromTs: number): void {
+  const insert = db.prepare(
+    'INSERT OR IGNORE INTO artist_listens (artist, listened_at) VALUES (?, ?)',
+  );
+  for (const listen of page) {
+    if (listen.listened_at >= fromTs) {
+      for (const key of listenArtistKeys(listen)) {
+        insert.run(key, listen.listened_at);
+      }
+    }
+  }
+}
+
+/** Listens by one artist key: in the whole window, and in its last `RECENT_DAYS` days. */
+export interface ArtistListens {
+  window: number;
+  recent: number;
+}
+
+/** The part of the window weighted above the rest (see new-releases.ts). */
+export const RECENT_DAYS = 90;
+
+export type ArtistListenCounts =
+  | { ready: true; counts: Map<string, ArtistListens> }
+  | {
+      ready: false;
+      /** The oldest listen counted so far; null when none has been. */
+      countedFromTs: number | null;
+      /** The first second of the window. */
+      windowFromTs: number;
+    };
+
+/**
+ * The user's listens by artist key in the last `days` days, once the history walk has counted
+ * back that far; until then, how far it has got.
+ */
+export function artistListenCounts(
+  db: Db,
+  username: string,
+  days: number,
+  now = Date.now(),
+): ArtistListenCounts {
+  const nowTs = Math.floor(now / 1000);
+  const windowFromTs = nowTs - days * DAY_SECONDS;
+  const state = readListenState(db, username);
+  const countedFromTs = state?.artistsFromTs ?? null;
+  if (countedFromTs === null || countedFromTs > windowFromTs) {
+    return { ready: false, countedFromTs, windowFromTs };
+  }
+  const recentFromTs = nowTs - Math.min(days, RECENT_DAYS) * DAY_SECONDS;
+  const rows = db
+    .prepare(
+      `SELECT artist, COUNT(*) AS window, SUM(listened_at >= ?) AS recent
+       FROM artist_listens WHERE listened_at >= ? GROUP BY artist`,
+    )
+    .all(recentFromTs, windowFromTs) as Array<{ artist: string; window: number; recent: number }>;
+  return {
+    ready: true,
+    counts: new Map(rows.map((row) => [row.artist, { window: row.window, recent: row.recent }])),
+  };
 }
 
 export function addHeardKeys(db: Db, keys: Iterable<string>): void {
@@ -131,8 +248,10 @@ export function isHeard(
  *
  * First the listens newer than the stored high-water mark, then (if the first walk has not
  * reached the beginning of history) further back from the oldest listen indexed. Each page is
- * committed before the next is requested. Returns the state after the walk; a walk that keeps
- * failing stops early and leaves a partial but correct index.
+ * committed before the next is requested. With `recentDays`, the listens of that many days are
+ * also counted by artist: as part of the walk while it runs down from the newest listen, else
+ * by a walk of their own back from the oldest one counted. Returns the state after the walk; a
+ * walk that keeps failing stops early and leaves a partial but correct index.
  */
 export async function syncListenIndex(
   db: Db,
@@ -143,12 +262,17 @@ export async function syncListenIndex(
   const pauseMs = options.pauseMs ?? 20_000;
   const maxFailures = options.maxFailures ?? 5;
   const failurePauseMs = options.failurePauseMs ?? 30_000;
+  const nowTs = Math.floor((options.now?.() ?? Date.now()) / 1000);
+  const recentDays = options.recentDays ?? 0;
+  /** The first second of the artist-count window; null when none is kept. */
+  const windowFromTs = recentDays > 0 ? nowTs - recentDays * DAY_SECONDS : null;
 
   let state = readListenState(db, username);
   if (!state) {
     // A different ListenBrainz account means a different history; start over.
     transaction(db, () => {
       db.exec("DELETE FROM heard WHERE key LIKE 'm:%' OR key LIKE 't:%'");
+      db.exec('DELETE FROM artist_listens');
       db.exec('DELETE FROM listen_state');
     });
     state = {
@@ -158,6 +282,7 @@ export async function syncListenIndex(
       complete: false,
       indexedCount: 0,
       listenCount: 0,
+      artistsFromTs: null,
     };
   }
   state.listenCount = await lb.listenCount(username);
@@ -167,6 +292,20 @@ export async function syncListenIndex(
   const commitPage = (page: LbListen[], direction: 'up' | 'down') => {
     transaction(db, () => {
       addHeardKeys(db, page.flatMap(listenKeys));
+      if (windowFromTs !== null) {
+        // New listens are always counted; a page further back only while the artist counts
+        // reach unbroken from the newest listen down to this page.
+        const unbroken =
+          current.artistsFromTs === null
+            ? current.oldestTs === null
+            : current.artistsFromTs === current.oldestTs;
+        if (direction === 'up' || unbroken) {
+          addArtistListens(db, page, windowFromTs);
+        }
+        if (direction === 'down' && unbroken) {
+          current.artistsFromTs = page[page.length - 1]?.listened_at ?? current.artistsFromTs;
+        }
+      }
       current.indexedCount += page.length;
       current.latestTs = Math.max(current.latestTs, page[0]?.listened_at ?? 0);
       if (direction === 'down' || current.oldestTs === null) {
@@ -195,41 +334,59 @@ export async function syncListenIndex(
     }
   }
 
-  // Backfill: the rest of history, from the oldest listen reached so far.
   let failures = 0;
   let pagesThisPass = 0;
-  let lastLogged = 0;
-  while (!current.complete) {
-    options.signal?.throwIfAborted();
-    if (pagesThisPass >= PAGES_PER_PASS) {
-      log.info('history walk pausing between passes', {
-        indexed: current.indexedCount,
-        total: current.listenCount,
-        seconds: pauseMs / 1000,
-      });
-      await sleep(pauseMs, options.signal);
-      pagesThisPass = 0;
-    }
-    let page: LbListen[];
-    try {
-      page = await lb.listens(username, current.oldestTs, PAGE_SIZE);
-    } catch (error) {
-      failures += 1;
-      if (failures >= maxFailures) {
-        log.warn('history walk stopped early; the heard filter uses what was read', {
+  /**
+   * The page of listens before `maxTs`, in passes with a pause between them; null once
+   * `maxFailures` pages in a row have failed, after logging `stoppedEarly`.
+   */
+  const pacedPage = async (
+    maxTs: number | null,
+    stoppedEarly: string,
+  ): Promise<LbListen[] | null> => {
+    for (;;) {
+      options.signal?.throwIfAborted();
+      if (pagesThisPass >= PAGES_PER_PASS) {
+        log.info('history walk pausing between passes', {
           indexed: current.indexedCount,
           total: current.listenCount,
-          error,
+          seconds: pauseMs / 1000,
         });
-        break;
+        await sleep(pauseMs, options.signal);
+        pagesThisPass = 0;
       }
-      log.warn('history page failed, retrying after a pause', { attempt: failures, error });
-      await sleep(failurePauseMs, options.signal);
-      pagesThisPass = 0;
-      continue;
+      try {
+        const page = await lb.listens(username, maxTs, PAGE_SIZE);
+        failures = 0;
+        pagesThisPass += 1;
+        return page;
+      } catch (error) {
+        failures += 1;
+        if (failures >= maxFailures) {
+          log.warn(stoppedEarly, {
+            indexed: current.indexedCount,
+            total: current.listenCount,
+            error,
+          });
+          return null;
+        }
+        log.warn('history page failed, retrying after a pause', { attempt: failures, error });
+        await sleep(failurePauseMs, options.signal);
+        pagesThisPass = 0;
+      }
     }
-    failures = 0;
-    pagesThisPass += 1;
+  };
+
+  // Backfill: the rest of history, from the oldest listen reached so far.
+  let lastLogged = 0;
+  while (!current.complete) {
+    const page = await pacedPage(
+      current.oldestTs,
+      'history walk stopped early; the heard filter uses what was read',
+    );
+    if (!page) {
+      break;
+    }
     if (page.length === 0) {
       current.complete = true;
       writeListenState(db, current);
@@ -244,10 +401,48 @@ export async function syncListenIndex(
       });
     }
   }
+
+  // Artist counts: back from the oldest listen counted (or the newest listen) to the window.
+  if (windowFromTs !== null) {
+    while (current.artistsFromTs === null || current.artistsFromTs > windowFromTs) {
+      const page = await pacedPage(
+        current.artistsFromTs,
+        'recent listen count stopped early; it continues with the next refresh',
+      );
+      if (!page) {
+        break;
+      }
+      transaction(db, () => {
+        addArtistListens(db, page, windowFromTs);
+        // An empty page is the start of history: everything there is has been counted.
+        current.artistsFromTs = page[page.length - 1]?.listened_at ?? 0;
+        writeListenState(db, current);
+      });
+    }
+  }
+  transaction(db, () => {
+    if (windowFromTs === null) {
+      db.exec('DELETE FROM artist_listens');
+      current.artistsFromTs = null;
+    } else {
+      db.prepare('DELETE FROM artist_listens WHERE listened_at < ?').run(windowFromTs);
+      if (current.artistsFromTs !== null && current.artistsFromTs < windowFromTs) {
+        current.artistsFromTs = windowFromTs;
+      }
+    }
+    writeListenState(db, current);
+  });
   log.info('history index ready', {
     indexed: current.indexedCount,
     total: current.listenCount,
     complete: current.complete,
+    ...(windowFromTs === null
+      ? {}
+      : { artistsCountedFrom: dateOf(current.artistsFromTs), windowFrom: dateOf(windowFromTs) }),
   });
   return current;
+}
+
+function dateOf(ts: number | null): string | null {
+  return ts === null ? null : new Date(ts * 1000).toISOString().slice(0, 10);
 }

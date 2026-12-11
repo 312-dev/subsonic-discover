@@ -89,15 +89,25 @@ export function playlistIdFor(name: string): string {
     .replace(/^-|-$/g, '')}`;
 }
 
-function count(value: unknown, where: string, key: string, fallback: number, min: number): number {
+function count(
+  value: unknown,
+  where: string,
+  key: string,
+  fallback: number,
+  min: number,
+  max = 500,
+): number {
   if (value === undefined) {
     return fallback;
   }
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > 500) {
-    throw new PlaylistSpecError(`${where}: "${key}" must be a whole number from ${min} to 500`);
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    throw new PlaylistSpecError(`${where}: "${key}" must be a whole number from ${min} to ${max}`);
   }
   return value;
 }
+
+/** The most days of fresh releases ListenBrainz serves; a longer request is refused. */
+const FRESH_RELEASE_DAYS = 90;
 
 function year(value: unknown, where: string, key: string): number | null {
   if (value === undefined || value === null) {
@@ -255,8 +265,9 @@ function withRefresh(refresh: { day: number | 'daily'; hour: number | null } | u
 }
 
 /**
- * `{ "newReleases": { "days": 7, "size": 50, "perArtist": 2, "minListens": 1 } }` with an
- * optional name, id, minTracks and color; every setting has that default.
+ * `{ "newReleases": { "days": 7, "size": 50, "perArtist": 2, "minListens": 1,
+ * "recentListens": 5, "recentDays": 365 } }` with an optional name, id, minTracks and color;
+ * every setting has that default. `days` is at most 90, the most ListenBrainz serves.
  */
 function parseNewReleases(
   record: Record<string, unknown>,
@@ -274,7 +285,7 @@ function parseNewReleases(
   }
   const s = settings as Record<string, unknown>;
   for (const key of Object.keys(s)) {
-    if (!['days', 'size', 'perArtist', 'minListens'].includes(key)) {
+    if (!['days', 'size', 'perArtist', 'minListens', 'recentListens', 'recentDays'].includes(key)) {
       throw new PlaylistSpecError(`${where}: "newReleases.${key}" is not a setting`);
     }
   }
@@ -300,10 +311,12 @@ function parseNewReleases(
     kind: 'newReleases',
     id: (record.id as string | undefined) ?? playlistIdFor(name),
     name,
-    days: count(s.days, label, 'newReleases.days', 7, 1),
+    days: count(s.days, label, 'newReleases.days', 7, 1, FRESH_RELEASE_DAYS),
     size: count(s.size, label, 'newReleases.size', 50, 1),
     perArtist: count(s.perArtist, label, 'newReleases.perArtist', 2, 1),
     minListens: count(s.minListens, label, 'newReleases.minListens', 1, 0),
+    recentListens: count(s.recentListens, label, 'newReleases.recentListens', 5, 0),
+    recentDays: count(s.recentDays, label, 'newReleases.recentDays', 365, 1),
     minTracks: count(record.minTracks, label, 'minTracks', 1, 0),
     color: (record.color as string | undefined) ?? null,
     ...withRefresh(parseRefresh(record.refresh, label)),

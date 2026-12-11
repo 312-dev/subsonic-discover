@@ -67,12 +67,15 @@ export type GenrePlaylistSpec = (
       kind: 'newReleases';
       id: string;
       name: string;
-      /** Releases of the last this many days. */
+      /** Releases of the last this many days (ListenBrainz serves at most 90). */
       days: number;
       size: number;
       perArtist: number;
-      /** The user's listens for the artist needed (ListenBrainz lists 10 or more). */
+      /** The user's all-time listens for the artist needed (ListenBrainz lists 10 or more). */
       minListens: number;
+      /** The user's listens for the artist needed in the last `recentDays` days. */
+      recentListens: number;
+      recentDays: number;
       minTracks: number;
       color: string | null;
     }

@@ -1,10 +1,20 @@
 /**
  * The New Releases playlist: what came out in the last `days` days from artists the user
- * listens to, up to `perArtist` tracks each.
+ * listens to now, up to `perArtist` tracks each.
  *
  * - Releases come from ListenBrainz's fresh releases for the user. It lists only artists the
  *   user has played at least 10 times, and its `confidence` is the user's listen count for the
- *   artist, which `minListens` is checked against. One request covers every artist.
+ *   artist over all time, which `minListens` is checked against. One request covers every
+ *   artist.
+ * - Recent listens: the artist also needs `recentListens` listens in the last `recentDays`
+ *   days, counted from the history walk's `artist_listens` table (see listen-index.ts). A
+ *   release credited to several artists qualifies through any of them: each artist MBID, and
+ *   the credited name and its lead artist, are looked up, and the largest count is used.
+ * - Order: by recent listens, the last 90 days counting double, so an artist played often
+ *   this season comes before one played often months ago; then newest release first.
+ * - Until the history walk has counted back over the whole window, or when the walk is off
+ *   (SD_HISTORY_WALK=false), the recent rule is skipped: all-time listens only, newest
+ *   release first, then the artist the user has played most.
  * - New music only: albums, EPs and singles, not live, compilation, remix or demo releases.
  *   A release dated in the window that is a reissue in disguise (a remaster under a new
  *   release group) cannot be told from MusicBrainz's data; a track whose recording was first
@@ -12,12 +22,39 @@
  *   the original recordings.
  * - Tracks come from the release's MusicBrainz track list: the title track first (a single's
  *   song), then the rest in track order.
- * - Order: newest release first, then the artist the user listens to most.
  */
+import { artistKeys, type ArtistListens } from '../sources/listen-index.ts';
 import type { LbFreshRelease } from '../sources/listenbrainz-types.ts';
 import type { MbReleaseTrack } from '../sources/musicbrainz.ts';
 import type { Candidate } from './candidates.ts';
 import { normalizeName } from './normalize.ts';
+
+/** Recent listens by artist key, and how many an artist needs (see listen-index.ts). */
+export interface RecentListens {
+  counts: Map<string, ArtistListens>;
+  minListens: number;
+}
+
+/**
+ * The user's recent listens of a release's artists: `listens` in the whole window, and
+ * `score`, the same with the last 90 days counted twice; each the largest over the release's
+ * artist keys.
+ */
+export function releaseListens(
+  release: LbFreshRelease,
+  counts: Map<string, ArtistListens>,
+): { listens: number; score: number } {
+  let listens = 0;
+  let score = 0;
+  for (const key of artistKeys(release.artist_mbids, release.artist_credit_name)) {
+    const count = counts.get(key);
+    if (count) {
+      listens = Math.max(listens, count.window);
+      score = Math.max(score, count.window + count.recent);
+    }
+  }
+  return { listens, score };
+}
 
 const RELEASE_TYPES = new Set(['album', 'ep', 'single']);
 const NOT_NEW = new Set(['live', 'compilation', 'remix', 'demo', 'dj-mix', 'mixtape/street']);
@@ -29,14 +66,23 @@ function windowStart(today: string, days: number): string {
   return start.toISOString().slice(0, 10);
 }
 
-/** The releases that qualify, newest first, then by the artist's listens. */
+/**
+ * The releases that qualify, in playlist order. With `recent`, by the artist's recent
+ * listens, then newest first; without it (counts not ready), newest first, then by the
+ * artist's all-time listens.
+ */
 export function eligibleReleases(
   releases: LbFreshRelease[],
   options: { days: number; minListens: number },
   today: string,
   inLibrary?: (artist: string) => boolean,
+  recent?: RecentListens | null,
 ): LbFreshRelease[] {
   const from = windowStart(today, options.days);
+  const listens = new Map(
+    recent ? releases.map((release) => [release, releaseListens(release, recent.counts)]) : [],
+  );
+  const scoreOf = (release: LbFreshRelease) => listens.get(release)?.score ?? 0;
   return releases
     .filter(
       (release) =>
@@ -45,11 +91,13 @@ export function eligibleReleases(
         RELEASE_TYPES.has(String(release.release_group_primary_type).toLowerCase()) &&
         !NOT_NEW.has(String(release.release_group_secondary_type ?? '').toLowerCase()) &&
         (release.confidence ?? 0) >= options.minListens &&
+        (!recent || (listens.get(release)?.listens ?? 0) >= recent.minListens) &&
         (!inLibrary || inLibrary(release.artist_credit_name)),
     )
-    .sort(
-      (a, b) =>
-        b.release_date.localeCompare(a.release_date) || (b.confidence ?? 0) - (a.confidence ?? 0),
+    .sort((a, b) =>
+      recent
+        ? scoreOf(b) - scoreOf(a) || b.release_date.localeCompare(a.release_date)
+        : b.release_date.localeCompare(a.release_date) || (b.confidence ?? 0) - (a.confidence ?? 0),
     );
 }
 

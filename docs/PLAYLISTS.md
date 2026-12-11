@@ -162,28 +162,42 @@ before it starts, several genres without a name.
 
 ### New releases
 
-`{ "newReleases": {} }` is a playlist of what came out recently from artists you listen to, as
-30 second previews like the rest:
+`{ "newReleases": {} }` is a playlist of what came out recently from artists you listen to now,
+as 30 second previews like the rest:
 
-| Setting                  | Default                           | Meaning                                                |
-| ------------------------ | --------------------------------- | ------------------------------------------------------ |
-| `newReleases.days`       | `7`                               | Releases from the last this many days, today included. |
-| `newReleases.size`       | `50`                              | Tracks wanted.                                         |
-| `newReleases.perArtist`  | `2`                               | Tracks per artist at most.                             |
-| `newReleases.minListens` | `1`                               | Your listens for the artist needed.                    |
-| `name`, `id`             | `New Releases`, `pl-new-releases` | As for other playlists.                                |
-| `minTracks`, `color`     | `1`, palette                      | As for other playlists.                                |
-| `refresh`                | the global schedule               | When it resets, as for other playlists.                |
+| Setting                     | Default                           | Meaning                                                                    |
+| --------------------------- | --------------------------------- | -------------------------------------------------------------------------- |
+| `newReleases.days`          | `7`                               | Releases from the last this many days, today included; at most 90.         |
+| `newReleases.size`          | `50`                              | Tracks wanted.                                                             |
+| `newReleases.perArtist`     | `2`                               | Tracks per artist at most.                                                 |
+| `newReleases.minListens`    | `1`                               | Your listens for the artist needed, over all time.                         |
+| `newReleases.recentListens` | `5`                               | Your listens for the artist needed in the last `recentDays` days (0: any). |
+| `newReleases.recentDays`    | `365`                             | The window `recentListens` counts in, in days (1 to 500).                  |
+| `name`, `id`                | `New Releases`, `pl-new-releases` | As for other playlists.                                                    |
+| `minTracks`, `color`        | `1`, palette                      | As for other playlists.                                                    |
+| `refresh`                   | the global schedule               | When it resets, as for other playlists.                                    |
 
 The releases come from ListenBrainz's fresh releases for your user: one request covers every
-artist you have played, and it reports your listen count for each. ListenBrainz lists only
-artists you have played at least 10 times, so a `minListens` below 10 behaves like 10. With a
-library server configured, the artist must also be in your library. Albums, EPs and singles
+artist you have played, and it reports your listen count for each over all time. ListenBrainz
+lists only artists you have played at least 10 times, so a `minListens` below 10 behaves like
+10, and serves at most 90 days of releases. An artist you played a lot years ago stays on that
+list for good, so the artist also needs `recentListens` listens in the last `recentDays` days.
+Those are counted from your own listen history by the history walk (`SD_HISTORY_WALK`), which
+keeps each listen of the window by artist: no extra request, any window, every artist. A
+release credited to several artists qualifies through any of them, matched by MusicBrainz
+artist id, or by name (the full credit or its lead artist) for listens ListenBrainz could not
+match; the "[unknown]" artist never counts. The first refresh after the window is set (or made
+longer) counts back through your history in the walk's usual passes; until it has covered the
+whole window, and whenever `SD_HISTORY_WALK=false`, the playlist uses the all-time rule alone
+(newest releases first) and the log says so. With a library server configured, the artist
+must also be in your library. Albums, EPs and singles
 count; live, compilation, remix and demo releases do not. A remaster or anniversary edition
 that MusicBrainz files as a new release with new recordings cannot be told from new music; a
 track whose recording first came out before the window is left out. Tracks are taken from each
-release's MusicBrainz track list, the title track first, then in track order. The newest
-releases come first, then the artists you listen to most. A track named as a version ("Dogs
+release's MusicBrainz track list, the title track first, then in track order. The artists you
+have played most in the window come first, your listens of the last 90 days counting twice, so
+an artist you play this season comes before one you played often in the spring; between
+equals, the newer release comes first. A track named as a version ("Dogs
 (early version rough mix)", "Jiyara (extended mix)") is matched only to a store track with
 that version's words in its title; when the store has only the original or the album cut, the
 track is left out rather than previewed as a different recording. Blocked, owned, heard and
@@ -228,7 +242,8 @@ Each playlist's description ends with when it resets, from its schedule as confi
 
 A scheduled run rebuilds the playlists due that day and leaves the others exactly as they
 were, still served. It gathers only what those playlists need: a run for a new releases list
-alone does not read the discovery lanes. Across schedules:
+alone brings the listen history up to date (its recent-listens rule reads it) and does not
+read the discovery lanes. Across schedules:
 
 - **No repeats while served.** A track in a playlist that is not rebuilt is not put in any
   other playlist, so a Friday list and the Monday lists never share a track.

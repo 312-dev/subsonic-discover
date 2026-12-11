@@ -4,6 +4,18 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- New Releases takes artists you play now: an artist needs `newReleases.recentListens` (5)
+  listens in the last `newReleases.recentDays` (365) days, counted from your listen history by
+  the history walk, and the playlist is ordered by those listens, the last 90 days counting
+  twice, then by release date. Until the walk has counted back over the window, or with
+  `SD_HISTORY_WALK=false`, it uses all-time listens alone, as before, and logs why.
+- `newReleases.days` above 90 is refused when the configuration is read: ListenBrainz serves at
+  most 90 days of fresh releases.
+
 ## [0.1.0] - 2026-12-08
 
 First release.
