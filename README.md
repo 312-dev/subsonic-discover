@@ -244,6 +244,13 @@ miss, such as a 1980s pop hit tagged "rock" once.
 
 See [docs/PLAYLISTS.md](docs/PLAYLISTS.md#ai-review) for how verdicts are applied.
 
+### Candidate bank
+
+Genre playlists choose from a bank of candidates kept between runs, refilled by
+`node dist/cli.js replenish` (also daily at `SD_BANK_HOUR`, and before a refresh when a
+bucket is short) by the era and genre that need it most, within `SD_BANK_BUDGET` requests.
+See [docs/PLAYLISTS.md](docs/PLAYLISTS.md#candidate-bank).
+
 ### AI artist scout
 
 With `SD_AI_SCOUT=on`, each refresh that rebuilds Discover Weekly or a genre playlist sends

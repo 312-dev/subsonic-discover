@@ -8,6 +8,17 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- A candidate bank for genre playlists (`SD_BANK`, on): candidates kept between runs with their
+  tags, first-release year and flags, re-checked against heard, owned, offered and blocked at
+  each build, expiring after `SD_BANK_DAYS` (90).
+- A replenisher (`replenish` command, `SD_BANK_HOUR`, `SD_BANK_BEFORE_REFRESH`,
+  `SD_BANK_BUDGET`) that refills the bank by the emptiest (playlist, era) bucket: Deezer
+  decade playlists, related artists one step out, genre radio and, with `SD_AI_PROPOSE`,
+  artists Claude proposes, each verified through MusicBrainz and a preview. Banked candidates
+  are scored by the AI review at intake.
+- Bank stock, targets and weeks of cover per bucket in `status`, `/admin/status` and the
+  refresh stats.
+
 - Era mixes for genre playlists (`eras`): each era's share of places is filled from its best
   candidates first, the rest from any year, with an optional `max` per era. Years are the
   song's first release; a candidate for a playlist with `years` or `eras` is dated on

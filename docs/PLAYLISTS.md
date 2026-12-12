@@ -369,7 +369,70 @@ Weekly Exploration, Earlier picks and new releases lists keep their weekly gathe
   candidates with a cached fit for the playlist come first, best fit first (one without a fit
   ranks as 5.5).
 - **Off:** `SD_BANK=off` leaves genre playlists exactly as without a bank: the table is neither
-  read nor written.
+  read nor written, and nothing is replenished.
+
+An upgraded database starts with an empty bank, and the playlists come out as before until it
+has stock. Once the bank holds three artists per place for a playlist, its draft fills from
+the week's candidates and the bank and the widening lanes are not asked: the build then needs
+no outside request for that playlist beyond a preview whose cache entry has lapsed.
+
+### Buckets and stock
+
+A bucket is one era of a genre playlist (or the whole playlist when it has no eras). Its stock
+is the distinct artists it can choose from; its target is three per place (`"share": 0.75` of
+20 places is 15 places, 45 artists). One track per artist per list means artists, not tracks,
+are what runs out. `status` and `/admin/status` show, per bucket, the bank's stock and target
+(`bank`), and for each genre playlist rebuilt, the artists it chose from, how many were
+banked, and weeks of cover (artists divided by places: how many weekly draws the stock lasts)
+(`stock`). The refresh log warns about a bucket under one week of cover, and about a playlist
+served below an era's share because that bucket ran out.
+
+### The replenisher
+
+`node dist/cli.js replenish [--budget N]` refills the bank apart from the playlist build. It
+also runs each day at `SD_BANK_HOUR` when set, and at the start of a refresh that rebuilds
+genre playlists while a bucket is under target (`SD_BANK_BEFORE_REFRESH`). It takes the
+refresh lock, so it never runs beside a refresh, and is safe while the server serves.
+
+It works the bucket with the lowest stock against its target first, one lane step at a
+time, until every bucket meets its target, `SD_BANK_BUDGET` (1,500) outside requests are spent
+(a step that started finishes, so a run can pass the budget by one step), or the lanes have
+nothing left for the buckets still short. The lanes, in the order a bucket tries them:
+
+1. **Era playlists:** Deezer playlists titled for a decade the era covers and the genre ("70s
+   hard rock", "2020s pop"): the lane that aims at an era.
+2. **One step out:** artists Deezer relates to the artists related to the bucket's own
+   (banked ones first, else your top artists in the genre), least-followed first, so the stock
+   reaches past the genre's best-known names.
+3. **Genre radio:** Deezer radio of your top artists in the genre and their related artists
+   new to you (the lane described under [Short weeks](#defining-playlists)).
+4. **AI proposals** (`SD_AI_PROPOSE`, off by default): Claude proposes artists for the bucket
+   from the playlist's genres, era and brief, your taste profile (the AI scout's) and an
+   exclusion list of artists already banked. A proposal is only a name: it is looked up on
+   Deezer by exact name and its top tracks go through the same checks as every lane, so an
+   invented artist or song is never banked. The run reports how many proposals it verified.
+
+Every track a lane finds is matched by its ISRC to a MusicBrainz recording credited to the
+same artist; that recording's ListenBrainz metadata gives the genre tags and first-release
+year. A track that cannot be matched, or that lands in no genre playlist's genres and years,
+or is heard, blocked or offered before, is not banked. A new candidate's preview is looked up
+once, at intake. A lane step that ran is remembered for 28 days and not repeated, and what it
+found is banked as it goes, so a run cut short continues where it stopped. The bank's stock
+does not see your library; an owned candidate is removed at the next refresh.
+
+**Scores at intake.** With `SD_AI_REVIEW` on, the replenisher sends the banked candidates that
+have no fit score for the playlist their genre resolves to, at most 300 a run, in one review
+request; with `SD_AI_ENERGY_ORDER` on their energy is rated as well. These are the review's own
+cached verdicts, so the weekly build reuses them and sends only what was never scored. A
+verdict that moves a candidate to another genre is applied when a build next drafts it. A
+score belongs to a recording, a playlist and the rules text the review was sent (every genre
+definition, era rule and every playlist's name, genres, years, eras and brief): changing a
+brief, an era, a playlist or a genre definition, or the model, makes every score ask again,
+once. A playlist made by an `"auto"` entry is not replenished (its genres are chosen at each
+refresh) and its scores are asked for at the build.
+
+**Which lists read the bank:** the genre playlists only. Discover Weekly, Weekly Exploration,
+Earlier picks and new releases lists keep their weekly gather.
 
 ## AI review
 
