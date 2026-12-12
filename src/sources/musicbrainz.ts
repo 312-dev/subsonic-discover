@@ -7,7 +7,15 @@
  * every request goes through one serial queue spaced 1.1 s apart. It also requires a
  * descriptive User-Agent, which `request` sends.
  */
-import { HttpError, pageBackoff, readJson, request, sleep, UpstreamPageError } from '../http.ts';
+import {
+  HttpError,
+  pageBackoff,
+  readJson,
+  request,
+  serverErrorBackoff,
+  sleep,
+  UpstreamPageError,
+} from '../http.ts';
 import { logger } from '../log.ts';
 
 const log = logger('musicbrainz');
@@ -111,9 +119,15 @@ export class MusicBrainzClient {
       });
     for (let pages = 0; ; pages += 1) {
       let response = await fetchOnce();
-      // MusicBrainz sheds load with 503; one retry, a 4xx is not retried.
-      if (response.status >= 500) {
+      // MusicBrainz sheds load with 503: each retry waits longer, so one busy spell does not
+      // fail a lookup a whole playlist depends on. A 4xx is not retried.
+      for (let retry = 0; response.status >= 500; retry += 1) {
+        const wait = serverErrorBackoff(retry);
+        if (wait === null) {
+          break;
+        }
         await response.body?.cancel();
+        await sleep(wait);
         response = await fetchOnce();
       }
       if (!response.ok) {

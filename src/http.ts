@@ -68,6 +68,11 @@ export function pageBackoff(attempt: number): number | null {
   return retryTimings.pageBackoffMs[attempt] ?? null;
 }
 
+/** The wait before retry number `attempt` (0-based) after a 5xx answer, or null when spent. */
+export function serverErrorBackoff(attempt: number): number | null {
+  return retryTimings.serverErrorBackoffMs[attempt] ?? null;
+}
+
 export function withDeadline(timeoutMs: number, signal?: AbortSignal): AbortSignal {
   const deadline = AbortSignal.timeout(timeoutMs);
   return signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -108,4 +113,6 @@ export function isAbortError(error: unknown): boolean {
 export const retryTimings = {
   /** Waits after an HTML page served in place of JSON (a bot check or maintenance page). */
   pageBackoffMs: [15_000, 30_000, 60_000, 120_000],
+  /** Waits after a 5xx answer from a server shedding load, one per retry. */
+  serverErrorBackoffMs: [2_000, 5_000, 15_000],
 };
