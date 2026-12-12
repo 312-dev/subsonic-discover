@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test';
 import type { Track } from '../src/catalog/types.ts';
 import { openDb } from '../src/db.ts';
 import { setLogSink } from '../src/log.ts';
+import type { DeezerClient } from '../src/preview/deezer.ts';
 import { ItunesClient } from '../src/preview/itunes.ts';
 import { PreviewResolver } from '../src/preview/resolver.ts';
 
@@ -79,4 +80,45 @@ test('playback re-resolution gives up after its deadline', async () => {
   assert.equal(url, null);
   assert.ok(Date.now() - started < 2000);
   hang = false;
+});
+
+test('with the Deezer fallback on, a candidate known only by its Deezer link skips iTunes', async () => {
+  let itunesCalls = 0;
+  const itunes = {
+    lookup: async () => {
+      itunesCalls += 1;
+      return [];
+    },
+    search: async () => {
+      itunesCalls += 1;
+      return [];
+    },
+  } as unknown as ItunesClient;
+  const deezer = {
+    track: async (id: string) => ({
+      id: Number(id),
+      title: 'Debut',
+      preview: 'https://cdn.example.invalid/p.mp3',
+      artist: { id: 1, name: 'New Rapper' },
+    }),
+    search: async () => [],
+  } as unknown as DeezerClient;
+  const resolver = new PreviewResolver(openDb(':memory:'), itunes, deezer, {
+    country: 'us',
+    deezer: true,
+    hitTtlDays: 1,
+    missTtlDays: 1,
+  });
+  const found = await resolver.resolve({
+    artist: 'New Rapper',
+    title: 'Debut',
+    album: null,
+    recordingMbid: null,
+    isrcs: [],
+    urlRels: [{ type: 'deezer', url: 'https://www.deezer.com/track/42' }],
+    year: 2024,
+    source: 'bank-era-playlists',
+  });
+  assert.equal(found?.id, 'dz-42');
+  assert.equal(itunesCalls, 0);
 });

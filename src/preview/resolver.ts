@@ -3,7 +3,9 @@
  *
  * Order: an exact iTunes lookup by the Apple Music id MusicBrainz knows (batched across many
  * candidates by `prefetch`), then iTunes search requiring an artist match, a close title match
- * and no version mismatch, then (only when enabled) Deezer by id and by search. A candidate
+ * and no version mismatch, then (only when enabled) Deezer by id and by search. With Deezer
+ * enabled, a candidate that has a Deezer link and no Apple one (the Deezer lanes' finds) is
+ * looked up on Deezer by id first, which spares an iTunes search. A candidate
  * with no preview is dropped by the caller.
  *
  * Hits are cached for `SD_PREVIEW_CACHE_DAYS`, misses for `SD_PREVIEW_MISS_DAYS`, so a weekly
@@ -226,6 +228,18 @@ export class PreviewResolver {
       album: candidate.album,
       exactVersion: candidate.exactVersion === true,
     };
+    // A candidate a Deezer lane found carries its Deezer link and no Apple one: with the
+    // Deezer fallback on, one Deezer request finds its preview exactly, before any search.
+    if (
+      this.deezer &&
+      !candidate.urlRels.some((rel) => parseAppleMusicUrl(rel.url)) &&
+      candidate.urlRels.some((rel) => parseDeezerTrackId(rel.url))
+    ) {
+      const direct = await this.lookupDeezer(candidate, true);
+      if (direct) {
+        return direct;
+      }
+    }
     try {
       for (const rel of candidate.urlRels) {
         const parsed = parseAppleMusicUrl(rel.url);
@@ -272,7 +286,8 @@ export class PreviewResolver {
     return null;
   }
 
-  private async lookupDeezer(candidate: Candidate): Promise<CachedTrack | null> {
+  /** Deezer by the candidate's Deezer link, then (unless `byIdOnly`) by search. */
+  private async lookupDeezer(candidate: Candidate, byIdOnly = false): Promise<CachedTrack | null> {
     const deezer = this.deezer as DeezerClient;
     for (const rel of candidate.urlRels) {
       const id = parseDeezerTrackId(rel.url);
@@ -283,6 +298,9 @@ export class PreviewResolver {
           return track;
         }
       }
+    }
+    if (byIdOnly) {
+      return null;
     }
     const hits = await deezer.search(candidate.artist, candidate.title);
     const hit = pickHit(
