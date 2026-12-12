@@ -317,6 +317,8 @@ export async function replenish(
     const known = new Set(bankEntries(db).map((entry) => entry.key));
     const fresh = fit.filter((candidate) => !known.has(candidateKey(candidate)));
     const added = bankAdd(db, fit, `bank-${lane}`, aim, now());
+    // Apple links (from MusicBrainz) are looked up in batches, one store call for many.
+    await services.resolver.prefetch(fresh);
     for (const candidate of fresh) {
       if (used() >= options.budget) {
         break;

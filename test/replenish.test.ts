@@ -125,6 +125,7 @@ function world(songs: Song[], playlists: Record<string, number[]>, artists: stri
     },
     itunes: { requestCount: 0 },
     resolver: {
+      prefetch: async () => undefined,
       resolve: async (candidate: Candidate): Promise<Track> => ({
         id: `tr-${candidate.recordingMbid}`,
         provider: 'deezer',
