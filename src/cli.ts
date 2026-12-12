@@ -50,6 +50,7 @@ import { readListenState } from './sources/listen-index.ts';
 import { ListenBrainzClient } from './sources/listenbrainz.ts';
 import { MusicBrainzClient } from './sources/musicbrainz.ts';
 import { VERSION } from './version.ts';
+import { bankStock, runReplenish } from './bank/replenish.ts';
 
 const USAGE = `subsonic-discover ${VERSION}
 
@@ -59,7 +60,10 @@ commands:
   refresh [--playlist ID]... [--schedule DAY]
                                   rebuild every playlist now, or only the named playlists
                                   or the playlists on one schedule (e.g. fri or fri-05)
-  status                          show the last refresh and playlists
+  replenish [--budget N]          refill the candidate bank for the genre playlists, the
+                                  emptiest bucket first, within N outside requests
+                                  (default SD_BANK_BUDGET)
+  status                          show the last refresh, playlists and bank stock
   deliveries [--failed] [--limit N]
                                   list recent hook deliveries
   check-config                    validate the configuration
@@ -263,6 +267,29 @@ async function main(argv: string[]): Promise<number> {
         return 1;
       }
     }
+    if (command === 'replenish') {
+      const index = rest.indexOf('--budget');
+      const budget = index === -1 ? config.bank.budget : Number(rest[index + 1]);
+      if (!Number.isInteger(budget) || budget < 0) {
+        process.stderr.write('--budget must be a whole number of requests\n');
+        return 2;
+      }
+      try {
+        const stats = await runReplenish(
+          { db, config, services: createServices(db, config) },
+          budget,
+        );
+        process.stdout.write(`${JSON.stringify(stats, null, 2)}\n`);
+        return 0;
+      } catch (error) {
+        if (error instanceof RefreshBusyError) {
+          process.stderr.write('a refresh or replenish is running; try again when it ends\n');
+          return 3;
+        }
+        process.stderr.write(`replenish failed: ${(error as Error).message}\n`);
+        return 1;
+      }
+    }
     if (command === 'status') {
       const cycle = latestCycle(db);
       const listen = config.listenbrainzUser ? readListenState(db, config.listenbrainzUser) : null;
@@ -280,6 +307,7 @@ async function main(argv: string[]): Promise<number> {
             from: cycle.stats?.provenance?.[playlist.name] ?? null,
             stock: cycle.stats?.depth?.[playlist.name] ?? null,
           })) ?? [],
+        bank: config.bank.enabled ? bankStock(db, config) : null,
         stats: cycle?.stats ?? null,
         history: listen,
         deliveries: new HookDispatcher(db, [], { maxAttempts: 1 }).counts(),

@@ -126,6 +126,15 @@ export interface RefreshStats {
    * heard, owned, blocked or offered, expired, and added from what the playlists left.
    */
   bank?: { offered: number; removed: number; expired: number; added: number };
+  /** The replenish run that refilled the bank before this refresh, when one ran. */
+  replenish?: {
+    stoppedBy: string;
+    durationMs: number;
+    requests: { deezer: number; musicbrainz: number; listenbrainz: number; itunes: number };
+    previews: { found: number; missed: number };
+    scored: number;
+    proposed?: { artists: number; verified: number };
+  };
   energyOrder?: {
     model: string;
     sent: number;

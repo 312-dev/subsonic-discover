@@ -3,7 +3,7 @@
  * (SD_BANK=off) leaves the refresh exactly as without it.
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -205,5 +205,34 @@ test('SD_BANK=off leaves the refresh as it was; on, an empty bank changes nothin
     for (const dir of dirs) {
       rmSync(dir, { recursive: true, force: true });
     }
+  }
+});
+
+test('a refresh replenishes first when a bucket is under target, unless told not to', async () => {
+  const world = await startFakeWorld({ owned: [], heard: [] });
+  const dir = mkdtempSync(path.join(tmpdir(), 'sd-bank-before-'));
+  try {
+    writeFileSync(
+      path.join(dir, 'config.json'),
+      JSON.stringify({ playlists: [{ genre: 'Rock' }] }),
+    );
+    const run = async (extra: Record<string, string>) => {
+      const app = createApp(loadConfig(worldEnv(world, dir, { SD_BANK_BUDGET: '50', ...extra })), {
+        background: false,
+        walkOptions: { pauseMs: 0, failurePauseMs: 0 },
+      });
+      const stats = await app.refresh.start('test');
+      await app.close();
+      app.db.close();
+      return stats;
+    };
+    const first = await run({});
+    assert.ok(first.replenish, 'the empty bank was refilled first');
+    assert.ok(first.replenish.durationMs >= 0);
+    const second = await run({ SD_BANK_BEFORE_REFRESH: 'off' });
+    assert.equal(second.replenish, undefined);
+  } finally {
+    await world.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });

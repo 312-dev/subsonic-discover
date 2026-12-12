@@ -26,6 +26,7 @@ import {
   nextRun,
   previousRun,
   REFRESH_RETRY_MS,
+  Scheduler,
   ScheduleSet,
   scheduleKey,
   WALK_RETRY_MS,
@@ -51,6 +52,7 @@ import {
 } from './subsonic/response.ts';
 import { relayStream } from './subsonic/stream.ts';
 import { upstreamHosts } from './upstream.ts';
+import { bankStock, runReplenish } from './bank/replenish.ts';
 import { VERSION } from './version.ts';
 import type { WalkOptions } from './sources/listen-index.ts';
 
@@ -196,6 +198,8 @@ function statusOf(parts: {
       stock: cycle?.stats?.depth?.[playlist.name] ?? null,
     })),
     lastRefresh: cycle?.stats ?? null,
+    /** The candidate bank per bucket: artists in stock, the target and weeks of cover. */
+    bank: config.bank.enabled ? bankStock(db, config) : null,
     history: listen,
     hooks: { configured: hooks.configured, deliveries: hooks.counts() },
   };
@@ -430,6 +434,7 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     return removeOwned(db, catalog, library);
   };
   let sweepTimer: NodeJS.Timeout | null = null;
+  let bankScheduler: Scheduler | null = null;
 
   const status = () =>
     statusOf({ db, config, catalog, refresh, scheduler, hooks, retry, walkRetry });
@@ -689,6 +694,19 @@ export function createApp(config: Config, options: AppOptions = {}): App {
           if (options.background ?? true) {
             hooks.start();
             scheduler.start();
+            if (config.bank.enabled && config.bank.hour !== null) {
+              bankScheduler = new Scheduler('daily', config.bank.hour, () => {
+                runReplenish({
+                  db,
+                  config,
+                  services,
+                  ...(options.reviewClient ? { reviewClient: options.reviewClient } : {}),
+                }).catch((error: unknown) =>
+                  log.warn('the daily replenish did not run; the next one tries again', { error }),
+                );
+              });
+              bankScheduler.start();
+            }
             if (config.ownedSweepMinutes > 0 && config.libraryUrl) {
               sweepTimer = setInterval(() => {
                 sweepOwned().catch((error: unknown) =>
@@ -704,6 +722,7 @@ export function createApp(config: Config, options: AppOptions = {}): App {
       }),
     close: async () => {
       scheduler.stop();
+      bankScheduler?.stop();
       if (lockTimer) {
         clearTimeout(lockTimer);
       }

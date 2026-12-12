@@ -106,6 +106,7 @@ import type { LbArtistStat, LbFreshRelease } from './sources/listenbrainz-types.
 import { MusicBrainzClient, type MbReleaseTrack } from './sources/musicbrainz.ts';
 import { SubsonicClient } from './sources/subsonic-client.ts';
 import { bankAdd, bankEntries, bankExpire, bankRemove } from './bank/store.ts';
+import { bankShort, replenish } from './bank/replenish.ts';
 
 const log = logger('refresh');
 
@@ -948,6 +949,42 @@ export class RefreshJob {
         );
       }
     }
+    // The bank first: a refresh that rebuilds genre playlists refills any bucket under target.
+    let replenished: RefreshStats['replenish'] | undefined;
+    if (
+      config.bank.enabled &&
+      config.bank.beforeRefresh &&
+      rebuildsGenres &&
+      bankShort(db, config)
+    ) {
+      signal.throwIfAborted();
+      this.phase = 'bank';
+      try {
+        const run = await replenish(
+          {
+            db,
+            config,
+            services,
+            ...(this.deps.reviewClient ? { reviewClient: this.deps.reviewClient } : {}),
+          },
+          { budget: config.bank.budget, signal },
+        );
+        replenished = {
+          stoppedBy: run.stoppedBy,
+          durationMs: run.durationMs,
+          requests: run.requests,
+          previews: run.previews,
+          scored: run.scored,
+          ...(run.proposed ? { proposed: run.proposed } : {}),
+        };
+      } catch (error) {
+        if (signal.aborted) {
+          throw error;
+        }
+        warnings.push(`replenish failed: ${(error as Error).message}`);
+        log.warn('replenishing the bank failed; the playlists draw on what it holds', { error });
+      }
+    }
     const heard = loadHeard(db);
 
     // 3. Candidates.
@@ -1434,6 +1471,7 @@ export class RefreshJob {
         : {}),
       ...(scouted ? { aiScout: scouted } : {}),
       ...(bankStats ? { bank: bankStats } : {}),
+      ...(replenished ? { replenish: replenished } : {}),
       ...(depthByPlaylist.size > 0 ? { depth: Object.fromEntries(depthByPlaylist) } : {}),
       ...(energyStats ? { energyOrder: energyStats } : {}),
       schedules: schedulesCovered(scope, config),
