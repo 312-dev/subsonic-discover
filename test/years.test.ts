@@ -1,83 +1,56 @@
 /**
- * A genre that hangs on a year (a claim such as "hard rock before 1990") is decided with the
- * year the song first came out. Only candidates whose bucket the year could change are asked
- * about, and a year that stays unknown leaves the claim unapplied.
+ * The year a playlist's `years` and `eras` are checked against is the year the song first
+ * came out. ListenBrainz reports it with a recording's metadata; a lane that names only the
+ * recording (a peer's month, a generated playlist) gets it when its candidates are hydrated.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { candidateBucket, type Candidate } from '../src/discovery/candidates.ts';
-import type { TagScopes } from '../src/discovery/genre.ts';
-import { confirmYears, type GatherContext } from '../src/discovery/sources.ts';
+import { candidateYears, type Candidate } from '../src/discovery/candidates.ts';
+import { hydrate, type GatherContext } from '../src/discovery/sources.ts';
+import type { LbRecordingMetadata } from '../src/sources/listenbrainz-types.ts';
 
-const REAL = JSON.parse(
-  readFileSync(new URL('./fixtures/lb-genre-tags.json', import.meta.url), 'utf8'),
-) as Record<string, { artist: string; title: string; tags: TagScopes }>;
+const MBID = '2e9a1a6b-7f0a-4d35-9e4b-6d1c1f0b9a01';
+// Shaped as ListenBrainz answers: the release it names is a later compilation.
+const METADATA = {
+  [MBID]: {
+    artist: { name: 'Andy Gibb' },
+    recording: { name: 'I Just Want to Be Your Everything', first_release_date: '1977-04-01' },
+    release: { name: 'The Very Best of Andy Gibb', year: 2008 },
+    tag: { recording: [{ tag: 'pop', count: 4, genre_mbid: 'x' }] },
+  },
+} as unknown as LbRecordingMetadata;
 
-/** First-release years as MusicBrainz reports them for these recordings. */
-const FIRST_RELEASE: Record<string, number | null> = {
-  'eaaf5c69-b3f5-494f-bdb5-5bf0510a5cfc': 1976, // Hall & Oates, "Rich Girl"
-  '57151267-3479-4173-96d2-01761c0761b8': 1976, // Andrew Gold, "Lonely Boy"
-  'eb686af1-889a-4065-90b8-fec847e87a5e': 1982, // Michael McDonald, "I Keep Forgettin'"
-  'd111a0a8-02bc-4e50-8f83-c36862eb48f1': 2026, // Queen, "Takes 4 & 9", an outtake first out in 2026
-};
-
-function candidate(mbid: string, year: number | null): Candidate {
-  const real = REAL[mbid];
-  assert.ok(real, mbid);
+function context(): GatherContext {
   return {
-    artist: real.artist,
-    title: real.title,
-    album: null,
-    recordingMbid: mbid,
-    isrcs: [],
-    urlRels: [],
-    tags: real.tags,
-    year,
-    source: 'test',
+    lb: {
+      recordingMetadata: () => Promise.resolve(METADATA),
+      artistMetadata: () => Promise.resolve([]),
+    } as unknown as GatherContext['lb'],
+    mb: {} as GatherContext['mb'],
+    user: 'listener',
+    library: null,
+    warnings: [],
   };
 }
 
-test('only candidates whose genre hangs on an unsure year are asked about, then placed by it', async () => {
-  const asked: string[] = [];
-  const ctx = {
-    firstReleaseYears: async (mbids: string[]) => {
-      asked.push(...mbids);
-      return new Map(mbids.map((mbid) => [mbid, FIRST_RELEASE[mbid] ?? null]));
-    },
-  } as unknown as GatherContext;
-  const reissued = [
-    candidate('eaaf5c69-b3f5-494f-bdb5-5bf0510a5cfc', 1990),
-    candidate('57151267-3479-4173-96d2-01761c0761b8', 1996),
-    candidate('eb686af1-889a-4065-90b8-fec847e87a5e', 1990),
-  ];
-  const outtake = candidate('d111a0a8-02bc-4e50-8f83-c36862eb48f1', 2026);
-  // A year that already settles it, and a record whose genre no year changes.
-  const settled = { ...candidate('5458bd09-7cc8-4e88-a211-a6793dc543aa', 1975) };
-  const yearless = candidate('716f0fa1-c526-4995-a8ad-ff57c44bf9b1', 2016);
-  for (const c of reissued) {
-    assert.equal(candidateBucket(c), 'Pop', `${c.artist} before`);
-  }
-  const confirmed = await confirmYears(ctx, [...reissued, outtake, settled, yearless]);
-  assert.deepEqual(
-    asked.sort(),
-    [...reissued.map((c) => c.recordingMbid), outtake.recordingMbid].sort(),
-  );
-  assert.equal(confirmed, 4);
-  for (const c of reissued) {
-    assert.equal(candidateBucket(c), 'Classic Rock', `${c.artist} after`);
-  }
-  assert.equal(candidateBucket(outtake), 'Hard Rock');
-  assert.equal(candidateBucket(settled), 'Classic Rock');
-});
-
-test('a year that cannot be established leaves the claim unapplied', async () => {
-  const ctx = {
-    firstReleaseYears: async (mbids: string[]) => new Map(mbids.map((mbid) => [mbid, null])),
-  } as unknown as GatherContext;
-  const unknown = candidate('eaaf5c69-b3f5-494f-bdb5-5bf0510a5cfc', 1990);
-  await confirmYears(ctx, [unknown]);
-  assert.equal(unknown.firstReleaseYear ?? null, null);
-  assert.equal(candidateBucket(unknown), 'Pop');
+test('hydrating a candidate keeps the first-release year ListenBrainz reports', async () => {
+  const peer: Candidate = {
+    artist: 'Andy Gibb',
+    title: 'I Just Want to Be Your Everything',
+    album: null,
+    recordingMbid: MBID,
+    isrcs: [],
+    urlRels: [],
+    year: null,
+    source: 'peer-1',
+  };
+  const [hydrated] = await hydrate(context(), [peer]);
+  assert.equal(hydrated?.firstReleaseYear, 1977);
+  // So the year is known to be the song's, not "at most" a reissue's.
+  assert.deepEqual(candidateYears(hydrated as Candidate, [2008]), {
+    confirmed: 1977,
+    bound: 1977,
+    source: 'first release',
+  });
 });

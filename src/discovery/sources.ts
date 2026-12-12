@@ -261,7 +261,8 @@ export async function tracksForArtists(
 }
 
 /**
- * Adds url_rels, ISRCs, tags, album and year to every candidate that has a recording MBID.
+ * Adds url_rels, ISRCs, tags, album, year and first-release year to every candidate that has
+ * a recording MBID.
  * A candidate with no recording metadata but a known artist (a store track found through the
  * artist) gets the artist's curated tags, so its genre does not rest on the store's catch-all.
  */
@@ -300,6 +301,7 @@ export async function hydrate(ctx: GatherContext, candidates: Candidate[]): Prom
       urlRels: full?.urlRels ?? candidate.urlRels,
       tags: mergeTags(candidate.tags, entry.tag),
       year: candidate.year ?? full?.year ?? null,
+      firstReleaseYear: candidate.firstReleaseYear ?? full?.firstReleaseYear ?? null,
     };
   });
 }
