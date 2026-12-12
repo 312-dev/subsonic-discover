@@ -246,3 +246,31 @@ test('the playlist skips owned, heard or already-offered tracks and keeps the or
     candidates.slice(1, 3).map((c) => `tr-${c.title}`),
   );
 });
+
+test('a release whose track list cannot be read is passed over; a run of failures stops the list', async () => {
+  const week = eligibleReleases(RELEASES, { days: 7, minListens: 1 }, '2026-12-09');
+  const whole = await newReleaseCandidates(
+    week,
+    { days: 7, perArtist: 2 },
+    '2026-12-09',
+    releaseTracks,
+  );
+  const lost = week.find((release) => (TRACKS[release.release_mbid]?.tracks.length ?? 0) > 0);
+  assert.ok(lost, 'a release with tracks to lose');
+  const flaky = async (mbid: string) => {
+    if (mbid === lost.release_mbid) {
+      throw new Error('HTTP 503');
+    }
+    return releaseTracks(mbid);
+  };
+  const partial = await newReleaseCandidates(week, { days: 7, perArtist: 2 }, '2026-12-09', flaky);
+  assert.ok(partial.length > 0 && partial.length < whole.length, 'the other releases still serve');
+  // A server that answers nothing is not waited on release after release.
+  let asked = 0;
+  const down = async (): Promise<MbReleaseTrack[]> => {
+    asked += 1;
+    throw new Error('HTTP 503');
+  };
+  await assert.rejects(newReleaseCandidates(week, { days: 7, perArtist: 2 }, '2026-12-09', down));
+  assert.equal(asked, 3);
+});

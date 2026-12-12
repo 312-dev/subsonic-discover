@@ -33,6 +33,8 @@
  *   The per-artist cap covers both; a track offered before is not offered again, so the fill
  *   drains over the weeks. It needs the recent counts, so it waits while they are not ready.
  */
+import { isAbortError } from '../http.ts';
+import { logger } from '../log.ts';
 import { artistKeys, type ArtistListens } from '../sources/listen-index.ts';
 import type { LbFreshRelease } from '../sources/listenbrainz-types.ts';
 import type { MbReleaseTrack, MbWorkRecording } from '../sources/musicbrainz.ts';
@@ -251,9 +253,16 @@ export function workScreen(
   };
 }
 
+const log = logger('new-releases');
+
+/** Track lists that fail to read in a row before the upstream counts as down and the list fails. */
+const UNREAD_LIMIT = 3;
+
 /**
  * Candidates from the qualifying releases, at most `perArtist` per artist, in playlist
- * order. `releaseTracks` reads a release's track list (MusicBrainz, one request a second).
+ * order. `releaseTracks` reads a release's track list (MusicBrainz, one request a second);
+ * a release whose list cannot be read is passed over, and `UNREAD_LIMIT` failures in a row
+ * fail the call.
  * The releases of `fill` are from earlier in the year: a track first released before that
  * year is left out, as is the whole release when the user has heard any of its tracks, and
  * their candidates are marked `earlierRelease`. `screen` (see `workScreen`) checks each track
@@ -272,6 +281,7 @@ export async function newReleaseCandidates(
   const perArtist = new Map<string, number>();
   const out: Candidate[] = [];
   let filled = 0;
+  let unread = 0;
   for (const release of releases) {
     const artist = release.artist_mbids[0] ?? normalizeName(release.artist_credit_name);
     const room = options.perArtist - (perArtist.get(artist) ?? 0);
@@ -282,7 +292,22 @@ export async function newReleaseCandidates(
     if (earlier && filled >= (fill?.limit ?? Number.POSITIVE_INFINITY)) {
       continue;
     }
-    const all = await releaseTracks(release.release_mbid);
+    let all: MbReleaseTrack[];
+    try {
+      all = await releaseTracks(release.release_mbid);
+      unread = 0;
+    } catch (error) {
+      unread += 1;
+      if (isAbortError(error) || unread >= UNREAD_LIMIT) {
+        throw error;
+      }
+      log.warn('new release passed over: its track list could not be read', {
+        artist: release.artist_credit_name,
+        release: release.release_mbid,
+        error,
+      });
+      continue;
+    }
     if (
       earlier &&
       all.some((track) =>

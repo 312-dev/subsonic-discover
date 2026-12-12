@@ -270,7 +270,9 @@ by recent listens, then newest first, with the per-artist cap counted across bot
 release, one request a second. Track lists are read, best release first, only until the
 fill holds twice the tracks wanted, tracks offered before aside. The answers are kept (an
 artist's list for 28 days, a release for good, a track list for 30 days), so the first run
-after the setting takes a few minutes and later ones take seconds. A track offered once is not offered again, so the fill
+after the setting takes a few minutes and later ones take seconds. A MusicBrainz server
+error is waited out (2, 5, then 15 seconds); a release whose track list still cannot be read
+is passed over, and three in a row stop the list for that run. A track offered once is not offered again, so the fill
 drains over the weeks; the description adds "then releases from earlier this year you have
 not heard" whenever the list holds any. The fill needs the recent counts, so it waits while
 they are not ready. Fewer than `size` is still fine; with none, the playlist is left out that
