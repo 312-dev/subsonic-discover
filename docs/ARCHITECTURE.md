@@ -111,10 +111,12 @@ catch-up compares each schedule's last run with its most recent scheduled time.
    in `config.json` or the older settings, see docs/PLAYLISTS.md), Weekly Exploration and Earlier
    picks. Artist caps apply per playlist; no track appears in two playlists unless a genre
    playlist is defined as `shared`; a playlist that ends up empty is not published.
-   With `SD_AI_REVIEW=on`, the genre playlists are drafted 30 percent larger, and one request
-   to Claude (a strict `submit_verdicts` tool, web search optional) reviews the drafted
-   tracks not reviewed before; `applyReview` keeps, moves and drops by the verdicts and trims
-   each playlist to its size before Weekly Exploration and Earlier picks are built. The
+   A genre playlist with `eras` is filled era by era (`selectByEras`), then from any year.
+   With `SD_AI_REVIEW=on`, the genre playlists are drafted `SD_AI_REVIEW_DEPTH` (3) times
+   their size, and one request to Claude (a strict `submit_verdicts` tool, web search
+   optional) reviews and scores the fit of the drafted tracks not reviewed before for their
+   playlist; `applyReview` keeps, moves and drops by the verdicts and picks each playlist from
+   its best fits, within its eras, before Weekly Exploration and Earlier picks are built. The
    verdicts come back through a tool, not JSON output, because web search results always
    carry citations and the API refuses citations with `output_config.format`. A failure of
    any kind leaves the rules' placement. With `SD_AI_ENERGY_ORDER=on`, once every playlist is

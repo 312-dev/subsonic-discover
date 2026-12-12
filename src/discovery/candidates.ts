@@ -39,6 +39,8 @@ export interface Candidate {
    * Unlike `year`, never a reissue's.
    */
   firstReleaseYear?: number | null;
+  /** The recording's length in milliseconds, when MusicBrainz knows it. */
+  lengthMs?: number | null;
   /** A new release's date (YYYY-MM-DD), for the New Releases playlist. */
   releaseDate?: string;
   /** From New Releases' fill: released earlier in the year, not in the playlist's window. */
@@ -162,6 +164,7 @@ export function fromMetadata(
     tags: entry.tag,
     year: Number.isFinite(year) && year ? year : null,
     firstReleaseYear: first,
+    lengthMs: entry.recording.length ?? null,
     source,
   };
 }

@@ -129,6 +129,8 @@ playlist of one or more genres, or your top genres:
 | `name`        | `Discover: <genre>`                      | The playlist name clients show.                                                                      |
 | `id`          | `pl-` and the name in lower case, dashed | The id clients pin. "Discover: Hip Hop" is `pl-discover-hip-hop`. Keep it when renaming.             |
 | `years`       | any                                      | `{ "from": 1970, "to": 1979 }`, inclusive, either end optional. Tracks of unknown year are left out. |
+| `eras`        | none                                     | The mix of eras: see [Eras](#eras).                                                                  |
+| `brief`       | none                                     | What the list should feel like, in plain words, for the [AI review](#ai-review).                     |
 | `size`        | `SD_GENRE_PLAYLIST_SIZE` (20)            | Tracks wanted.                                                                                       |
 | `minTracks`   | `SD_GENRE_MIN_TRACKS` (15)               | Fewer than this and the playlist is not published that week.                                         |
 | `color`       | the template's palette                   | Cover colour, `#rrggbb`.                                                                             |
@@ -138,8 +140,43 @@ playlist of one or more genres, or your top genres:
 | `refresh`     | the global schedule                      | When it resets: `{ "day": "fri", "hour": 5 }`, `hour` optional. See [Reset days](#reset-days).       |
 | `energyOrder` | `true`                                   | `false` keeps the built order when `SD_AI_ENERGY_ORDER` orders playlists by energy.                  |
 
+Years are the year the song first came out, never a reissue's or a compilation's. When
+ListenBrainz does not report it for a recording, a candidate for a playlist with `years` or
+`eras` is looked up on MusicBrainz (once per recording, remembered); without an answer the
+earliest year seen anywhere is used. Recordings shorter than 75 seconds (skits, interludes,
+intros) are left out of genre playlists when MusicBrainz knows the length.
+
 `{ "auto": "topGenres", "count": 4 }` stands for your `count` most-listened genres, each its own
 playlist, skipping genres a fixed entry already covers; `size` and `minTracks` work as above.
+
+### Eras
+
+`eras` splits a playlist's places among ranges of first-release years:
+
+```json
+{
+  "genre": "Hip Hop",
+  "years": { "from": 1986 },
+  "eras": [
+    { "from": 2015, "share": 0.65 },
+    { "from": 1988, "to": 1999, "share": 0.2 }
+  ]
+}
+```
+
+| Key          | Meaning                                                                  |
+| ------------ | ------------------------------------------------------------------------ |
+| `from`, `to` | The era's years, inclusive, either end optional; eras must not overlap.  |
+| `share`      | Of the playlist's places, the part filled from this era first (0 to 1).  |
+| `max`        | Of the playlist's places, the most this era may take (0 to 1). Optional. |
+
+Each era needs `share`, `max` or both; the shares add up to 1 at most, and an era must lie in
+`years`. The playlist is filled era by era, each with its share of places (rounded) from its
+best candidates, then the places left from the best candidates of any year, skipping an era
+that has reached its `max`. An era the week's candidates cannot fill is widened by the
+playlist's lanes (below); if they cannot fill it either, its places go to other years, so a
+list is never short only because one era ran dry. With 20 places, `"share": 0.65` is 13 and
+`"max": 0.1` is 2.
 
 **Overlap.** Playlists are filled in the order listed, after Discover Weekly. A track that an
 earlier playlist took is not offered to a later one, so each track is in at most one genre
@@ -301,28 +338,35 @@ behave as before:
 
 ## AI review
 
-With `SD_AI_REVIEW=on` (see the README), the rules draft each genre playlist 30 percent larger
-than its `size`, and Claude reviews every drafted track in one request before anything is
-published. Its verdict on a track is one of:
+With `SD_AI_REVIEW=on` (see the README), the rules draft each genre playlist
+`SD_AI_REVIEW_DEPTH` (3) times its `size`, with its eras in the same proportions, and Claude
+reviews every drafted track in one request before anything is published. Its verdict on a
+track is one of:
 
 - **keep**: it belongs where the rules put it;
 - **move**: it belongs in another genre definition;
 - **drop**: it fits none of your playlists, is not the recording it claims to be (a cover or
-  karaoke version), or is holiday music.
+  karaoke version), is holiday music, is a radio standard nearly everyone has heard, is a skit
+  or interlude, is an alternate version (remaster, live, session, edit) of a well-known song,
+  or has the genre tag but misses the playlist's character.
 
-The verdicts are applied playlist by playlist, in definition order. A playlist keeps the
-tracks the review left in its genres (and any it had no verdict for), in the rules' order, up
-to its `size`; the extra 30 percent is there so a dropped track is replaced by one the review
-has already seen. Then it takes tracks moved to one of its genres from other playlists, when
-`SD_MAX_PER_ARTIST` allows and within its `years`. In a playlist already at its `size`, a moved
-track takes the place of the lowest-ranked track the playlist drafted itself. A track moved to
-a genre with no playlist (Metal, when you have no Metal playlist) is left out, as is a dropped
-track. A playlist that ends below its `minTracks` is not published. Tracks
-left out are free for Weekly Exploration and Earlier picks.
+With each verdict comes a fit from 1 to 10: how well the track serves the playlist, against its
+genres, `years`, `eras` and `brief`. The verdicts are applied playlist by playlist, in
+definition order. A playlist is picked from the tracks the review left in its genres (and any
+it had no verdict for, which rank as 5.5), best fit first and the rules' order between equals,
+as [Eras](#eras) describes, up to its `size` and `SD_MAX_PER_ARTIST`. Then it takes tracks
+moved to one of its genres from other playlists, when `SD_MAX_PER_ARTIST` allows, within its
+`years` and below its eras' `max`. In a playlist already at its `size`, a moved track takes
+the place of the lowest-ranked track the playlist drafted itself. A track moved to a genre
+with no playlist (Metal, when you have no Metal playlist) is left out, as is a dropped track.
+A playlist that ends below its `minTracks` is not published. Tracks left out are free for
+Weekly Exploration and Earlier picks.
 
 The request describes the genre definitions above, the era rules in plain words and your
-playlist names; a verdict is reused in later refreshes until any of these, or the model,
-changes. Discover Weekly and new releases lists are not reviewed.
+playlists with their genres, years, eras and briefs; a verdict is kept by recording and the
+playlist it was drafted into, and reused in later refreshes until any of these, or the model,
+changes (a new brief asks again about every track). Discover Weekly and new releases lists are
+not reviewed.
 
 ## Worked examples
 

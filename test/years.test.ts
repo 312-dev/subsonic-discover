@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { candidateYears, type Candidate } from '../src/discovery/candidates.ts';
-import { hydrate, type GatherContext } from '../src/discovery/sources.ts';
+import { confirmYears, hydrate, type GatherContext } from '../src/discovery/sources.ts';
 import type { LbRecordingMetadata } from '../src/sources/listenbrainz-types.ts';
 
 const MBID = '2e9a1a6b-7f0a-4d35-9e4b-6d1c1f0b9a01';
@@ -53,4 +53,42 @@ test('hydrating a candidate keeps the first-release year ListenBrainz reports', 
     bound: 1977,
     source: 'first release',
   });
+});
+
+test('a candidate for a playlist with years or eras is dated by its first release', async () => {
+  // A 1985 pop single that ListenBrainz knows only from a 2015 compilation: no claim hangs on
+  // its year, so without `yearMatters` it is not asked about and would pass "from 2000".
+  const single = (): Candidate => ({
+    artist: 'a-ha',
+    title: 'Take On Me',
+    album: 'Hits',
+    recordingMbid: MBID,
+    isrcs: [],
+    urlRels: [],
+    tags: { recording: [{ tag: 'synth-pop', count: 5, genre_mbid: 'g' }] },
+    year: 2015,
+    source: 'peer-1',
+  });
+  const asked: string[][] = [];
+  const ctx = (yearMatters?: GatherContext['yearMatters']): GatherContext => ({
+    ...context(),
+    firstReleaseYears: async (mbids) => {
+      asked.push(mbids);
+      return new Map(mbids.map((mbid) => [mbid, 1985]));
+    },
+    ...(yearMatters ? { yearMatters } : {}),
+  });
+  const plain = single();
+  assert.equal(await confirmYears(ctx(), [plain]), 0);
+  assert.equal(plain.firstReleaseYear, undefined);
+  const bound = single();
+  assert.equal(
+    await confirmYears(
+      ctx(() => true),
+      [bound],
+    ),
+    1,
+  );
+  assert.deepEqual(asked, [[MBID]]);
+  assert.equal(bound.firstReleaseYear, 1985);
 });

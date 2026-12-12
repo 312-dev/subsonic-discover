@@ -103,6 +103,11 @@ export interface GatherContext {
    * a refresh answers from its cache and MusicBrainz.
    */
   firstReleaseYears?: (mbids: string[]) => Promise<Map<string, number | null>>;
+  /**
+   * Whether a candidate's place hangs on its year beyond its genre: its genre has a playlist
+   * with `years` or `eras`. Such a candidate without a first-release year is asked about too.
+   */
+  yearMatters?: (candidate: Candidate) => boolean;
   mb: MusicBrainzClient;
   user: string;
   library: LibraryIndex | null;
@@ -261,8 +266,8 @@ export async function tracksForArtists(
 }
 
 /**
- * Adds url_rels, ISRCs, tags, album, year and first-release year to every candidate that has
- * a recording MBID.
+ * Adds url_rels, ISRCs, tags, album, year, first-release year and length to every candidate
+ * that has a recording MBID.
  * A candidate with no recording metadata but a known artist (a store track found through the
  * artist) gets the artist's curated tags, so its genre does not rest on the store's catch-all.
  */
@@ -302,6 +307,7 @@ export async function hydrate(ctx: GatherContext, candidates: Candidate[]): Prom
       tags: mergeTags(candidate.tags, entry.tag),
       year: candidate.year ?? full?.year ?? null,
       firstReleaseYear: candidate.firstReleaseYear ?? full?.firstReleaseYear ?? null,
+      lengthMs: candidate.lengthMs ?? full?.lengthMs ?? null,
     };
   });
 }
@@ -609,17 +615,20 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
 /**
  * Establishes the first-release year of each candidate whose genre depends on it: one with a
  * claim that could act on it ("hard rock before 1990") and no year that settles the claim (no
- * year, or only one that may be a reissue's). Only those are asked about. A candidate whose
- * year stays unknown keeps its leading genre: the claim is not applied. Returns how many
- * candidates were asked about.
+ * year, or only one that may be a reissue's). A candidate for a playlist with `years` or
+ * `eras` (`ctx.yearMatters`) and no first-release year is asked about too: a year seen on a
+ * reissue or a compilation is later than the song's. Only those are asked about. A candidate
+ * whose year stays unknown keeps its leading genre (the claim is not applied) and the
+ * earliest year seen. Returns how many candidates were asked about.
  */
 export async function confirmYears(ctx: GatherContext, candidates: Candidate[]): Promise<number> {
   const unsure = candidates.filter(
     (candidate) =>
       candidate.firstReleaseYear == null &&
       isMbid(candidate.recordingMbid) &&
-      decideBucket(candidate.tags, candidate.genre, candidateYears(candidate), ctx.vocabulary)
-        .yearUncertain,
+      (decideBucket(candidate.tags, candidate.genre, candidateYears(candidate), ctx.vocabulary)
+        .yearUncertain ||
+        ctx.yearMatters?.(candidate) === true),
   );
   if (unsure.length === 0 || !ctx.firstReleaseYears) {
     return 0;

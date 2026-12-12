@@ -124,6 +124,8 @@ export interface Config {
     webSearch: boolean;
     maxSearches: number;
     effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+    /** Times its size each genre playlist is drafted for the review to pick from. */
+    depth: number;
   };
   /**
    * The AI artist scout (see ai-scout.ts). Off unless SD_AI_SCOUT is on; model, effort, web
@@ -225,6 +227,7 @@ export const ENV_VARS = [
   'SD_AI_WEB_SEARCH',
   'SD_AI_MAX_SEARCHES',
   'SD_AI_EFFORT',
+  'SD_AI_REVIEW_DEPTH',
   'SD_AI_SCOUT',
   'SD_AI_SCOUT_ARTISTS',
   'SD_AI_ENERGY_ORDER',
@@ -832,6 +835,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       webSearch: read.bool('SD_AI_WEB_SEARCH', true),
       maxSearches: read.int('SD_AI_MAX_SEARCHES', 20, 0, 200),
       effort: aiEffort(read.string('SD_AI_EFFORT', 'medium')),
+      depth: read.int('SD_AI_REVIEW_DEPTH', 3, 1, 5),
     },
     aiScout: {
       enabled: read.bool('SD_AI_SCOUT', false),

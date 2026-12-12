@@ -41,7 +41,12 @@ import {
   EXPLORATION,
   type ReviewDraft,
 } from './discovery/build.ts';
-import { candidateKey, provenanceOf, type Candidate } from './discovery/candidates.ts';
+import {
+  candidateBucket,
+  candidateKey,
+  provenanceOf,
+  type Candidate,
+} from './discovery/candidates.ts';
 import { artistVariants, normalizeName } from './discovery/normalize.ts';
 import { expandGenre, userGenres, type UserGenres } from './discovery/genres.ts';
 import { hasHolidayTag, isExcludedAppleGenre, isHolidayAppleGenre } from './discovery/genre.ts';
@@ -485,11 +490,19 @@ function listenerPlaylists(config: Config, drafts: ReviewDraft[]): ListenerPlayl
   const byName = new Map<string, ListenerPlaylist>();
   for (const spec of config.genrePlaylists) {
     if (spec.kind === 'genre') {
-      byName.set(spec.name, { name: spec.name, genres: spec.genres });
+      byName.set(spec.name, {
+        name: spec.name,
+        genres: spec.genres,
+        years: spec.years,
+        ...(spec.eras ? { eras: spec.eras } : {}),
+        ...(spec.brief ? { brief: spec.brief } : {}),
+      });
     }
   }
   for (const { playlist } of drafts) {
-    byName.set(playlist.name, { name: playlist.name, genres: playlist.genres });
+    if (!byName.has(playlist.name)) {
+      byName.set(playlist.name, { name: playlist.name, genres: playlist.genres });
+    }
   }
   return [...byName.values()];
 }
@@ -950,9 +963,19 @@ export class RefreshJob {
         );
     const depth = laneDepth(slots, config.laneDepth);
     log.info('lane depth', { slots, ...depth });
+    // Genres with a playlist that has `years` or `eras`: their candidates need the song's year.
+    const yearBound = new Set(
+      config.genrePlaylists.flatMap((spec) =>
+        spec.kind === 'genre' && (spec.years || spec.eras) ? spec.genres : [],
+      ),
+    );
     const ctx: GatherContext = {
       depth,
       vocabulary: config.vocabulary,
+      yearMatters: (candidate) => {
+        const bucket = candidateBucket(candidate, config.vocabulary);
+        return bucket !== null && yearBound.has(bucket);
+      },
       firstReleaseYears: (mbids) => firstReleaseYears(db, services.mb, mbids),
       lb: services.lb,
       mb: services.mb,
@@ -1197,6 +1220,7 @@ export class RefreshJob {
         ? {
             review: (drafts: ReviewDraft[]) =>
               reviewer.review(drafts, listenerPlaylists(config, drafts)),
+            reviewDepth: config.aiReview.depth,
           }
         : {}),
       carried: { playlists: previous?.playlists ?? [], tracks: carriedTracks },

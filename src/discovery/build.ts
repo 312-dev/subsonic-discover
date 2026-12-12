@@ -61,6 +61,12 @@ export type GenrePlaylistSpec = (
       seeds: number;
       /** Whether ListenBrainz tag radio may fill what the personal lanes leave. */
       tagRadio: boolean;
+      /**
+       * The mix of eras, by first-release year (see `selectByEras`); none: any year in `years`.
+       */
+      eras?: Era[];
+      /** What the list should feel like, in plain words, for the AI review. */
+      brief?: string;
     }
   | { kind: 'auto'; count: number; size: number; minTracks: number }
   | {
@@ -91,6 +97,84 @@ export type GenrePlaylistSpec = (
   energyOrder?: boolean;
 };
 
+/**
+ * A share of a genre playlist for an era of first-release years, inclusive, either end open.
+ * `share` of the playlist's places is filled from the era first; `max`, when set, is the most
+ * of its places the era may take. Both are fractions of the size (0.75 of 20 is 15).
+ */
+export interface Era {
+  from: number | null;
+  to: number | null;
+  share: number;
+  max: number | null;
+}
+
+/** Whether a year is in an era; an unknown year is in none. */
+export function inEra(year: number | null, era: Pick<Era, 'from' | 'to'>): boolean {
+  return (
+    year !== null && (era.from === null || year >= era.from) && (era.to === null || year <= era.to)
+  );
+}
+
+/** Places an era must fill and may take, in a list of `size` places. */
+export function eraPlaces(era: Era, size: number): { target: number; cap: number } {
+  return {
+    target: Math.round(era.share * size),
+    cap:
+      era.max === null ? size : Math.max(Math.round(era.share * size), Math.floor(era.max * size)),
+  };
+}
+
+/**
+ * Picks `size` items from `items` (best first) honouring the eras and the artist cap: first
+ * each era's target from the best of that era, then the rest from the best of what is left,
+ * leaving out an era that has reached its `max`. An item of no era (unknown year, or a year no
+ * era covers) fills only the rest. Returns the picks in the order of `items`.
+ */
+export function selectByEras<T>(
+  items: T[],
+  size: number,
+  eras: Era[],
+  yearOf: (item: T) => number | null,
+  artistOf: (item: T) => string,
+  maxPerArtist: number,
+): T[] {
+  const eraOf = (item: T) => eras.findIndex((era) => inEra(yearOf(item), era));
+  const places = eras.map((era) => eraPlaces(era, size));
+  const counts = eras.map(() => 0);
+  const perArtist = new Map<string, number>();
+  const picked = new Set<T>();
+  const take = (item: T, era: number) => {
+    picked.add(item);
+    perArtist.set(artistOf(item), (perArtist.get(artistOf(item)) ?? 0) + 1);
+    if (era >= 0) {
+      counts[era] = (counts[era] ?? 0) + 1;
+    }
+  };
+  const free = (item: T) =>
+    !picked.has(item) && (perArtist.get(artistOf(item)) ?? 0) < maxPerArtist;
+  for (const [index, place] of places.entries()) {
+    for (const item of items) {
+      if ((counts[index] ?? 0) >= place.target || picked.size >= size) {
+        break;
+      }
+      if (free(item) && eraOf(item) === index) {
+        take(item, index);
+      }
+    }
+  }
+  for (const item of items) {
+    if (picked.size >= size) {
+      break;
+    }
+    const era = eraOf(item);
+    if (free(item) && (era < 0 || (counts[era] ?? 0) < (places[era]?.cap ?? size))) {
+      take(item, era);
+    }
+  }
+  return items.filter((item) => picked.has(item));
+}
+
 export interface BuildOptions {
   playlistSize: number;
   maxPerArtist: number;
@@ -101,15 +185,28 @@ export interface BuildOptions {
 }
 
 /**
- * With a review, each genre playlist is drafted this much larger than its size, so tracks the
- * review moves or drops are replaced from tracks it has already seen, in one request.
+ * With a review, each genre playlist is drafted this many times its size (SD_AI_REVIEW_DEPTH),
+ * and the review's fit scores pick the playlist from the draft (see `applyReview`).
  */
-export const REVIEW_MARGIN = 0.3;
+export const REVIEW_DEPTH = 3;
+
+/**
+ * Genre playlists leave out recordings shorter than this (skits, interludes, intros) when
+ * MusicBrainz knows the length.
+ */
+export const MIN_LENGTH_MS = 75_000;
 
 /** A genre playlist track the rules drafted, as sent for review. */
 export interface ReviewDraft {
   trackId: string;
-  playlist: { id: string; name: string; genres: string[] };
+  playlist: {
+    id: string;
+    name: string;
+    genres: string[];
+    years?: { from: number | null; to: number | null } | null;
+    eras?: Era[];
+    brief?: string;
+  };
   /** The bucket the rules drafted it under. */
   bucket: string;
   track: Track;
@@ -124,6 +221,11 @@ export interface ReviewVerdict {
   action: 'keep' | 'move' | 'drop';
   reason: string;
   confidence: 'high' | 'medium' | 'low';
+  /**
+   * How well it serves the playlist it would be in, its brief and character, from 1 to 10;
+   * null when the verdict has none (a drop, or one cached before fit scores).
+   */
+  fit: number | null;
   /** True when the verdict came from an earlier refresh's review. */
   cached: boolean;
 }
@@ -145,6 +247,7 @@ export interface ReviewSummary {
     action: ReviewVerdict['action'];
     reason: string;
     confidence: ReviewVerdict['confidence'];
+    fit: ReviewVerdict['fit'];
     cached: boolean;
   }>;
 }
@@ -199,6 +302,8 @@ export interface BuildInput {
    * has no verdict for keeps the rules' placement. Not given, the rules decide alone.
    */
   review?: (drafts: ReviewDraft[]) => Promise<Map<string, ReviewVerdict>>;
+  /** Times its size each genre playlist is drafted for the review; `REVIEW_DEPTH` when not given. */
+  reviewDepth?: number;
   options: BuildOptions;
 }
 
@@ -269,9 +374,12 @@ function inYears(year: number | null, years: GenreEntry['years']): boolean {
 
 /**
  * Fills one genre playlist, topping up from the genres' expansion when the candidates run
- * short. Returns null, releasing its tracks, when it ends below `minTracks`. A shared
- * playlist picks with a copy of the picker, so it may take tracks earlier playlists hold and
- * leaves its own picks free for later ones.
+ * short. With `eras`, each era's share is filled first from the best candidates of that era,
+ * then the rest from the best of all, an era at its `max` left out (see `selectByEras`); an
+ * era still short after the week's candidates is topped up from the expansion as well.
+ * Returns null, releasing its tracks, when it ends below `minTracks`. A shared playlist picks
+ * with a copy of the picker, so it may take tracks earlier playlists hold and leaves its own
+ * picks free for later ones.
  */
 async function makeGenrePlaylist(
   spec: GenreEntry,
@@ -292,34 +400,97 @@ async function makeGenrePlaylist(
     return (
       bucket !== null &&
       spec.genres.includes(bucket) &&
-      inYears(yearOf(candidate, input), spec.years)
+      inYears(yearOf(candidate, input), spec.years) &&
+      !((candidate.lengthMs ?? MIN_LENGTH_MS) < MIN_LENGTH_MS)
     );
   };
   const label = spec.genres.length === 1 ? spec.genres[0] : undefined;
   const { maxPerArtist } = input.options;
-  // A review trims the draft back to `size` (see `applyReview`).
-  const draftSize = input.review ? Math.ceil(spec.size * (1 + REVIEW_MARGIN)) : spec.size;
-  let tracks = await fill(
-    own,
+  // A review picks the playlist from a larger draft (see `applyReview`).
+  const draftSize = input.review
+    ? Math.ceil(spec.size * (input.reviewDepth ?? REVIEW_DEPTH))
+    : spec.size;
+  const eras = spec.eras ?? [];
+  const places = eras.map((era) => eraPlaces(era, draftSize));
+  const counts = eras.map(() => 0);
+  const eraOf = (candidate: Candidate) =>
+    eras.findIndex((era) => inEra(yearOf(candidate, input), era));
+  const counted = (candidate: Candidate) => {
+    const era = eraOf(candidate);
+    if (era >= 0) {
+      counts[era] = (counts[era] ?? 0) + 1;
+    }
+  };
+  const perArtist = new Map<string, number>();
+  const rank = new Map<Candidate, number>();
+  const seen: Candidate[] = [];
+  let tracks: Track[] = [];
+  const topUp = async (pool: Candidate[], bucket: string | undefined, limit: number) => {
+    if (tracks.length < limit) {
+      tracks = tracks.concat(
+        await fill(own, pool, limit - tracks.length, maxPerArtist, input, bucket, {
+          perArtist,
+          admit: (candidate) => {
+            const era = eraOf(candidate);
+            return era < 0 || (counts[era] ?? 0) < (places[era]?.cap ?? draftSize);
+          },
+          picked: counted,
+        }),
+      );
+    }
+  };
+  /** Places held back for eras short of their share, which the expansion may still fill. */
+  const owed = () =>
+    places.reduce((sum, place, index) => sum + Math.max(0, place.target - (counts[index] ?? 0)), 0);
+  const draft = async (pool: Candidate[], bucket: string | undefined) => {
+    for (const candidate of pool) {
+      if (!rank.has(candidate)) {
+        rank.set(candidate, rank.size);
+        seen.push(candidate);
+      }
+    }
+    for (const [index, place] of places.entries()) {
+      const room = Math.min(place.target - (counts[index] ?? 0), draftSize - tracks.length);
+      if (room > 0) {
+        tracks = tracks.concat(
+          await fill(own, pool, room, maxPerArtist, input, bucket, {
+            perArtist,
+            admit: (candidate) => eraOf(candidate) === index,
+            picked: counted,
+          }),
+        );
+      }
+    }
+    await topUp(pool, bucket, draftSize - owed());
+  };
+  const short = () => tracks.length < draftSize || owed() > 0;
+  await draft(
     input.candidates.filter(
       (candidate) => !own.usedKeys.has(candidateKey(candidate)) && wanted(candidate),
     ),
-    draftSize,
-    maxPerArtist,
-    input,
     label,
   );
   for (const genre of spec.genres) {
-    if (tracks.length >= draftSize) {
+    if (!short()) {
       break;
     }
     const extra = (
       await input.expandGenre(genre, { seeds: spec.seeds, tagRadio: spec.tagRadio })
-    ).filter((candidate) => inYears(yearOf(candidate, input), spec.years));
-    tracks = tracks.concat(
-      await fill(own, extra, draftSize - tracks.length, maxPerArtist, input, genre),
+    ).filter(
+      (candidate) =>
+        inYears(yearOf(candidate, input), spec.years) &&
+        !((candidate.lengthMs ?? MIN_LENGTH_MS) < MIN_LENGTH_MS),
     );
+    await draft(extra, genre);
   }
+  // An era nothing could fill gives its places to the rest, so the list is not short for it.
+  await topUp(seen, label, draftSize);
+  // Best first, as the candidates were ranked, whichever era filled them.
+  const rankOf = (track: Track) => {
+    const candidate = own.candidates.get(track.id);
+    return candidate ? (rank.get(candidate) ?? rank.size) : rank.size;
+  };
+  tracks.sort((a, b) => rankOf(a) - rankOf(b));
   if (tracks.length < spec.minTracks) {
     // Not enough for a playlist; release the tracks for later ones.
     for (const track of tracks) {
@@ -356,14 +527,18 @@ function artistOf(picker: Picker, id: string): string {
   return key.split('|')[0] ?? '';
 }
 
+/** A track without a fit score ranks as the middle of the 1 to 10 scale. */
+const UNSCORED_FIT = 5.5;
+
 /**
- * Sends the drafted genre playlists for review and applies the verdicts. A playlist keeps
- * the tracks the review leaves in its genres (or has no verdict for), in the rules' order, up
- * to its size; then it takes tracks the review moved to one of its genres from other
- * playlists, when the artist cap and its `years` allow. In a full playlist a moved track takes
- * the place of the lowest-ranked track the playlist drafted itself. A track moved to a genre
- * with no playlist is left out, as is a dropped one. A playlist that ends below
- * its `minTracks` is not published. Tracks left out are released for the playlists after.
+ * Sends the drafted genre playlists for review and applies the verdicts. Each playlist is
+ * picked from the tracks the review leaves in its genres (or has no verdict for), best fit
+ * first (the rules' order between equals), honouring its eras and the artist cap, up to its
+ * size (`selectByEras`). Then it takes tracks the review moved to one of its genres from other
+ * playlists, when the artist cap, its `years` and its eras' `max` allow. In a full playlist a
+ * moved track takes the place of the lowest-ranked track the playlist drafted itself. A track
+ * moved to a genre with no playlist is left out, as is a dropped one. A playlist that ends
+ * below its `minTracks` is not published. Tracks left out are released for the playlists after.
  */
 async function applyReview(
   drafted: Drafted[],
@@ -389,7 +564,14 @@ async function applyReview(
       return [
         {
           trackId,
-          playlist: { id: playlist.id, name: playlist.name, genres: spec.genres },
+          playlist: {
+            id: playlist.id,
+            name: playlist.name,
+            genres: spec.genres,
+            years: spec.years,
+            ...(spec.eras ? { eras: spec.eras } : {}),
+            ...(spec.brief ? { brief: spec.brief } : {}),
+          },
           bucket: track.bucket ?? spec.genres[0] ?? '',
           track,
           candidate,
@@ -405,6 +587,11 @@ async function applyReview(
   }
   const verdicts = await input.review(drafts).catch(() => new Map<string, ReviewVerdict>());
   const { maxPerArtist } = input.options;
+  const yearOfId = (id: string): number | null => {
+    const candidate = picker.candidates.get(id);
+    const track = picker.tracks.get(id);
+    return candidate ? yearOf(candidate, input, track) : (track?.year ?? null);
+  };
   const final = new Map<string, string[]>();
   const movers: Array<{ id: string; bucket: string }> = [];
   for (const { playlist, spec } of drafted) {
@@ -417,7 +604,22 @@ async function applyReview(
         movers.push({ id, bucket: verdict.bucket });
       }
     }
-    final.set(playlist.id, keep.slice(0, spec.size));
+    const fit = (id: string) => verdicts.get(id)?.fit ?? UNSCORED_FIT;
+    const ranked = keep
+      .map((id, index) => ({ id, index }))
+      .sort((a, b) => fit(b.id) - fit(a.id) || a.index - b.index)
+      .map((entry) => entry.id);
+    final.set(
+      playlist.id,
+      selectByEras(
+        ranked,
+        spec.size,
+        spec.eras ?? [],
+        yearOfId,
+        (id) => artistOf(picker, id),
+        maxPerArtist,
+      ),
+    );
   }
   const movedTo = new Map<string, string>();
   for (const { id, bucket } of movers) {
@@ -425,13 +627,20 @@ async function applyReview(
     const list = target ? final.get(target.playlist.id) : undefined;
     const track = picker.tracks.get(id);
     const artist = artistOf(picker, id);
+    const eras = target?.spec.eras ?? [];
+    const era = eras.findIndex((entry) => inEra(yearOfId(id), entry));
+    const eraFull =
+      era >= 0 &&
+      (list ?? []).filter((other) => inEra(yearOfId(other), eras[era] as Era)).length >=
+        eraPlaces(eras[era] as Era, target?.spec.size ?? 0).cap;
     if (
       target &&
       list &&
       track &&
       !list.includes(id) &&
+      !eraFull &&
       list.filter((other) => artistOf(picker, other) === artist).length < maxPerArtist &&
-      inYears(track.year, target.spec.years)
+      inYears(yearOfId(id), target.spec.years)
     ) {
       if (list.length >= target.spec.size) {
         // Full: the review placed this track here by name, which outweighs the rules' lowest
@@ -477,6 +686,7 @@ async function applyReview(
       action: verdict.action,
       reason: verdict.reason,
       confidence: verdict.confidence,
+      fit: verdict.fit,
       cached: verdict.cached,
     });
   }
@@ -492,9 +702,20 @@ async function applyReview(
   return summary;
 }
 
+/** What one playlist's fills share: artist counts, and which candidates a fill may take. */
+interface FillGate {
+  /** Artist counts across the fills of one playlist. */
+  perArtist?: Map<string, number>;
+  /** False passes a candidate over without resolving it (another era's, a full era's). */
+  admit?: (candidate: Candidate) => boolean;
+  /** Hears each candidate picked. */
+  picked?: (candidate: Candidate) => void;
+}
+
 /**
  * Resolves candidates in order until `limit` tracks are collected, keeping at most
- * `maxPerArtist` per artist. Candidates skipped for artist diversity are not resolved.
+ * `maxPerArtist` per artist. Candidates skipped for artist diversity, or not admitted by the
+ * gate, are not resolved.
  */
 async function fill(
   picker: Picker,
@@ -503,8 +724,9 @@ async function fill(
   maxPerArtist: number,
   input: BuildInput,
   wantBucket?: string,
+  gate: FillGate = {},
 ): Promise<Track[]> {
-  const perArtist = new Map<string, number>();
+  const perArtist = gate.perArtist ?? new Map<string, number>();
   const picked: Track[] = [];
   const passOver = (candidate: Candidate, reason: string) => {
     const key = `${provenanceOf(candidate.source)}: ${reason}`;
@@ -513,6 +735,9 @@ async function fill(
   for (const candidate of candidates) {
     if (picked.length >= limit) {
       break;
+    }
+    if (gate.admit && !gate.admit(candidate)) {
+      continue;
     }
     const key = candidateKey(candidate);
     if (picker.usedKeys.has(key)) {
@@ -543,6 +768,7 @@ async function fill(
     picker.candidateKeys.set(track.id, key);
     picker.candidates.set(track.id, candidate);
     perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1);
+    gate.picked?.(candidate);
     picker.tracks.set(track.id, {
       ...track,
       bucket: wantBucket ?? bucketFor(candidate, input, track),

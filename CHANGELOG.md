@@ -8,6 +8,16 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- Era mixes for genre playlists (`eras`): each era's share of places is filled from its best
+  candidates first, the rest from any year, with an optional `max` per era. Years are the
+  song's first release; a candidate for a playlist with `years` or `eras` is dated on
+  MusicBrainz when ListenBrainz does not report it.
+- A `brief` per genre playlist for the AI review, which now drafts each playlist
+  `SD_AI_REVIEW_DEPTH` (3) times its size, scores each track's fit from 1 to 10 and picks the
+  best fits; it also drops radio standards, skits, alternate versions of well-known songs and
+  tracks that miss the playlist's character.
+- Genre playlists leave out recordings shorter than 75 seconds.
+
 - Deezer lanes (`SD_DEEZER_LANE`, off by default): the Deezer artist radio of the artists you
   played most in the last year, and the top tracks of related artists you have never played,
   each with its ISRC and Deezer link. Deezer requests keep to 40 per 5 seconds and wait out a
@@ -43,6 +53,8 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- Candidates hydrated from ListenBrainz metadata keep the first-release year it reports, so the
+  AI review sees it as the song's year and MusicBrainz is not asked for it again.
 - New releases: a reissue that MusicBrainz files under a new recording is left out when an
   artist of the release recorded the same song before (J.J. Cale's "Roll On"), and a new
   recording of a Christmas song is left out when only its MusicBrainz work is filed as holiday

@@ -10,6 +10,10 @@
  *
  * or the user's top genres, each its own playlist: { "auto": "topGenres", "count": 4 }.
  *
+ * A genre entry may mix eras, by first-release year: "eras": [{ "from": 2020, "share": 0.75 },
+ * { "to": 1999, "max": 0.1 }] (see `selectByEras` in build.ts), and describe the list for the
+ * AI review: "brief": "bright, current, hooks first".
+ *
  * Any entry may keep its built order when SD_AI_ENERGY_ORDER orders playlists by energy:
  * "energyOrder": false (for an "auto" entry, every playlist it makes).
  *
@@ -20,7 +24,7 @@
  * in lower case with dashes, so "Discover: Hip Hop" is "pl-discover-hip-hop", the id clients
  * have pinned. Size and minimum default to SD_GENRE_PLAYLIST_SIZE and SD_GENRE_MIN_TRACKS.
  */
-import { genrePlaylistId, genrePlaylistName, type GenrePlaylistSpec } from './build.ts';
+import { genrePlaylistId, genrePlaylistName, type Era, type GenrePlaylistSpec } from './build.ts';
 import { findBucket } from './genre.ts';
 import { parseScheduleDay } from '../scheduler.ts';
 import type { Vocabulary } from './vocabulary.ts';
@@ -47,6 +51,8 @@ const KEYS = new Set([
   'tagRadio',
   'refresh',
   'energyOrder',
+  'eras',
+  'brief',
 ]);
 
 /** `"refresh": { "day": "fri", "hour": 5 }`, the hour optional; undefined when not given. */
@@ -113,12 +119,12 @@ function count(
 /** The most days of fresh releases ListenBrainz serves; a longer request is refused. */
 const FRESH_RELEASE_DAYS = 90;
 
-function year(value: unknown, where: string, key: string): number | null {
+function year(value: unknown, where: string, key: string, prefix = 'years.'): number | null {
   if (value === undefined || value === null) {
     return null;
   }
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1000 || value > 3000) {
-    throw new PlaylistSpecError(`${where}: "years.${key}" must be a year`);
+    throw new PlaylistSpecError(`${where}: "${prefix}${key}" must be a year`);
   }
   return value;
 }
@@ -242,6 +248,13 @@ function parseEntry(
   ) {
     throw new PlaylistSpecError(`${label}: "color" must be #rrggbb`);
   }
+  const eras = record.eras === undefined ? undefined : parseEras(record.eras, label, years);
+  if (
+    record.brief !== undefined &&
+    (typeof record.brief !== 'string' || !record.brief.trim() || record.brief.length > 500)
+  ) {
+    throw new PlaylistSpecError(`${label}: "brief" must be text of at most 500 characters`);
+  }
   for (const key of ['shared', 'tagRadio'] as const) {
     if (record[key] !== undefined && typeof record[key] !== 'boolean') {
       throw new PlaylistSpecError(`${label}: "${key}" must be true or false`);
@@ -259,9 +272,87 @@ function parseEntry(
     color: (record.color as string | undefined) ?? null,
     seeds: count(record.seeds, label, 'seeds', 5, 0),
     tagRadio: record.tagRadio !== false,
+    ...(eras ? { eras } : {}),
+    ...(record.brief !== undefined ? { brief: (record.brief as string).trim() } : {}),
     ...withRefresh(parseRefresh(record.refresh, label)),
     ...withEnergyOrder(record.energyOrder, label),
   };
+}
+
+/** A fraction from 0 to 1, or null when not given. */
+function fraction(value: unknown, where: string): number | null {
+  if (value === undefined) {
+    return null;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
+    throw new PlaylistSpecError(`${where} must be a number from 0 to 1`);
+  }
+  return value;
+}
+
+/**
+ * `"eras": [{ "from": 2020, "share": 0.75 }, { "to": 1999, "max": 0.1 }]`: year ranges (either
+ * end open) that do not overlap and lie inside `years`, each with a `share` to fill first, a
+ * `max` it may take, or both, as fractions of the size; the shares add up to 1 at most.
+ */
+function parseEras(
+  value: unknown,
+  label: string,
+  years: { from: number | null; to: number | null } | null,
+): Era[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new PlaylistSpecError(`${label}: "eras" must be a list of { "from", "to", "share" }`);
+  }
+  const eras = value.map((entry, index): Era => {
+    const where = `${label}: eras[${index}]`;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new PlaylistSpecError(`${where} must be an object`);
+    }
+    const record = entry as Record<string, unknown>;
+    for (const key of Object.keys(record)) {
+      if (!['from', 'to', 'share', 'max'].includes(key)) {
+        throw new PlaylistSpecError(`${where}: "${key}" is not an era setting`);
+      }
+    }
+    const from = year(record.from, where, 'from', '');
+    const to = year(record.to, where, 'to', '');
+    if (from === null && to === null) {
+      throw new PlaylistSpecError(`${where} needs "from", "to" or both`);
+    }
+    if (from !== null && to !== null && from > to) {
+      throw new PlaylistSpecError(`${where} ends before it starts`);
+    }
+    const share = fraction(record.share, `${where}: "share"`);
+    const max = fraction(record.max, `${where}: "max"`);
+    if (share === null && max === null) {
+      throw new PlaylistSpecError(`${where} needs "share", "max" or both`);
+    }
+    if (share !== null && max !== null && max < share) {
+      throw new PlaylistSpecError(`${where}: "max" is below its "share"`);
+    }
+    if (
+      years &&
+      ((years.from !== null && (to ?? Number.POSITIVE_INFINITY) < years.from) ||
+        (years.to !== null && (from ?? Number.NEGATIVE_INFINITY) > years.to))
+    ) {
+      throw new PlaylistSpecError(`${where} lies outside "years"`);
+    }
+    return { from, to, share: share ?? 0, max };
+  });
+  const total = eras.reduce((sum, era) => sum + era.share, 0);
+  if (total > 1 + 1e-9) {
+    throw new PlaylistSpecError(`${label}: the eras' shares add up to more than 1`);
+  }
+  for (const [index, era] of eras.entries()) {
+    for (const other of eras.slice(index + 1)) {
+      const start = Math.max(era.from ?? -Infinity, other.from ?? -Infinity);
+      const end = Math.min(era.to ?? Infinity, other.to ?? Infinity);
+      if (start <= end) {
+        throw new PlaylistSpecError(`${label}: eras overlap`);
+      }
+    }
+  }
+  return eras;
 }
 
 /** `"energyOrder": false` opts a playlist out of the energy order; true is the default. */

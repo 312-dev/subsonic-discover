@@ -1,6 +1,6 @@
 /**
  * The AI review of the genre playlists, with a fake client: no network, no key. The build's
- * side (keep, move, drop, the margin, the artist cap) is tested through `buildPlaylists` with
+ * side (keep, move, drop, the draft depth, the artist cap) is tested through `buildPlaylists` with
  * a review function; the reviewer's side (cache, request, paused turns, failures) through
  * `AiReviewer`; and both together through a refresh against the fake world.
  */
@@ -94,7 +94,13 @@ function reviewFrom(verdicts: Verdicts, seen: ReviewDraft[][] = []) {
     for (const draft of drafts) {
       const verdict = verdicts[draft.trackId];
       if (verdict) {
-        out.set(draft.trackId, { ...verdict, reason: 'test', confidence: 'high', cached: false });
+        out.set(draft.trackId, {
+          fit: null,
+          ...verdict,
+          reason: 'test',
+          confidence: 'high',
+          cached: false,
+        });
       }
     }
     return out;
@@ -152,9 +158,9 @@ test('a dropped track is replaced from the reviewed margin', async () => {
   const { lists, result } = await build(rock, [playlist('Rock')], {
     review: reviewFrom({ [idOf('R1', 'song')]: { action: 'drop', bucket: null } }, seen),
   });
-  // Size 3 drafts 4 (30 percent more), all sent in one review.
+  // Size 3 drafts up to 9 (three times its size): all five rock tracks, in one review.
   assert.equal(seen.length, 1);
-  assert.equal(seen[0]?.length, 4);
+  assert.equal(seen[0]?.length, 5);
   assert.deepEqual(
     lists.get('pl-discover-rock'),
     ['R2', 'R3', 'R4'].map((a) => idOf(a, 'song')),
@@ -324,6 +330,8 @@ test('the request: the rules first and cached, the tracks last, strict verdicts,
     action: 'move',
     reason: 'a pop song',
     confidence: 'high',
+    // The answer gave no fit.
+    fit: null,
     cached: false,
   });
   const [request] = requests;
@@ -346,10 +354,12 @@ test('the request: the rules first and cached, the tracks last, strict verdicts,
   // Only track metadata: these keys and nothing else.
   const line = JSON.parse(String(request.messages[0]?.content).split('\n')[1] ?? '{}');
   assert.deepEqual(Object.keys(line).sort(), [
+    'album',
     'artist',
     'id',
     'playlist',
     'rules',
+    'seconds',
     'tags',
     'title',
     'year',

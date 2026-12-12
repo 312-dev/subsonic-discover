@@ -1,13 +1,16 @@
 /**
- * The optional AI review of the genre playlists (SD_AI_REVIEW): after the rules have drafted
- * them, Claude checks every drafted track once per refresh and says whether it belongs where
- * it was drafted, in another genre, or in none of the listener's playlists. The build then
- * applies the verdicts (`applyReview` in discovery/build.ts).
+ * The optional AI review of the genre playlists (SD_AI_REVIEW): the rules draft each genre
+ * playlist several times its size (SD_AI_REVIEW_DEPTH), and Claude checks every drafted track
+ * once per refresh: whether it belongs where it was drafted, in another genre, or in none of
+ * the listener's playlists, and how well it fits the playlist (1 to 10) against its genres,
+ * years, eras and `brief`. The build then picks each playlist from the best fits
+ * (`applyReview` in discovery/build.ts).
  *
  * One request per refresh. Tracks reviewed in an earlier refresh are not sent again: verdicts
- * are cached in `ai_verdicts` by recording, by a hash of the genre rules and playlists the
- * request described, and by model, so a change to either asks again. Only track metadata is
- * sent: artist, title, year, genre tags and the rules' decision, never the user's name,
+ * are cached in `ai_verdicts` by recording and the playlist it was drafted into, by a hash of
+ * the genre rules and playlists the request described (briefs, years and eras included), and
+ * by model, so a change to any of them asks again. Only track metadata is sent: artist,
+ * title, album, year, length, genre tags and the rules' decision, never the user's name,
  * listening or library.
  *
  * The verdicts come back through a strict client tool, `submit_verdicts`, rather than JSON
@@ -23,7 +26,7 @@ import { createHash } from 'node:crypto';
 import type Anthropic from '@anthropic-ai/sdk';
 
 import type { Db } from './db.ts';
-import type { ReviewDraft, ReviewVerdict } from './discovery/build.ts';
+import type { Era, ReviewDraft, ReviewVerdict } from './discovery/build.ts';
 import { decideBucket, type Tag, type TagScopes } from './discovery/genre.ts';
 import type { Vocabulary } from './discovery/vocabulary.ts';
 import { logger } from './log.ts';
@@ -31,7 +34,7 @@ import { logger } from './log.ts';
 const log = logger('ai-review');
 
 /** Changing the instructions below changes this, so earlier verdicts are not reused. */
-const PROMPT_VERSION = 1;
+const PROMPT_VERSION = 2;
 /** Resumes of a paused server-tool turn before the review gives up. */
 export const MAX_RESUMES = 5;
 const MAX_TOKENS = 64_000;
@@ -61,14 +64,27 @@ export interface ReviewClient {
 export interface ListenerPlaylist {
   name: string;
   genres: string[];
+  years?: { from: number | null; to: number | null } | null;
+  eras?: Era[];
+  /** What the list should feel like, in the listener's words. */
+  brief?: string;
 }
 
-const INSTRUCTIONS = `You check a listener's genre playlists before they are published. Each is a weekly playlist of 30 second previews of songs the listener has not heard. A rules engine drafted them from crowd-sourced genre tags (MusicBrainz, through ListenBrainz). The goal: every playlist should feel right to a listener who knows the genre.
+const INSTRUCTIONS = `You check a listener's genre playlists before they are published. Each is a weekly playlist of 30 second previews of songs the listener has not heard. A rules engine drafted them from crowd-sourced genre tags (MusicBrainz, through ListenBrainz), several times more tracks than each playlist holds, and the best fits you score are published. The goal: every playlist should feel right to a listener who knows the genre, and like discovery.
 
 For each track decide one of:
 - keep: it belongs in the playlist it was drafted into.
 - move: it belongs in another genre from the list below; name that genre in "bucket".
-- drop: it fits none of the listener's playlists, or it is clearly not the recording it claims to be (karaoke, a cover or tribute passed off as the original), or it is holiday music.
+- drop: any of these:
+  - it fits none of the listener's playlists;
+  - it is clearly not the recording it claims to be (karaoke, a cover or tribute passed off as the original);
+  - it is holiday music;
+  - it is a radio standard nearly everyone has heard (a signature hit played for decades), which is no discovery;
+  - it is a skit, interlude, intro or outro, or shorter than about 75 seconds;
+  - it is an alternate version (remaster, live, session, demo, edit, acoustic) of a well-known song, which the listener most likely knows in its original form;
+  - it carries the playlist's genre tag but misses the playlist's character as its brief, years and eras describe it.
+
+Give every track a "fit" from 1 to 10: how well it serves the playlist it would be in (the drafted one for keep, the named genre's playlist for a move) against that playlist's genres, years, eras and brief. 10 is exactly what the playlist is for, 5 is acceptable filler, 1 is wrong for it; give a drop 1. Score each track on its own, not against the others in this request: the score is kept and compared with tracks scored in later weeks.
 
 The tags are noisy evidence: counts are small and anyone can add them. What you know about the artist and the song outranks a thin tag count. The era rules below are the listener's own definitions; apply them using the year the song first came out. Search the web only for a track you are still unsure about after considering what you know; most tracks need no search.
 
@@ -104,9 +120,38 @@ export function describeRules(vocabulary: Vocabulary, playlists: ListenerPlaylis
   const sorted = [...playlists].sort((a, b) => a.name.localeCompare(b.name));
   lines.push('', "The listener's genre playlists (a genre not listed here has no playlist):");
   for (const playlist of sorted) {
-    lines.push(`- "${playlist.name}": ${playlist.genres.join(', ')}`);
+    const parts = [playlist.genres.join(', ')];
+    if (playlist.years && (playlist.years.from !== null || playlist.years.to !== null)) {
+      parts.push(`first released ${yearRange(playlist.years)}`);
+    }
+    if (playlist.eras && playlist.eras.length > 0) {
+      parts.push(
+        `era mix: ${playlist.eras
+          .map((era) =>
+            [
+              `${Math.round(era.share * 100)}% ${yearRange(era)}`,
+              era.max !== null ? `at most ${Math.round(era.max * 100)}%` : '',
+            ]
+              .filter(Boolean)
+              .join(', '),
+          )
+          .join('; ')}`,
+      );
+    }
+    if (playlist.brief) {
+      parts.push(`brief: ${playlist.brief}`);
+    }
+    lines.push(`- "${playlist.name}": ${parts.join('; ')}`);
   }
   return lines.join('\n');
+}
+
+/** "1970 to 1979", "from 2020", "up to 1999". */
+function yearRange(range: { from: number | null; to: number | null }): string {
+  if (range.from !== null && range.to !== null) {
+    return `${range.from} to ${range.to}`;
+  }
+  return range.from !== null ? `from ${range.from}` : `up to ${range.to}`;
 }
 
 /** The cache's rules key: the instructions' version and everything the request describes. */
@@ -114,9 +159,12 @@ export function rulesHash(rules: string): string {
   return createHash('sha256').update(`${PROMPT_VERSION}\n${rules}`).digest('hex').slice(0, 16);
 }
 
-/** The cache key of a drafted track: its recording, else its dedupe key. */
+/**
+ * The cache key of a drafted track: its recording, else its dedupe key, and the playlist it
+ * was drafted into, as its fit is a fit for that playlist.
+ */
 function trackKey(draft: ReviewDraft): string {
-  return draft.track.recordingMbid ?? `key:${draft.track.matchKey}`;
+  return `${draft.track.recordingMbid ?? `key:${draft.track.matchKey}`}@${draft.playlist.id}`;
 }
 
 function tagText(tags: TagScopes | undefined): string {
@@ -164,6 +212,8 @@ export function describeDraft(id: string, draft: ReviewDraft, vocabulary: Vocabu
     id,
     artist: draft.track.artist,
     title: draft.track.title,
+    album: draft.track.album,
+    seconds: draft.candidate?.lengthMs ? Math.round(draft.candidate.lengthMs / 1000) : null,
     year: year ?? null,
     year_is:
       years.confirmed !== null ? 'first release' : year ? 'at most (may be a reissue)' : null,
@@ -178,7 +228,7 @@ export function verdictTool(genres: string[]): Anthropic.Tool {
   return {
     name: 'submit_verdicts',
     description:
-      'Submit the verdicts. Call it once, at the end, with one verdict for every track id. "bucket" is the genre for a move and an empty string otherwise.',
+      'Submit the verdicts. Call it once, at the end, with one verdict for every track id. "bucket" is the genre for a move and an empty string otherwise. "fit" is a whole number from 1 to 10.',
     strict: true,
     input_schema: {
       type: 'object',
@@ -193,8 +243,9 @@ export function verdictTool(genres: string[]): Anthropic.Tool {
               bucket: { type: 'string', enum: ['', ...genres] },
               reason: { type: 'string' },
               confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+              fit: { type: 'integer' },
             },
-            required: ['id', 'action', 'bucket', 'reason', 'confidence'],
+            required: ['id', 'action', 'bucket', 'reason', 'confidence', 'fit'],
             additionalProperties: false,
           },
         },
@@ -211,6 +262,8 @@ interface RawVerdict {
   bucket: string;
   reason: string;
   confidence: ReviewVerdict['confidence'];
+  /** 1 to 10; null when the answer gave none or not a number. */
+  fit: number | null;
 }
 
 /**
@@ -245,7 +298,18 @@ export function readVerdicts(input: unknown, ids: Set<string>, genres: string[])
     ) {
       continue;
     }
-    out.push({ id: record.id, action, bucket, reason: record.reason.trim(), confidence });
+    const fit = Number(record.fit);
+    out.push({
+      id: record.id,
+      action,
+      bucket,
+      reason: record.reason.trim(),
+      confidence,
+      fit:
+        record.fit === undefined || !Number.isFinite(fit)
+          ? null
+          : Math.min(10, Math.max(1, Math.round(fit))),
+    });
   }
   return out;
 }
@@ -293,7 +357,7 @@ export class AiReviewer {
         this.stats.cached += 1;
       }
     }
-    // A recording drafted twice (a shared playlist) is asked about once.
+    // A recording is asked about once for each playlist it was drafted into.
     const unique = new Map<string, ReviewDraft>();
     for (const draft of toSend) {
       if (!unique.has(trackKey(draft))) {
@@ -329,6 +393,7 @@ export class AiReviewer {
         bucket: raw.action === 'drop' ? null : raw.action === 'keep' ? draft.bucket : raw.bucket,
         reason: raw.reason,
         confidence: raw.confidence,
+        fit: raw.fit,
       };
       insert.run(trackKey(draft), hash, this.settings.model, JSON.stringify(stored), Date.now());
       this.stats.received += 1;
@@ -444,11 +509,12 @@ export class AiReviewer {
   }
 }
 
-/** A cached verdict: the genre the recording belongs in (null: none), why, how sure. */
+/** A cached verdict: the genre the recording belongs in (null: none), why, how sure, its fit. */
 interface StoredVerdict {
   bucket: string | null;
   reason: string;
   confidence: ReviewVerdict['confidence'];
+  fit?: number | null;
 }
 
 /** A stored verdict as an action on the playlist a track is drafted into now. */
@@ -459,7 +525,13 @@ function relative(stored: StoredVerdict, draft: ReviewDraft): Omit<ReviewVerdict
       : draft.playlist.genres.includes(stored.bucket)
         ? 'keep'
         : 'move';
-  return { bucket: stored.bucket, action, reason: stored.reason, confidence: stored.confidence };
+  return {
+    bucket: stored.bucket,
+    action,
+    reason: stored.reason,
+    confidence: stored.confidence,
+    fit: stored.fit ?? null,
+  };
 }
 
 /** An error in a few words, for the log; never a request or a credential. */

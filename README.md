@@ -209,22 +209,33 @@ has more than one, and logs a warning when none has a track to spare.
 ## AI review
 
 With `SD_AI_REVIEW=on` (or `"settings": { "SD_AI_REVIEW": "on" }` in `config.json`), each
-refresh that rebuilds genre playlists sends the drafted tracks to Claude once, before the
-playlists are published. For each track it says keep, move (to another genre) or drop (it
-fits none of your playlists, is a cover or karaoke version passed off as the original, or is
-holiday music), with a one-line reason. It may search the web for tracks it is unsure about,
-up to `SD_AI_MAX_SEARCHES` times. Genre tags are noisy; this catches what the rules miss, such
-as a 1980s pop hit tagged "rock" once.
+refresh that rebuilds genre playlists drafts each one `SD_AI_REVIEW_DEPTH` (3) times its size
+and sends the drafted tracks to Claude once, before the playlists are published. For each
+track it says keep, move (to another genre) or drop, with a one-line reason, and scores its
+fit for the playlist from 1 to 10 against the playlist's genres, years, eras and `brief`. It
+drops what fits none of your playlists, a cover or karaoke version passed off as the
+original, holiday music, a radio standard nearly everyone has heard, a skit or interlude, an
+alternate version (remaster, live, session, edit) of a well-known song, and a track that has
+the genre tag but misses the playlist's character. Each playlist is then the best fits of its
+draft, within its eras and the artist cap. It may search the web for tracks it is unsure
+about, up to `SD_AI_MAX_SEARCHES` times. Genre tags are noisy; this catches what the rules
+miss, such as a 1980s pop hit tagged "rock" once.
 
-- **What is sent:** artist, title, first-release year, the genre tags with their counts, the
-  rules' decision and the playlist each track was drafted into, and the genre definitions, era
-  rules and your playlist names. Never your user name, listening history, library or plays.
+- **What is sent:** artist, title, album, first-release year, length, the genre tags with
+  their counts, the rules' decision and the playlist each track was drafted into, and the genre
+  definitions, era rules and your playlists (names, genres, years, eras and briefs). Never your
+  user name, listening history, library or plays. So the review cannot know which songs you
+  play; an alternate version of a song you have heard is left out before it, by the heard
+  check, when its title marks the version in brackets or after a dash ("Song (Live)",
+  "Song - Remastered 2011").
 - **Credential:** the Anthropic SDK's own, `ANTHROPIC_API_KEY` in the environment (or the SDK's
   other sources). It is never read, logged or stored by subsonic-discover, and does not
   belong in `config.json`. Without one, the refresh logs a warning and the rules decide alone.
-- **Cost:** one request a refresh; a recording reviewed once is not sent again (verdicts are
-  kept in the database by recording, the rules described and the model). Changing the genre
-  definitions, the playlists or the model asks again.
+- **Cost:** one request a refresh; a recording reviewed once for a playlist is not sent again
+  (verdicts are kept in the database by recording, playlist, the rules described and the
+  model). Changing the genre definitions, the playlists (a brief or an era included) or the
+  model asks again for every track. A deeper draft also resolves more previews: about three
+  times as many store lookups for the genre playlists at the default depth.
 - **Never in the way:** an API error, a refusal or an unusable answer logs a warning, and those
   tracks keep the rules' placement. `status` shows each verdict and its reason next to the
   playlist the rules chose (`lastRefresh.aiReview`); `classify --mbid` shows the cached verdict.
@@ -390,6 +401,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_AI_WEB_SEARCH`                                                                                        | `on`                   | Whether the review and scout may search the web when unsure.                                                                           |
 | `SD_AI_MAX_SEARCHES`                                                                                      | `20`                   | Searches per review or scout request at most (0: none).                                                                                |
 | `SD_AI_EFFORT`                                                                                            | `medium`               | `low`, `medium`, `high`, `xhigh` or `max`: thought for the review and scout.                                                           |
+| `SD_AI_REVIEW_DEPTH`                                                                                      | `3`                    | 1 to 5: times its size each genre playlist is drafted for the review to pick the best fits from.                                       |
 | `SD_AI_SCOUT`                                                                                             | `off`                  | `on`: Claude scores the candidates' new artists against your taste (see [AI artist scout](#ai-artist-scout)). Shares the AI settings.  |
 | `SD_AI_SCOUT_ARTISTS`                                                                                     | `30`                   | New artists the scout researches per refresh at most.                                                                                  |
 | `SD_AI_ENERGY_ORDER`                                                                                      | `off`                  | `on`: each rebuilt playlist runs from its most exciting track to its calmest (see [Energy order](#energy-order)).                      |
