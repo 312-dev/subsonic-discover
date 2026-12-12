@@ -393,3 +393,27 @@ test("a playlist's brief is part of what the request describes, so a new brief a
   );
   assert.equal(elsewhere.requests.length, 1);
 });
+
+test('the stock a playlist was filled from is counted in distinct artists, per era', async () => {
+  const depth = new Map();
+  await build(
+    [...pool, candidate('E', 2024), { ...candidate('E', 2025), title: 'other' }],
+    popList(2, { eras: [era(2020, null, 0.5)] }),
+    { depth },
+  );
+  assert.deepEqual(depth.get('Discover: Pop'), {
+    target: 6,
+    artists: 7,
+    candidates: 9,
+    eras: [
+      // E, F and G from 2020 on (E three times, one artist), against 3 for its one place.
+      { era: '2020+', places: 1, target: 3, artists: 3 },
+      { era: 'rest', places: 1, target: 3, artists: 4 },
+    ],
+    short: false,
+  });
+  const thin = new Map();
+  await build(pool.slice(0, 3), popList(2, { eras: [era(2020, null, 0.5)] }), { depth: thin });
+  assert.equal(thin.get('Discover: Pop')?.short, true);
+  assert.equal(thin.get('Discover: Pop')?.eras[0]?.artists, 0);
+});

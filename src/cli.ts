@@ -278,6 +278,7 @@ async function main(argv: string[]): Promise<number> {
               return nextRun(new Date(), schedule.day, schedule.hour).toISOString();
             })(),
             from: cycle.stats?.provenance?.[playlist.name] ?? null,
+            stock: cycle.stats?.depth?.[playlist.name] ?? null,
           })) ?? [],
         stats: cycle?.stats ?? null,
         history: listen,

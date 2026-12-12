@@ -39,6 +39,7 @@ import {
   DISCOVER_WEEKLY,
   EARLIER_PICKS,
   EXPLORATION,
+  type PlaylistStock,
   type ReviewDraft,
 } from './discovery/build.ts';
 import {
@@ -1161,6 +1162,7 @@ export class RefreshJob {
       }
     }
     const passedOver = new Map<string, number>();
+    const depthByPlaylist = new Map<string, PlaylistStock>();
     // The SDK finds its credential itself (ANTHROPIC_API_KEY and so on); a missing one is
     // reported by the first request, and the review then leaves the rules' result.
     const reviewer =
@@ -1215,6 +1217,7 @@ export class RefreshJob {
       },
       cachedYear: (candidate) => services.resolver.cachedYear(candidate),
       passedOver,
+      depth: depthByPlaylist,
       rebuild,
       ...(reviewer
         ? {
@@ -1248,6 +1251,15 @@ export class RefreshJob {
       },
     });
     log.info('candidates passed over while filling', Object.fromEntries(passedOver));
+    for (const [name, stock] of depthByPlaylist) {
+      const eras = stock.eras.map((row) => `${row.era} ${row.artists}/${row.target}`).join(', ');
+      const fields = { playlist: name, artists: `${stock.artists}/${stock.target}`, eras };
+      if (stock.short) {
+        log.warn('genre playlist had fewer artists to choose from than its target', fields);
+      } else {
+        log.info('genre playlist stock', fields);
+      }
+    }
     if (result.review && reviewer) {
       const { verdicts, ...counts } = result.review;
       log.info('AI review applied', {
@@ -1355,6 +1367,7 @@ export class RefreshJob {
           }
         : {}),
       ...(scouted ? { aiScout: scouted } : {}),
+      ...(depthByPlaylist.size > 0 ? { depth: Object.fromEntries(depthByPlaylist) } : {}),
       ...(energyStats ? { energyOrder: energyStats } : {}),
       schedules: schedulesCovered(scope, config),
       rebuilt: [...result.rebuilt],

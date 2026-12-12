@@ -192,6 +192,8 @@ function statusOf(parts: {
       nextReset: nextReset(playlist.id, config),
       /** Where its tracks came from: pool, personal, tag radio, new releases. */
       from: cycle?.stats?.provenance?.[playlist.name] ?? null,
+      /** Distinct artists it was filled from, per era, against its target (genre playlists). */
+      stock: cycle?.stats?.depth?.[playlist.name] ?? null,
     })),
     lastRefresh: cycle?.stats ?? null,
     history: listen,

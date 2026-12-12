@@ -192,7 +192,12 @@ short, it is widened by lanes of its own, most personal first:
 
 For a genre you have not listened to at all, only tag radio has anything to offer. `status` and
 `/admin/status` show, per playlist, how many tracks came from the week's pool, from the
-personal lanes and from tag radio.
+personal lanes and from tag radio, and its stock: the distinct artists it had to choose from
+(its genres and years, unheard, not owned, not offered before, before previews are looked up),
+in all and per era, against a target of three per place. The refresh log warns about a
+playlist or an era under its target. With the AI review on, a playlist whose pool cannot
+fill its draft (three times its size) is widened by the lanes above, so the review has that
+many to choose from when the lanes allow.
 
 Problems are configuration errors at start-up, naming the playlist: a genre that is not
 defined, two playlists with one id (or an id the server uses itself), a year range that ends

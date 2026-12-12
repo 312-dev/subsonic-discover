@@ -302,6 +302,11 @@ export interface BuildInput {
    * has no verdict for keeps the rules' placement. Not given, the rules decide alone.
    */
   review?: (drafts: ReviewDraft[]) => Promise<Map<string, ReviewVerdict>>;
+  /**
+   * Hears, per genre playlist by name, the stock of distinct artists it was filled from (for
+   * the refresh stats and the under-target warning).
+   */
+  depth?: Map<string, PlaylistStock>;
   /** Times its size each genre playlist is drafted for the review; `REVIEW_DEPTH` when not given. */
   reviewDepth?: number;
   options: BuildOptions;
@@ -478,6 +483,7 @@ async function makeGenrePlaylist(
       await input.expandGenre(genre, { seeds: spec.seeds, tagRadio: spec.tagRadio })
     ).filter(
       (candidate) =>
+        !own.usedKeys.has(candidateKey(candidate)) &&
         inYears(yearOf(candidate, input), spec.years) &&
         !((candidate.lengthMs ?? MIN_LENGTH_MS) < MIN_LENGTH_MS),
     );
@@ -485,6 +491,7 @@ async function makeGenrePlaylist(
   }
   // An era nothing could fill gives its places to the rest, so the list is not short for it.
   await topUp(seen, label, draftSize);
+  input.depth?.set(spec.name, stockOf(spec, seen, input));
   // Best first, as the candidates were ranked, whichever era filled them.
   const rankOf = (track: Track) => {
     const candidate = own.candidates.get(track.id);
@@ -513,6 +520,66 @@ async function makeGenrePlaylist(
     name: spec.name,
     comment: `30 second previews: ${label ?? spec.name} you do not own yet`,
     trackIds: tracks.map((track) => track.id),
+  };
+}
+
+/** Distinct artists a genre playlist had to choose from, per era, against its target. */
+export interface PlaylistStock {
+  /** Distinct artists wanted: `DEPTH_TARGET` times the places. */
+  target: number;
+  artists: number;
+  candidates: number;
+  /** Per era (its years, "rest" for places no era owns): places, target and artists. */
+  eras: Array<{ era: string; places: number; target: number; artists: number }>;
+  /** True when the playlist or one of its eras had fewer artists than its target. */
+  short: boolean;
+}
+
+/** Distinct artists per place a genre playlist should have to choose from. */
+export const DEPTH_TARGET = 3;
+
+function eraLabel(era: Pick<Era, 'from' | 'to'>): string {
+  return era.from !== null && era.to !== null
+    ? `${era.from}-${era.to}`
+    : era.from !== null
+      ? `${era.from}+`
+      : `-${era.to}`;
+}
+
+/**
+ * The stock a genre playlist was filled from: the distinct lead artists among the candidates
+ * it wanted (its genres and years, not taken by an earlier playlist, not blocked, owned,
+ * heard or offered before), from the week's pool and its lanes, before previews are looked
+ * up. Per era, an artist counts in the era of its first candidate there.
+ */
+function stockOf(spec: GenreEntry, seen: Candidate[], input: BuildInput): PlaylistStock {
+  const lead = (candidate: Candidate) => candidateKey(candidate).split('|')[0] ?? '';
+  const all = new Set(seen.map(lead));
+  const eras = spec.eras ?? [];
+  const rows = eras.map((era) => {
+    const places = eraPlaces(era, spec.size).target;
+    const artists = new Set(
+      seen.filter((candidate) => inEra(yearOf(candidate, input), era)).map(lead),
+    ).size;
+    return { era: eraLabel(era), places, target: places * DEPTH_TARGET, artists };
+  });
+  const owned = rows.reduce((sum, row) => sum + row.places, 0);
+  if (eras.length > 0 && owned < spec.size) {
+    const rest = new Set(
+      seen
+        .filter((candidate) => !eras.some((era) => inEra(yearOf(candidate, input), era)))
+        .map(lead),
+    ).size;
+    const places = spec.size - owned;
+    rows.push({ era: 'rest', places, target: places * DEPTH_TARGET, artists: rest });
+  }
+  const target = spec.size * DEPTH_TARGET;
+  return {
+    target,
+    artists: all.size,
+    candidates: seen.length,
+    eras: rows,
+    short: all.size < target || rows.some((row) => row.artists < row.target),
   };
 }
 

@@ -17,6 +17,8 @@ All notable changes are listed here. The format follows
   best fits; it also drops radio standards, skits, alternate versions of well-known songs and
   tracks that miss the playlist's character.
 - Genre playlists leave out recordings shorter than 75 seconds.
+- Stock per genre playlist: the distinct artists it was filled from, per era, against three per
+  place, in the refresh stats, `status` and `/admin/status`, with a warning when under target.
 
 - Deezer lanes (`SD_DEEZER_LANE`, off by default): the Deezer artist radio of the artists you
   played most in the last year, and the top tracks of related artists you have never played,

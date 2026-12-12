@@ -99,6 +99,20 @@ export interface RefreshStats {
     }>;
   };
   /** The energy order's run (see ai-energy.ts), when SD_AI_ENERGY_ORDER is on. */
+  /**
+   * Per genre playlist rebuilt, the distinct artists it was filled from, against its target
+   * (see `PlaylistStock` in discovery/build.ts).
+   */
+  depth?: Record<
+    string,
+    {
+      target: number;
+      artists: number;
+      candidates: number;
+      eras: Array<{ era: string; places: number; target: number; artists: number }>;
+      short: boolean;
+    }
+  >;
   energyOrder?: {
     model: string;
     sent: number;
