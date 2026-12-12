@@ -694,7 +694,7 @@ export class RefreshJob {
     library: LibraryIndex | null,
     heard: Set<string>,
     offered: Set<string>,
-  ): Promise<Candidate[]> {
+  ): Promise<Candidate[] | null> {
     const spec = this.deps.config.genrePlaylists.find((entry) => entry.kind === 'newReleases');
     const user = this.deps.config.listenbrainzUser;
     if (!spec || spec.kind !== 'newReleases' || !user) {
@@ -791,8 +791,10 @@ export class RefreshJob {
       }
       return hydrated;
     } catch (error) {
-      log.warn('new releases failed; the playlist is skipped this week', { error });
-      return [];
+      log.warn('new releases failed; the list served before stays until the next run', {
+        error,
+      });
+      return null;
     }
   }
 
@@ -1153,7 +1155,14 @@ export class RefreshJob {
     }
     const pinnedIds = new Set([...starredIds].filter((id) => !ownedStarred.has(id)));
 
-    const newReleases = needsNew ? await this.newReleases(ctx, library, heard, offered) : [];
+    const found = needsNew ? await this.newReleases(ctx, library, heard, offered) : [];
+    const newReleases = found ?? [];
+    // A new releases list whose sources failed is not rebuilt: the copy served before stays.
+    const buildRebuild = new Set(rebuild);
+    const releasesSpec = config.genrePlaylists.find((spec) => spec.kind === 'newReleases');
+    if (found === null && releasesSpec) {
+      buildRebuild.delete(unitOf(releasesSpec));
+    }
     const carriedTracks = new Map<string, Track>();
     for (const id of (previous?.playlists ?? []).flatMap((playlist) => playlist.trackIds)) {
       const track = getTrackById(db, id);
@@ -1218,7 +1227,7 @@ export class RefreshJob {
       cachedYear: (candidate) => services.resolver.cachedYear(candidate),
       passedOver,
       depth: depthByPlaylist,
-      rebuild,
+      rebuild: buildRebuild,
       ...(reviewer
         ? {
             review: (drafts: ReviewDraft[]) =>

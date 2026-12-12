@@ -58,6 +58,8 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- A new releases list whose sources fail keeps the copy served before instead of
+  disappearing from a full refresh.
 - Candidates hydrated from ListenBrainz metadata keep the first-release year it reports, so the
   AI review sees it as the song's year and MusicBrainz is not asked for it again.
 - New releases: a reissue that MusicBrainz files under a new recording is left out when an

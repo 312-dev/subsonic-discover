@@ -107,6 +107,21 @@ test('a Friday run rebuilds only the new releases list, without the discovery la
   assertExclusive();
 });
 
+test('a full run whose new releases fail keeps the list served before', async () => {
+  const radar = tracksOf(RADAR);
+  assert.ok(radar.length > 0);
+  world.notFound = /fresh_releases/;
+  try {
+    const stats = await app.refresh.start('manual');
+    assert.ok(stats.rebuilt?.includes('pl-discover-weekly'));
+    assert.ok(!stats.rebuilt?.includes(RADAR));
+    assert.deepEqual(tracksOf(RADAR), radar);
+    assertExclusive();
+  } finally {
+    world.notFound = null;
+  }
+});
+
 test('a Monday run rebuilds the rest and keeps the Friday list as it is', async () => {
   const radar = tracksOf(RADAR);
   world.requests.length = 0;

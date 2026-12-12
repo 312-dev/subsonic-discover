@@ -276,7 +276,8 @@ is passed over, and three in a row stop the list for that run. A track offered o
 drains over the weeks; the description adds "then releases from earlier this year you have
 not heard" whenever the list holds any. The fill needs the recent counts, so it waits while
 they are not ready. Fewer than `size` is still fine; with none, the playlist is left out that
-week.
+week. When the releases cannot be read at all (ListenBrainz or MusicBrainz failing), the list
+is not rebuilt: the copy served before stays until the next run.
 
 ```json
 {

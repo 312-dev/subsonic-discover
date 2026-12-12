@@ -65,6 +65,8 @@ export interface FakeWorld {
   wishlistStatus: number[];
   /** While true, every ListenBrainz and MusicBrainz path answers 404. */
   listenbrainzDown: boolean;
+  /** Paths answered 404, as if that one endpoint were down; null for none. */
+  notFound: RegExp | null;
   /**
    * How many ListenBrainz and MusicBrainz requests (matching `htmlMatch`) are answered with a
    * 200 HTML bot-check page instead of JSON; Infinity for all of them.
@@ -184,6 +186,7 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
     hookBodies: [],
     wishlistStatus: [],
     listenbrainzDown: false,
+    notFound: null,
     htmlPages: 0,
     htmlMatch: /^\/(1|ws\/2)\/|\/json$/,
     htmlServed: 0,
@@ -205,6 +208,9 @@ export async function startFakeWorld(options: WorldOptions = {}): Promise<FakeWo
       world.listenbrainzDown &&
       (p.startsWith('/1/') || p.startsWith('/ws/2/') || p.endsWith('/json'))
     ) {
+      return json(res, { error: 'down' }, 404);
+    }
+    if (world.notFound?.test(p)) {
       return json(res, { error: 'down' }, 404);
     }
     if (world.slowMs > 0 && world.slowMatch.test(p)) {
