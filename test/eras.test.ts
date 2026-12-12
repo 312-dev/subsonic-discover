@@ -404,11 +404,12 @@ test('the stock a playlist was filled from is counted in distinct artists, per e
   assert.deepEqual(depth.get('Discover: Pop'), {
     target: 6,
     artists: 7,
+    banked: 0,
     candidates: 9,
     eras: [
       // E, F and G from 2020 on (E three times, one artist), against 3 for its one place.
-      { era: '2020+', places: 1, target: 3, artists: 3 },
-      { era: 'rest', places: 1, target: 3, artists: 4 },
+      { era: '2020+', places: 1, target: 3, artists: 3, banked: 0, weeks: 3 },
+      { era: 'rest', places: 1, target: 3, artists: 4, banked: 0, weeks: 4 },
     ],
     short: false,
   });

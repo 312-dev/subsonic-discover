@@ -108,11 +108,24 @@ export interface RefreshStats {
     {
       target: number;
       artists: number;
+      banked: number;
       candidates: number;
-      eras: Array<{ era: string; places: number; target: number; artists: number }>;
+      eras: Array<{
+        era: string;
+        places: number;
+        target: number;
+        artists: number;
+        banked: number;
+        weeks: number | null;
+      }>;
       short: boolean;
     }
   >;
+  /**
+   * The candidate bank this run: candidates offered to the genre playlists from it, removed as
+   * heard, owned, blocked or offered, expired, and added from what the playlists left.
+   */
+  bank?: { offered: number; removed: number; expired: number; added: number };
   energyOrder?: {
     model: string;
     sent: number;

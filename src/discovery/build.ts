@@ -307,6 +307,15 @@ export interface BuildInput {
    * the refresh stats and the under-target warning).
    */
   depth?: Map<string, PlaylistStock>;
+  /**
+   * Banked candidates for the genre playlists (see src/bank/store.ts), already checked against
+   * heard, owned, offered and blocked; drawn after the week's candidates.
+   */
+  bank?: Candidate[];
+  /** A candidate's cached fit for a playlist (1 to 10), or null when it has none. */
+  fitOf?: (candidate: Candidate, playlistId: string) => number | null;
+  /** Hears every candidate a genre playlist considered, for the bank. */
+  considered?: Candidate[];
   /** Times its size each genre playlist is drafted for the review; `REVIEW_DEPTH` when not given. */
   reviewDepth?: number;
   options: BuildOptions;
@@ -328,6 +337,11 @@ export interface BuildResult {
   rebuilt: Set<string>;
   /** What the review changed; null when there was no review. */
   review: ReviewSummary | null;
+  /**
+   * Genre playlists served below an era's share, by name: the era, its places and the tracks
+   * it got (its bucket ran out of candidates with a preview).
+   */
+  eraShort: Record<string, Array<{ era: string; places: number; got: number }>>;
 }
 
 interface Picker {
@@ -469,12 +483,25 @@ async function makeGenrePlaylist(
     await topUp(pool, bucket, draftSize - owed());
   };
   const short = () => tracks.length < draftSize || owed() > 0;
-  await draft(
-    input.candidates.filter(
-      (candidate) => !own.usedKeys.has(candidateKey(candidate)) && wanted(candidate),
-    ),
-    label,
+  // The week's candidates, then the bank's; with fit scores, best fit first (an unscored
+  // candidate ranks as the middle of the scale), the gathered order between equals.
+  const pooled = input.candidates.filter(
+    (candidate) => !own.usedKeys.has(candidateKey(candidate)) && wanted(candidate),
   );
+  const inPool = new Set(pooled.map(candidateKey));
+  const banked = (input.bank ?? []).filter(
+    (candidate) =>
+      !inPool.has(candidateKey(candidate)) &&
+      !own.usedKeys.has(candidateKey(candidate)) &&
+      wanted(candidate),
+  );
+  const fitOf = input.fitOf;
+  const ordered = [...pooled, ...banked];
+  if (fitOf) {
+    const fits = new Map(ordered.map((candidate) => [candidate, fitOf(candidate, spec.id)]));
+    ordered.sort((a, b) => (fits.get(b) ?? UNSCORED_FIT) - (fits.get(a) ?? UNSCORED_FIT));
+  }
+  await draft(ordered, label);
   for (const genre of spec.genres) {
     if (!short()) {
       break;
@@ -492,6 +519,7 @@ async function makeGenrePlaylist(
   // An era nothing could fill gives its places to the rest, so the list is not short for it.
   await topUp(seen, label, draftSize);
   input.depth?.set(spec.name, stockOf(spec, seen, input));
+  input.considered?.push(...seen);
   // Best first, as the candidates were ranked, whichever era filled them.
   const rankOf = (track: Track) => {
     const candidate = own.candidates.get(track.id);
@@ -523,14 +551,32 @@ async function makeGenrePlaylist(
   };
 }
 
+/** A bucket's stock: a genre playlist's era (or "rest", the places no era owns). */
+export interface BucketStock {
+  era: string;
+  places: number;
+  /** Distinct artists wanted: `DEPTH_TARGET` per place. */
+  target: number;
+  /** Distinct artists to choose from: the week's pool, the lanes and the bank. */
+  artists: number;
+  /** Of those, the artists with a banked candidate. */
+  banked: number;
+  /**
+   * Weeks the stock lasts at one draw a week of `places` artists (artists / places; a bucket
+   * with no places has none to cover).
+   */
+  weeks: number | null;
+}
+
 /** Distinct artists a genre playlist had to choose from, per era, against its target. */
 export interface PlaylistStock {
   /** Distinct artists wanted: `DEPTH_TARGET` times the places. */
   target: number;
   artists: number;
+  banked: number;
   candidates: number;
-  /** Per era (its years, "rest" for places no era owns): places, target and artists. */
-  eras: Array<{ era: string; places: number; target: number; artists: number }>;
+  /** Per bucket: its era, or one row for the whole list when it has no eras. */
+  eras: BucketStock[];
   /** True when the playlist or one of its eras had fewer artists than its target. */
   short: boolean;
 }
@@ -538,7 +584,7 @@ export interface PlaylistStock {
 /** Distinct artists per place a genre playlist should have to choose from. */
 export const DEPTH_TARGET = 3;
 
-function eraLabel(era: Pick<Era, 'from' | 'to'>): string {
+export function eraLabel(era: Pick<Era, 'from' | 'to'>): string {
   return era.from !== null && era.to !== null
     ? `${era.from}-${era.to}`
     : era.from !== null
@@ -546,40 +592,75 @@ function eraLabel(era: Pick<Era, 'from' | 'to'>): string {
       : `-${era.to}`;
 }
 
+/** Whether a candidate came from the bank (its source is `bank:<key>`). */
+export function isBanked(candidate: Pick<Candidate, 'source'>): boolean {
+  return candidate.source.startsWith('bank:');
+}
+
+/**
+ * The buckets of a genre playlist and their stock among `candidates` (already the ones it
+ * wants): per era its places and distinct lead artists, plus "rest" for places no era owns;
+ * a playlist without eras is one bucket, "all". An artist counts once per bucket.
+ */
+export function bucketStock(
+  spec: Pick<GenreEntry, 'size' | 'eras'>,
+  candidates: Candidate[],
+  yearOf: (candidate: Candidate) => number | null,
+): BucketStock[] {
+  const lead = (candidate: Candidate) => candidateKey(candidate).split('|')[0] ?? '';
+  const row = (era: string, places: number, members: Candidate[]): BucketStock => {
+    const artists = new Set(members.map(lead)).size;
+    return {
+      era,
+      places,
+      target: places * DEPTH_TARGET,
+      artists,
+      banked: new Set(members.filter(isBanked).map(lead)).size,
+      weeks: places > 0 ? Math.round((artists / places) * 10) / 10 : null,
+    };
+  };
+  const eras = spec.eras ?? [];
+  if (eras.length === 0) {
+    return [row('all', spec.size, candidates)];
+  }
+  const rows = eras.map((era) =>
+    row(
+      eraLabel(era),
+      eraPlaces(era, spec.size).target,
+      candidates.filter((candidate) => inEra(yearOf(candidate), era)),
+    ),
+  );
+  const owned = rows.reduce((sum, entry) => sum + entry.places, 0);
+  if (owned < spec.size) {
+    rows.push(
+      row(
+        'rest',
+        spec.size - owned,
+        candidates.filter((candidate) => !eras.some((era) => inEra(yearOf(candidate), era))),
+      ),
+    );
+  }
+  return rows;
+}
+
 /**
  * The stock a genre playlist was filled from: the distinct lead artists among the candidates
  * it wanted (its genres and years, not taken by an earlier playlist, not blocked, owned,
- * heard or offered before), from the week's pool and its lanes, before previews are looked
- * up. Per era, an artist counts in the era of its first candidate there.
+ * heard or offered before), from the week's pool, its lanes and the bank, before previews are
+ * looked up (a banked candidate whose preview was not found is not offered at all).
  */
 function stockOf(spec: GenreEntry, seen: Candidate[], input: BuildInput): PlaylistStock {
   const lead = (candidate: Candidate) => candidateKey(candidate).split('|')[0] ?? '';
-  const all = new Set(seen.map(lead));
-  const eras = spec.eras ?? [];
-  const rows = eras.map((era) => {
-    const places = eraPlaces(era, spec.size).target;
-    const artists = new Set(
-      seen.filter((candidate) => inEra(yearOf(candidate, input), era)).map(lead),
-    ).size;
-    return { era: eraLabel(era), places, target: places * DEPTH_TARGET, artists };
-  });
-  const owned = rows.reduce((sum, row) => sum + row.places, 0);
-  if (eras.length > 0 && owned < spec.size) {
-    const rest = new Set(
-      seen
-        .filter((candidate) => !eras.some((era) => inEra(yearOf(candidate, input), era)))
-        .map(lead),
-    ).size;
-    const places = spec.size - owned;
-    rows.push({ era: 'rest', places, target: places * DEPTH_TARGET, artists: rest });
-  }
+  const rows = bucketStock(spec, seen, (candidate) => yearOf(candidate, input));
   const target = spec.size * DEPTH_TARGET;
+  const artists = new Set(seen.map(lead)).size;
   return {
     target,
-    artists: all.size,
+    artists,
+    banked: new Set(seen.filter(isBanked).map(lead)).size,
     candidates: seen.length,
     eras: rows,
-    short: all.size < target || rows.some((row) => row.artists < row.target),
+    short: artists < target || rows.some((entry) => entry.artists < entry.target),
   };
 }
 
@@ -1080,6 +1161,21 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
 
   // The review settles the genre playlists before the playlists after them take their pick.
   const review = input.review ? await applyReview(drafted, playlists, picker, input) : null;
+  const eraShort: BuildResult['eraShort'] = {};
+  for (const { playlist, spec } of drafted) {
+    const short = (spec.eras ?? []).flatMap((era) => {
+      const places = eraPlaces(era, spec.size).target;
+      const got = playlist.trackIds.filter((id) => {
+        const candidate = picker.candidates.get(id);
+        const track = picker.tracks.get(id);
+        return inEra(candidate ? yearOf(candidate, input, track) : (track?.year ?? null), era);
+      }).length;
+      return got < places ? [{ era: eraLabel(era), places, got }] : [];
+    });
+    if (short.length > 0 && playlist.trackIds.length > 0) {
+      eraShort[playlist.name] = short;
+    }
+  }
 
   // Pass-through of the user's ListenBrainz Weekly Exploration.
   if (options.explorationPlaylist && !keep(EXPLORATION.id)) {
@@ -1143,5 +1239,6 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     poolAfterWeekly,
     rebuilt,
     review,
+    eraShort,
   };
 }

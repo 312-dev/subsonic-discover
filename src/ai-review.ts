@@ -27,6 +27,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import type { Db } from './db.ts';
 import type { Era, ReviewDraft, ReviewVerdict } from './discovery/build.ts';
+import { candidateKey, type Candidate } from './discovery/candidates.ts';
 import { decideBucket, type Tag, type TagScopes } from './discovery/genre.ts';
 import type { Vocabulary } from './discovery/vocabulary.ts';
 import { logger } from './log.ts';
@@ -402,6 +403,25 @@ export class AiReviewer {
       }
     }
     return out;
+  }
+
+  /** The cache's rules key for these playlists, as `review` forms it. */
+  rulesHashFor(playlists: ListenerPlaylist[]): string {
+    return rulesHash(describeRules(this.vocabulary, playlists));
+  }
+
+  /**
+   * A candidate's cached fit for a playlist under the rules `hash`, or null when it has no
+   * verdict there (or one without a fit). Keyed as `trackKey` keys a draft: the recording,
+   * else the match key, and the playlist.
+   */
+  cachedFit(
+    candidate: Pick<Candidate, 'recordingMbid' | 'artist' | 'title'>,
+    playlistId: string,
+    hash: string,
+  ): number | null {
+    const key = `${candidate.recordingMbid ?? `key:${candidateKey(candidate)}`}@${playlistId}`;
+    return this.cached(key, hash)?.fit ?? null;
   }
 
   private cached(key: string, hash: string): StoredVerdict | undefined {

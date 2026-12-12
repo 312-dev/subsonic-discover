@@ -348,6 +348,29 @@ behave as before:
 
 `SD_GENRE_PLAYLIST_SIZE` and `SD_GENRE_MIN_TRACKS` remain the defaults for every entry.
 
+## Candidate bank
+
+With `SD_BANK` on (the default), genre playlists also choose from a bank of candidates kept
+between runs (the `candidate_bank` table). Only genre playlists read it; Discover Weekly,
+Weekly Exploration, Earlier picks and new releases lists keep their weekly gather.
+
+- **What goes in:** every candidate a genre playlist considered and did not take, from the
+  week's pool and its lanes, and what the replenisher finds (below). Each is kept once, by
+  artist and title, with its genre tags, first-release year, length, ISRCs and store links,
+  and flagged once: holiday, shorter than 75 seconds, a title naming a version ("Live",
+  "Remastered"). Its genre is never stored: it is decided again at each build from the tags
+  and year under the genre definitions of the day, so changing a definition re-sorts the bank.
+- **What comes out:** at each build every banked candidate is checked again against what
+  changed since it was banked. A candidate now heard, owned, blocked or offered more than
+  `SD_OFFER_WINDOW_DAYS` ago leaves the bank, as does every candidate a playlist takes, and
+  every candidate `SD_BANK_DAYS` (90) days after it was first banked. Flagged candidates and
+  those whose preview was not found stay out of playlists.
+- **Order:** the week's candidates first, then the bank's oldest first; with the AI review on,
+  candidates with a cached fit for the playlist come first, best fit first (one without a fit
+  ranks as 5.5).
+- **Off:** `SD_BANK=off` leaves genre playlists exactly as without a bank: the table is neither
+  read nor written.
+
 ## AI review
 
 With `SD_AI_REVIEW=on` (see the README), the rules draft each genre playlist

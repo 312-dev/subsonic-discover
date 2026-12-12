@@ -105,6 +105,7 @@ import { ListenBrainzClient } from './sources/listenbrainz.ts';
 import type { LbArtistStat, LbFreshRelease } from './sources/listenbrainz-types.ts';
 import { MusicBrainzClient, type MbReleaseTrack } from './sources/musicbrainz.ts';
 import { SubsonicClient } from './sources/subsonic-client.ts';
+import { bankAdd, bankEntries, bankExpire, bankRemove } from './bank/store.ts';
 
 const log = logger('refresh');
 
@@ -1021,8 +1022,17 @@ export class RefreshJob {
       config.excludeHoliday &&
       (hasHolidayTag(candidate.tags) || isHolidayAppleGenre(candidate.genre));
     const keep = (candidate: Candidate, countStats: boolean): boolean => {
+      const reason = refusal(candidate);
+      if (reason && countStats) {
+        filtered[reason] += 1;
+      }
+      return reason === null;
+    };
+    function refusal(
+      candidate: Candidate,
+    ): 'excluded' | 'blocked' | 'owned' | 'heard' | 'offered' | null {
       const key = candidateKey(candidate);
-      const reason = holiday(candidate)
+      return holiday(candidate)
         ? 'excluded'
         : blocked.has(key)
           ? 'blocked'
@@ -1033,11 +1043,7 @@ export class RefreshJob {
               : offered.has(key)
                 ? 'offered'
                 : null;
-      if (reason && countStats) {
-        filtered[reason] += 1;
-      }
-      return reason === null;
-    };
+    }
     const candidates = gathered.merged.filter((candidate) => keep(candidate, true));
     // Genres that hang on a year are decided with the year the song first came out.
     await confirmYears(ctx, candidates).catch((error: unknown) =>
@@ -1186,7 +1192,32 @@ export class RefreshJob {
             config.vocabulary,
           )
         : null;
+    // The bank: candidates kept from earlier runs and the replenisher, checked again against
+    // what changed since (heard, owned, blocked, offered); those that fail leave the bank.
+    const banked: Candidate[] = [];
+    let bankStats: RefreshStats['bank'] | undefined;
+    if (config.bank.enabled && rebuildsGenres) {
+      const expired = bankExpire(db, config.bank.days);
+      const gone: string[] = [];
+      for (const entry of bankEntries(db)) {
+        if (refusal(entry.candidate)) {
+          gone.push(entry.key);
+        } else if (
+          entry.preview !== 'miss' &&
+          !entry.flags.short &&
+          !entry.flags.version &&
+          !(config.excludeHoliday && entry.flags.holiday)
+        ) {
+          banked.push(entry.candidate);
+        }
+      }
+      bankRemove(db, gone);
+      bankStats = { offered: banked.length, removed: gone.length, expired, added: 0 };
+      log.info('bank', bankStats);
+    }
+    const bankRules = reviewer ? reviewer.rulesHashFor(listenerPlaylists(config, [])) : null;
     await services.resolver.prefetch([...pool.slice(0, 600), ...exploration, ...newReleases]);
+    const considered: Candidate[] = [];
     const result = await buildPlaylists({
       candidates: pool,
       exploration,
@@ -1225,6 +1256,18 @@ export class RefreshJob {
         return true;
       },
       cachedYear: (candidate) => services.resolver.cachedYear(candidate),
+      ...(config.bank.enabled
+        ? {
+            bank: banked,
+            considered,
+            ...(reviewer && bankRules
+              ? {
+                  fitOf: (candidate: Candidate, playlistId: string) =>
+                    reviewer.cachedFit(candidate, playlistId, bankRules),
+                }
+              : {}),
+          }
+        : {}),
       passedOver,
       depth: depthByPlaylist,
       rebuild: buildRebuild,
@@ -1261,10 +1304,23 @@ export class RefreshJob {
       },
     });
     log.info('candidates passed over while filling', Object.fromEntries(passedOver));
+    for (const [name, eras] of Object.entries(result.eraShort)) {
+      log.warn('genre playlist served below its era shares: a bucket ran out', {
+        playlist: name,
+        eras: eras.map((row) => `${row.era} ${row.got}/${row.places}`).join(', '),
+      });
+    }
     for (const [name, stock] of depthByPlaylist) {
-      const eras = stock.eras.map((row) => `${row.era} ${row.artists}/${row.target}`).join(', ');
+      const eras = stock.eras
+        .map(
+          (row) =>
+            `${row.era} ${row.artists}/${row.target} (banked ${row.banked}, ${row.weeks ?? '-'} weeks)`,
+        )
+        .join(', ');
       const fields = { playlist: name, artists: `${stock.artists}/${stock.target}`, eras };
-      if (stock.short) {
+      if (stock.eras.some((row) => row.weeks !== null && row.weeks < 1)) {
+        log.warn('genre playlist has under one week of cover in a bucket', fields);
+      } else if (stock.short) {
         log.warn('genre playlist had fewer artists to choose from than its target', fields);
       } else {
         log.info('genre playlist stock', fields);
@@ -1377,6 +1433,7 @@ export class RefreshJob {
           }
         : {}),
       ...(scouted ? { aiScout: scouted } : {}),
+      ...(bankStats ? { bank: bankStats } : {}),
       ...(depthByPlaylist.size > 0 ? { depth: Object.fromEntries(depthByPlaylist) } : {}),
       ...(energyStats ? { energyOrder: energyStats } : {}),
       schedules: schedulesCovered(scope, config),
@@ -1437,6 +1494,27 @@ export class RefreshJob {
           if (candidate) {
             offer.run(candidate, id, cycleId, finishedAt);
           }
+        }
+      }
+      if (config.bank.enabled) {
+        // What a genre playlist considered and did not take waits in the bank; what was
+        // offered leaves it.
+        const taken = new Set(result.candidateKeys.values());
+        const kept = considered.filter(
+          (candidate) =>
+            !candidate.source.startsWith('bank:') && !taken.has(candidateKey(candidate)),
+        );
+        const bySource = new Map<string, Candidate[]>();
+        for (const candidate of kept) {
+          bySource.set(candidate.source, [...(bySource.get(candidate.source) ?? []), candidate]);
+        }
+        let added = 0;
+        for (const [source, list] of bySource) {
+          added += bankAdd(db, list, source, null, finishedAt);
+        }
+        bankRemove(db, taken);
+        if (stats.bank) {
+          stats.bank.added = added;
         }
       }
       for (const id of ownedStarred) {

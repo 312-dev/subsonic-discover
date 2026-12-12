@@ -141,6 +141,27 @@ export interface Config {
    * definition opts out with `"energyOrder": false`.
    */
   aiEnergyOrder: boolean;
+  /**
+   * The candidate bank and its replenisher (see src/bank/). Off restores the weekly gather
+   * alone for genre playlists.
+   */
+  bank: {
+    enabled: boolean;
+    /** Days a candidate stays banked after it was first found. */
+    days: number;
+    /** Outside requests one replenish run may make at most. */
+    budget: number;
+    /** Hour of day the replenisher runs on its own; null: only before a refresh and by hand. */
+    hour: number | null;
+    /** Whether a refresh replenishes first when a bucket is under its target. */
+    beforeRefresh: boolean;
+  };
+  /** The AI artist proposer, the bank's last-resort lane (see ai-propose.ts). */
+  aiPropose: {
+    enabled: boolean;
+    /** Artists asked for per bucket. */
+    artists: number;
+  };
   /** Lane depths set by hand; the rest are sized from the playlists (see `laneDepth`). */
   laneDepth: {
     recommendations?: number;
@@ -231,6 +252,13 @@ export const ENV_VARS = [
   'SD_AI_SCOUT',
   'SD_AI_SCOUT_ARTISTS',
   'SD_AI_ENERGY_ORDER',
+  'SD_BANK',
+  'SD_BANK_DAYS',
+  'SD_BANK_BUDGET',
+  'SD_BANK_HOUR',
+  'SD_BANK_BEFORE_REFRESH',
+  'SD_AI_PROPOSE',
+  'SD_AI_PROPOSE_ARTISTS',
   'SD_RECOMMENDATIONS',
   'SD_PEERS',
   'SD_PEER_TRACKS',
@@ -842,6 +870,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       maxArtists: read.int('SD_AI_SCOUT_ARTISTS', 30, 1, 200),
     },
     aiEnergyOrder: read.bool('SD_AI_ENERGY_ORDER', false),
+    bank: {
+      enabled: read.bool('SD_BANK', true),
+      days: read.int('SD_BANK_DAYS', 90, 7, 730),
+      budget: read.int('SD_BANK_BUDGET', 1500, 0, 100_000),
+      hour: read.optionalInt('SD_BANK_HOUR', 0, 23),
+      beforeRefresh: read.bool('SD_BANK_BEFORE_REFRESH', true),
+    },
+    aiPropose: {
+      enabled: read.bool('SD_AI_PROPOSE', false),
+      artists: read.int('SD_AI_PROPOSE_ARTISTS', 15, 1, 50),
+    },
     laneDepth: Object.fromEntries(
       (
         [

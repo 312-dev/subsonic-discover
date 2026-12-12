@@ -239,6 +239,23 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (key, model, prompt)
   );
   `,
+  // The candidate bank: genre candidates kept between runs, each enriched once (see
+  // src/bank/store.ts). The genre bucket is not stored: it is recomputed from the stored tags
+  // and year under the vocabulary of the day.
+  `
+  CREATE TABLE candidate_bank (
+    key TEXT PRIMARY KEY,
+    candidate TEXT NOT NULL,
+    lanes TEXT NOT NULL,
+    aim TEXT,
+    flags TEXT NOT NULL DEFAULT '{}',
+    preview TEXT,
+    preview_checked_at INTEGER,
+    first_seen INTEGER NOT NULL,
+    last_seen INTEGER NOT NULL
+  );
+  CREATE INDEX candidate_bank_first_seen ON candidate_bank (first_seen);
+  `,
 ];
 
 /**
