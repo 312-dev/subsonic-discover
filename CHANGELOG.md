@@ -41,6 +41,13 @@ All notable changes are listed here. The format follows
 - `newReleases.days` above 90 is refused when the configuration is read: ListenBrainz serves at
   most 90 days of fresh releases.
 
+### Fixed
+
+- New releases: a reissue that MusicBrainz files under a new recording is left out when an
+  artist of the release recorded the same song before (J.J. Cale's "Roll On"), and a new
+  recording of a Christmas song is left out when only its MusicBrainz work is filed as holiday
+  music ("Fairytale of New York", filed by Apple as Folk).
+
 ## [0.1.0] - 2026-12-08
 
 First release.

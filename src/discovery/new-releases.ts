@@ -20,6 +20,11 @@
  *   release group) cannot be told from MusicBrainz's data; a track whose recording was first
  *   released before the window is left out, which catches the ones MusicBrainz files under
  *   the original recordings.
+ * - Work checks (`workScreen`): a track whose song (its MusicBrainz work) the release's artist
+ *   recorded before is left out, which catches a reissue MusicBrainz files as a new recording
+ *   (J.J. Cale's "Roll On", 2009, out again as a 2026 single); so is a new recording of a
+ *   holiday song, when the work is filed as one and the recording is not (a Christmas single
+ *   Apple files as "Folk"). Only the tracks a playlist would take are checked.
  * - Tracks come from the release's MusicBrainz track list: the title track first (a single's
  *   song), then the rest in track order.
  * - Fill (`fillFromYear`, on by default): when the week's releases give fewer tracks than
@@ -30,8 +35,9 @@
  */
 import { artistKeys, type ArtistListens } from '../sources/listen-index.ts';
 import type { LbFreshRelease } from '../sources/listenbrainz-types.ts';
-import type { MbReleaseTrack } from '../sources/musicbrainz.ts';
+import type { MbReleaseTrack, MbWorkRecording } from '../sources/musicbrainz.ts';
 import type { Candidate } from './candidates.ts';
+import { isHolidayGenre } from './genre.ts';
 import { normalizeName } from './normalize.ts';
 
 /** Recent listens by artist key, and how many an artist needs (see listen-index.ts). */
@@ -181,12 +187,77 @@ export interface FillOptions {
   limit: number;
 }
 
+/** A live recording, by MusicBrainz's disambiguation ("live, 2001-12-22: ...") or its title. */
+const LIVE = /\blive\b/i;
+
+/** The MusicBrainz lookups the work checks need; a refresh answers them from `mb_cache`. */
+export interface WorkLookups {
+  workGenres(workMbid: string): Promise<string[]>;
+  workRecordings(workMbid: string): Promise<MbWorkRecording[]>;
+}
+
+/**
+ * Whether a track of a release is new music by its works: null when it is, else why not.
+ * `before` is the first day the playlist counts as new (the window's, or 1 January for the
+ * fill).
+ */
+export type TrackScreen = (
+  track: MbReleaseTrack,
+  release: LbFreshRelease,
+  before: string,
+) => Promise<string | null>;
+
+/**
+ * The work checks: with `holiday`, a work filed under a holiday genre leaves the track out
+ * ("holiday song"); and a work any of the release's artists has a recording of that first
+ * came out before `before` leaves it out ("earlier recording by the artist"). Another
+ * artist's earlier recording does not count: a cover of an old song is new music. Nor does a
+ * live one (MusicBrainz notes "live, <date>" or the title says "Live"): a song played on
+ * television before its studio release is still new. A lookup
+ * that fails leaves the track in. `leftOut` hears each reason, for the log.
+ */
+export function workScreen(
+  lookups: WorkLookups,
+  options: { holiday: boolean },
+  leftOut?: (reason: string, track: MbReleaseTrack, release: LbFreshRelease) => void,
+): TrackScreen {
+  return async (track, release, before) => {
+    for (const work of track.workMbids ?? []) {
+      let reason: string | null = null;
+      try {
+        if (options.holiday && (await lookups.workGenres(work)).some(isHolidayGenre)) {
+          reason = 'holiday song';
+        } else if (
+          (await lookups.workRecordings(work)).some(
+            (recording) =>
+              recording.mbid !== track.recordingMbid &&
+              recording.firstReleaseDate !== '' &&
+              recording.firstReleaseDate < before &&
+              !LIVE.test(`${recording.title} ${recording.disambiguation}`) &&
+              recording.artistMbids.some((id) => release.artist_mbids.includes(id)),
+          )
+        ) {
+          reason = 'earlier recording by the artist';
+        }
+      } catch {
+        continue;
+      }
+      if (reason) {
+        leftOut?.(reason, track, release);
+        return reason;
+      }
+    }
+    return null;
+  };
+}
+
 /**
  * Candidates from the qualifying releases, at most `perArtist` per artist, in playlist
  * order. `releaseTracks` reads a release's track list (MusicBrainz, one request a second).
  * The releases of `fill` are from earlier in the year: a track first released before that
  * year is left out, as is the whole release when the user has heard any of its tracks, and
- * their candidates are marked `earlierRelease`.
+ * their candidates are marked `earlierRelease`. `screen` (see `workScreen`) checks each track
+ * the playlist would take, in order, until the artist's share is full.
  */
 export async function newReleaseCandidates(
   releases: LbFreshRelease[],
@@ -194,6 +265,7 @@ export async function newReleaseCandidates(
   today: string,
   releaseTracks: (releaseMbid: string) => Promise<MbReleaseTrack[]>,
   fill?: FillOptions,
+  screen?: TrackScreen,
 ): Promise<Candidate[]> {
   const weekFrom = windowStart(today, options.days);
   const yearStart = `${today.slice(0, 4)}-01-01`;
@@ -230,10 +302,18 @@ export async function newReleaseCandidates(
         !(earlier && fill?.offered({ artist: release.artist_credit_name, title: track.title })),
     );
     const title = normalizeName(release.release_name);
-    const ordered = [
+    const ordered: MbReleaseTrack[] = [];
+    for (const track of [
       ...tracks.filter((track) => normalizeName(track.title) === title),
       ...tracks.filter((track) => normalizeName(track.title) !== title),
-    ].slice(0, room);
+    ]) {
+      if (ordered.length >= room) {
+        break;
+      }
+      if (!screen || (await screen(track, release, from)) === null) {
+        ordered.push(track);
+      }
+    }
     for (const track of ordered) {
       out.push({
         artist: release.artist_credit_name,

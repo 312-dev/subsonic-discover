@@ -113,6 +113,11 @@ export function hasExcludedGenre(tags: TagScopes | undefined): boolean {
 /** MusicBrainz genres that mark a seasonal holiday recording. */
 const HOLIDAY_TAGS = new Set(['christmas music', 'christmas', 'holiday', 'holiday music']);
 
+/** Whether a MusicBrainz genre name is a Christmas or holiday genre. */
+export function isHolidayGenre(name: string): boolean {
+  return HOLIDAY_TAGS.has(name.toLowerCase());
+}
+
 /**
  * True when a recording or its release group carries a Christmas or holiday genre. Artist
  * tags are not used: an artist with one Christmas album is not a holiday artist.

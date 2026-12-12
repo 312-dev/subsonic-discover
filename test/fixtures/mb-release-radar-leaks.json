@@ -1,0 +1,1103 @@
+{
+  "_source": "MusicBrainz web service answers recorded 2026-12-12 (public catalogue data); the releases are in ListenBrainz fresh-release form and their confidence (listen count) is a placeholder",
+  "releases": [
+    {
+      "artist_credit_name": "Hozier & Jessie Buckley",
+      "artist_mbids": [
+        "b4691384-50c3-4afd-9988-51d3ec5db65d",
+        "f6c60754-d682-4aa9-b158-727b60dc15ed"
+      ],
+      "caa_id": null,
+      "caa_release_mbid": null,
+      "confidence": 40,
+      "release_date": "2026-11-13",
+      "release_group_mbid": "af9fa7c9-4d65-4951-ba1a-e40e3c5b4cb5",
+      "release_group_primary_type": "Single",
+      "release_group_secondary_type": null,
+      "release_mbid": "f100a2c0-85c7-47e3-b944-79d510571b3f",
+      "release_name": "Fairytale of New York"
+    },
+    {
+      "artist_credit_name": "J.J. Cale & Eric Clapton",
+      "artist_mbids": [
+        "4b0be624-6b87-47e8-bbf0-588a2c6c0439",
+        "618b6900-0618-4f1e-b835-bccb17f84294"
+      ],
+      "caa_id": null,
+      "caa_release_mbid": null,
+      "confidence": 40,
+      "release_date": "2026-09-11",
+      "release_group_mbid": "5987223e-b20a-4e3c-9b5a-fc011d08d924",
+      "release_group_primary_type": "Single",
+      "release_group_secondary_type": null,
+      "release_mbid": "b482019f-ae05-401a-bf85-07d29cb82fa6",
+      "release_name": "Roll On"
+    }
+  ],
+  "tracks": {
+    "f100a2c0-85c7-47e3-b944-79d510571b3f": [
+      {
+        "recordingMbid": "ce5410bb-6521-4009-9bcf-706675ff5e2f",
+        "title": "Fairytale of New York",
+        "position": 1,
+        "firstReleaseDate": "2026-11-13",
+        "workMbids": [
+          "04048a1c-a91e-3ac1-95bc-fe9b6d677da7"
+        ]
+      }
+    ],
+    "b482019f-ae05-401a-bf85-07d29cb82fa6": [
+      {
+        "recordingMbid": "3a163296-bfa5-4841-b79a-c1ce23380b1b",
+        "title": "Roll On",
+        "position": 1,
+        "firstReleaseDate": "2026-09-11",
+        "workMbids": [
+          "265e80af-17ea-43a5-abbe-5682366f81b5"
+        ]
+      }
+    ]
+  },
+  "workGenres": {
+    "04048a1c-a91e-3ac1-95bc-fe9b6d677da7": [
+      "christmas music",
+      "progressive rock",
+      "rock"
+    ],
+    "265e80af-17ea-43a5-abbe-5682366f81b5": []
+  },
+  "workRecordings": {
+    "265e80af-17ea-43a5-abbe-5682366f81b5": [
+      {
+        "mbid": "108d68ec-4107-4659-888d-a21fd3b17aaf",
+        "title": "Roll On",
+        "disambiguation": "",
+        "firstReleaseDate": "1977",
+        "artistMbids": [
+          "2a249634-5d93-44ef-8fd2-2989b888945c"
+        ]
+      },
+      {
+        "mbid": "3a163296-bfa5-4841-b79a-c1ce23380b1b",
+        "title": "Roll On",
+        "disambiguation": "",
+        "firstReleaseDate": "2026-09-11",
+        "artistMbids": [
+          "4b0be624-6b87-47e8-bbf0-588a2c6c0439",
+          "618b6900-0618-4f1e-b835-bccb17f84294"
+        ]
+      },
+      {
+        "mbid": "3af1a95d-9d15-447c-a2cf-4ad71166364d",
+        "title": "Roll On",
+        "disambiguation": "",
+        "firstReleaseDate": "2009-02-24",
+        "artistMbids": [
+          "4b0be624-6b87-47e8-bbf0-588a2c6c0439"
+        ]
+      },
+      {
+        "mbid": "6bd00be0-abeb-446f-b5c4-a4fef3d76e86",
+        "title": "Roll On",
+        "disambiguation": "",
+        "firstReleaseDate": "2012",
+        "artistMbids": [
+          "4b0be624-6b87-47e8-bbf0-588a2c6c0439",
+          "d4cc0ed5-0f76-4188-9e14-2a23ca12188a"
+        ]
+      },
+      {
+        "mbid": "84141d05-6d19-436f-b870-4fc26b8cc5b9",
+        "title": "Roll On",
+        "disambiguation": "",
+        "firstReleaseDate": "2012",
+        "artistMbids": [
+          "4b0be624-6b87-47e8-bbf0-588a2c6c0439",
+          "d4cc0ed5-0f76-4188-9e14-2a23ca12188a"
+        ]
+      },
+      {
+        "mbid": "c3279795-4804-4275-8d4f-112140667692",
+        "title": "Roll On",
+        "disambiguation": "live, 1993\u201007\u201002/04: High Sierra Music Festival, Leland Meadows, Strawberry, CA, USA",
+        "firstReleaseDate": "2024-10-09",
+        "artistMbids": [
+          "4b0be624-6b87-47e8-bbf0-588a2c6c0439"
+        ]
+      },
+      {
+        "mbid": "cb5da5bd-69dc-4c2e-91cd-6caa7a46eb22",
+        "title": "Roll On",
+        "disambiguation": "",
+        "firstReleaseDate": "2003",
+        "artistMbids": [
+          "4b0be624-6b87-47e8-bbf0-588a2c6c0439",
+          "d4cc0ed5-0f76-4188-9e14-2a23ca12188a"
+        ]
+      },
+      {
+        "mbid": "d6a4efe4-991d-4c1b-ada4-a460c1e1eb09",
+        "title": "Roll On",
+        "disambiguation": "",
+        "firstReleaseDate": "2016-07-15",
+        "artistMbids": [
+          "4b0be624-6b87-47e8-bbf0-588a2c6c0439"
+        ]
+      },
+      {
+        "mbid": "e7ed4149-77d6-48e6-973f-bed19a88f891",
+        "title": "Roll On",
+        "disambiguation": "",
+        "firstReleaseDate": "2018-12-07",
+        "artistMbids": [
+          "4b0be624-6b87-47e8-bbf0-588a2c6c0439"
+        ]
+      }
+    ],
+    "04048a1c-a91e-3ac1-95bc-fe9b6d677da7": [
+      {
+        "mbid": "00f1186a-eda6-45a9-8716-95490c8a45fd",
+        "title": "Fairytale Of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2009-12-02",
+        "artistMbids": [
+          "12b4b7e3-6404-4136-8288-b9d8ffc90ea4"
+        ]
+      },
+      {
+        "mbid": "0157b93b-566e-42ba-a7f8-244b6e790ca7",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2024-12-10",
+        "artistMbids": [
+          "911808d9-6213-43a7-9fc0-f2f1e0e2fc89",
+          "5bca528f-a6a3-43b4-8dba-db403f1bb230"
+        ]
+      },
+      {
+        "mbid": "0260733e-20a5-4360-a16d-a8063b05580c",
+        "title": "The Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2023-12-16",
+        "artistMbids": [
+          "36d5522c-3d0c-4225-ac46-37d6ad3fa337",
+          "408825cb-58db-4d79-a452-aa641f3b8fc8"
+        ]
+      },
+      {
+        "mbid": "0820ea41-1937-4550-bb13-a0cd8b47a1c8",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2015-11-27",
+        "artistMbids": [
+          "a3476db0-053e-4b26-a042-74977af6bd8c",
+          "de4f4b1a-0fd7-4633-89a4-4f649246d8a7"
+        ]
+      },
+      {
+        "mbid": "092f1a42-a955-40af-8b58-e595fee74b23",
+        "title": "Fairy Tale of New York",
+        "disambiguation": "live, 2003-12-22",
+        "firstReleaseDate": "2004-11-29",
+        "artistMbids": [
+          "f2cb0435-d643-4fab-9587-fdb0279330a7"
+        ]
+      },
+      {
+        "mbid": "0933ded4-5ff7-4904-85ea-0e24d3e1fd84",
+        "title": "A Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2012-11-30",
+        "artistMbids": [
+          "ad102038-c2a1-4c6b-856f-f671254de54f"
+        ]
+      },
+      {
+        "mbid": "0b514353-16a2-450d-9fa4-f5049035bda0",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2025-11-28",
+        "artistMbids": [
+          "a6a0a25c-3a5a-4a52-b5ca-064f4f34446e"
+        ]
+      },
+      {
+        "mbid": "0eecadfb-ceec-4548-b882-45cd9d3c01d0",
+        "title": "Fairy Tale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2009",
+        "artistMbids": [
+          "f1cd545b-f17b-4d3a-98de-68b695bfe211"
+        ]
+      },
+      {
+        "mbid": "112b3c2e-ca87-40cf-b2b0-2f9a3dce4b39",
+        "title": "Fairytale of New York",
+        "disambiguation": "the weekend section",
+        "firstReleaseDate": "1995",
+        "artistMbids": [
+          "a826cdd0-3a94-4e46-a886-e28ea61a8390"
+        ]
+      },
+      {
+        "mbid": "13aa81ce-147d-4138-bd6a-8462bf7337c3",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2022-01-01",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "14276137-1cb1-4ffd-946b-b006036c94b0",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2009-12-09",
+        "artistMbids": [
+          "2c21597e-7755-487d-bec4-9ee6098bdad1",
+          "f9dad381-cb84-4c85-8a6f-64ee0b7e0d96"
+        ]
+      },
+      {
+        "mbid": "16cd2d71-4937-4db0-a035-d115811dbf66",
+        "title": "Fairytale of New York",
+        "disambiguation": "live, 2001-12-22/23: Brixton Academy, London, UK",
+        "firstReleaseDate": "2005-03-05",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "16cd2d71-4937-4db0-a035-d115811dbf66",
+        "title": "Fairytale of New York",
+        "disambiguation": "live, 2001-12-22/23: Brixton Academy, London, UK",
+        "firstReleaseDate": "2005-03-05",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "17045086-a664-45e7-8f04-c6673c474ada",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "1994",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "1908049c-c2af-40ec-a7c5-9d9a3874b5ca",
+        "title": "Fairytale of New York",
+        "disambiguation": "live, 2008-03-15: Roseland Ballroom, New York, NY, USA",
+        "firstReleaseDate": "",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "af02f860-b8cc-4dbd-be6d-be8e03caba8f"
+        ]
+      },
+      {
+        "mbid": "1aaec33d-6f03-47e3-83c4-0ddd146a284d",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2002",
+        "artistMbids": [
+          "547e23af-e455-41dd-baae-a3b58e065d0c",
+          "c78a77fa-507c-4c07-947a-0355029453bd"
+        ]
+      },
+      {
+        "mbid": "2033fbfa-1b32-4eb2-b5b6-ab405dee2f85",
+        "title": "Fairytale of New York (The Pogues cover)",
+        "disambiguation": "",
+        "firstReleaseDate": "2020-03-21",
+        "artistMbids": [
+          "57805d77-f947-4851-b7fb-78baad154451"
+        ]
+      },
+      {
+        "mbid": "21ab0a6e-0d41-4058-a391-ed42685f0901",
+        "title": "Fairytale of New York (Live on SNL)",
+        "disambiguation": "",
+        "firstReleaseDate": "2024-12-21",
+        "artistMbids": [
+          "b4691384-50c3-4afd-9988-51d3ec5db65d"
+        ]
+      },
+      {
+        "mbid": "2337dddf-b051-4106-bff6-ea1cbe7d5479",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2007-10-14",
+        "artistMbids": [
+          "951d2103-9c7d-4849-ae60-88bf6aa4790b"
+        ]
+      },
+      {
+        "mbid": "23dd30b4-ba78-4c20-b38c-f0d93180c0b3",
+        "title": "Fairytale of New York",
+        "disambiguation": "live, 2012-09: L'Olympia Bruno Coquatrix, Paris, France",
+        "firstReleaseDate": "2012-11-12",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "254b5cdb-d8b7-4642-a3f8-faf941e39058",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2009",
+        "artistMbids": [
+          "d9256ae7-6fe8-4f37-bcdf-10f65922fcf1"
+        ]
+      },
+      {
+        "mbid": "27516c7d-84b5-463d-b110-70c40490d111",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2011-11-14",
+        "artistMbids": [
+          "8580ec50-775a-4486-8240-49115cf0114b"
+        ]
+      },
+      {
+        "mbid": "27ef2375-15c5-4f5b-9b8f-d1e3c62c0379",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "2bc15778-834d-4fb2-a9d8-d958e09a4766",
+        "title": "Fairytale of New York (Lamacq Live Christmas Party)",
+        "disambiguation": "",
+        "firstReleaseDate": "",
+        "artistMbids": [
+          "f2cb0435-d643-4fab-9587-fdb0279330a7"
+        ]
+      },
+      {
+        "mbid": "2d5e71a0-1cd2-4750-bcb3-71b070a977a1",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2013-01-22",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "321764cd-7b01-4d83-8c56-e92610624998",
+        "title": "Fairytale of New York",
+        "disambiguation": "the workday section",
+        "firstReleaseDate": "1995",
+        "artistMbids": [
+          "a826cdd0-3a94-4e46-a886-e28ea61a8390"
+        ]
+      },
+      {
+        "mbid": "32dbdc6d-5b22-4918-903a-82aed71bc99b",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "1996-09-03",
+        "artistMbids": [
+          "d7bd0fad-2f06-4936-89ad-60c5b6ada3c1"
+        ]
+      },
+      {
+        "mbid": "3e484c2b-ef95-4b25-8536-d057bae1c42f",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2018-12-07",
+        "artistMbids": [
+          "f23f6dd0-bfb0-43d5-bf06-eae4315db502",
+          "854b0687-f9fc-4109-b59f-dbe84ebc5de6"
+        ]
+      },
+      {
+        "mbid": "420c8591-7f90-49a8-af15-75d490c24e71",
+        "title": "Fairytale of New York",
+        "disambiguation": "karaoke",
+        "firstReleaseDate": "2009",
+        "artistMbids": [
+          "125ec42a-7229-4250-afc5-e057484327fe"
+        ]
+      },
+      {
+        "mbid": "42b44aa9-3c71-4c47-8a37-7529e3d01622",
+        "title": "Fairy Tale of New York",
+        "disambiguation": "live, 2007: Barrowlands Ballroom, Glasgow, Scotland",
+        "firstReleaseDate": "2008-10-27",
+        "artistMbids": [
+          "6aa40207-fec8-43a7-991d-b872a42def05"
+        ]
+      },
+      {
+        "mbid": "45ff15a7-e40e-4280-b243-4f1cde93e66e",
+        "title": "Fairytale Of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2020-12-04",
+        "artistMbids": [
+          "c1e30802-091a-4031-84d9-62f3bb31a6a0"
+        ]
+      },
+      {
+        "mbid": "4a7f2ee6-5d4c-46e5-915c-384f917f2b18",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2024-12-13",
+        "artistMbids": [
+          "9313f4d2-f26b-4f11-b204-a4b2a31fe40f",
+          "8ffe81f0-241e-4b38-97f7-f8c4a92256bc"
+        ]
+      },
+      {
+        "mbid": "4b6cee1f-ed01-4fe5-b9b5-26bcbf7df4e5",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2023-08-16",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "50753782-fc2b-440c-a76b-e2a5c2135a64",
+        "title": "Fairytale of New York",
+        "disambiguation": "live, 2007-12-14: Barrowland Ballroom, Glasgow, UK",
+        "firstReleaseDate": "2010-01-01",
+        "artistMbids": [
+          "6aa40207-fec8-43a7-991d-b872a42def05"
+        ]
+      },
+      {
+        "mbid": "5864fd9f-7a60-432b-98fd-75dc3b683dcb",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2005",
+        "artistMbids": [
+          "70a320a6-a942-4699-94c6-4de72260209e"
+        ]
+      },
+      {
+        "mbid": "5fc204e3-bdf5-45c8-b52b-0e762dd3723b",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2018-10-18",
+        "artistMbids": [
+          "af689c12-a808-4f12-8ffb-f68dd021f5c0",
+          "2c5aa1e9-62a9-4c0a-a931-145e1df8ec9f"
+        ]
+      },
+      {
+        "mbid": "61610417-c54f-4f75-b032-c8e0ed0c75ea",
+        "title": "Fairytale of New York (extract from 3rd demo)",
+        "disambiguation": "",
+        "firstReleaseDate": "2008-06-02",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "653405a8-4059-4656-968e-ce9d8a08c26c",
+        "title": "Fairy Tale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2000",
+        "artistMbids": [
+          "f1cd545b-f17b-4d3a-98de-68b695bfe211",
+          "51823891-6035-4d6c-a007-b70a86747023"
+        ]
+      },
+      {
+        "mbid": "68f58f7f-31fe-44eb-a538-cb6afa188716",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "1999-10-05",
+        "artistMbids": [
+          "d7bd0fad-2f06-4936-89ad-60c5b6ada3c1"
+        ]
+      },
+      {
+        "mbid": "6bfae7a3-365c-4a12-a36d-05b7d316e40d",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "",
+        "artistMbids": [
+          "edd17da2-5e47-4c85-8674-2117fdeb6d6d",
+          "04028919-96fd-4dfa-ae74-50f307126efe"
+        ]
+      },
+      {
+        "mbid": "6bfcb181-4e44-4c1b-ab42-ca25bb28d6b5",
+        "title": "FairyTale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2011-11-11",
+        "artistMbids": [
+          "e2a5eaeb-7de7-4ffe-a519-e18e427a5060"
+        ]
+      },
+      {
+        "mbid": "6fbf2e1e-0538-4e8e-9ec0-727545fd6b06",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2014-11-14",
+        "artistMbids": [
+          "cf37774a-d048-45b1-8799-c08968c784fb",
+          "7c3cf006-3352-43f4-acc0-252310b327da"
+        ]
+      },
+      {
+        "mbid": "6fcff9e9-8aaf-4fc2-9cfb-7707c987b04b",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2006",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "72ed1829-5042-4c4d-9efb-de3536c81454",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2017-08-11",
+        "artistMbids": [
+          "d7bd0fad-2f06-4936-89ad-60c5b6ada3c1"
+        ]
+      },
+      {
+        "mbid": "79deff47-f7e8-4696-9a42-14aca547eb5d",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2014-11-28",
+        "artistMbids": [
+          "f1cd545b-f17b-4d3a-98de-68b695bfe211",
+          "461b7812-cc9c-4e30-ab22-1b42bdba15fd"
+        ]
+      },
+      {
+        "mbid": "7b8d3428-43c9-4438-aa47-2345a3f17c0d",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2010-12-01",
+        "artistMbids": [
+          "0f113eb3-6012-4017-989f-9319c3c10fde"
+        ]
+      },
+      {
+        "mbid": "7c8c1539-af2b-43c2-bb26-ec3332eaf3b2",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2005",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "84b2e89a-4c24-4c11-b173-5099cfd08de8",
+        "title": "Fairy Tale of New York - The Lamacq Session",
+        "disambiguation": "",
+        "firstReleaseDate": "2003-11-10",
+        "artistMbids": [
+          "04028919-96fd-4dfa-ae74-50f307126efe",
+          "ace78d96-f9c4-4857-a833-61a5d37c96e2"
+        ]
+      },
+      {
+        "mbid": "86d3a55c-31e7-4c91-a8c7-4d237e1880ca",
+        "title": "Fairytale of New York",
+        "disambiguation": "edited version",
+        "firstReleaseDate": "2020-10-30",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "8bd7aadd-3585-4f20-bdc3-4f20b0cd32d8",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2010-12-11",
+        "artistMbids": [
+          "7c282535-3a9c-4f19-9ca6-a3cb0238b9eb",
+          "b0f5fcb0-ffda-4ec2-9668-fa375ebae65a"
+        ]
+      },
+      {
+        "mbid": "8ff89667-dca0-4354-a961-8b0942c0089e",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2021-12-17",
+        "artistMbids": [
+          "50da11d7-108e-4923-b29a-897867cc422c"
+        ]
+      },
+      {
+        "mbid": "938b16e6-9f80-42de-835c-914aeb2455cc",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2015-11-06",
+        "artistMbids": [
+          "5aedd834-b8d2-4de5-8943-68fd572fce2a"
+        ]
+      },
+      {
+        "mbid": "987a1935-6169-47f4-88fc-2b3df8bf8318",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2005-03-05",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "98a22f77-3514-4ea4-ada0-cba82e2ba6e8",
+        "title": "A Fairytale of New York",
+        "disambiguation": "Katzenjammer with Ben Caplan and Trondheimsolistene",
+        "firstReleaseDate": "",
+        "artistMbids": [
+          "ad102038-c2a1-4c6b-856f-f671254de54f",
+          "44c7597e-bc59-4eb6-aaf1-af52ce2cff9e"
+        ]
+      },
+      {
+        "mbid": "98bc7b64-cb0d-4371-819a-b2327b93e411",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2000",
+        "artistMbids": [
+          "f63f2884-56d3-47f3-8a7e-72c324758730",
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "98c9bd6a-f3bf-4b4a-abe1-32a1bb67f22f",
+        "title": "Fairy Tale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2004-11",
+        "artistMbids": [
+          "77c20400-148e-4631-ab76-f7d49528642c"
+        ]
+      },
+      {
+        "mbid": "9df24dfe-3174-43e8-bc9a-f4342ed0e182",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2020-12-07",
+        "artistMbids": [
+          "5ace9b0c-cc21-4d8f-8e08-a70234439f2a"
+        ]
+      },
+      {
+        "mbid": "9e4c947e-41f5-4301-a6b7-0b0b5e9d09a6",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2017-11-29",
+        "artistMbids": [
+          "66a7117a-4b67-4a85-83bf-94491340d22d"
+        ]
+      },
+      {
+        "mbid": "9fbb0919-9a98-49b9-9feb-1b32bcafac94",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "",
+        "artistMbids": [
+          "92a42e82-b36f-4308-82c1-68bad2e03c89"
+        ]
+      },
+      {
+        "mbid": "a159940b-24b6-49c5-92d0-0a7de3183de0",
+        "title": "Fairytale of New York",
+        "disambiguation": "live, 2010-10-10, Shepherd\u2019s Bush Empire, London, UK",
+        "firstReleaseDate": "2013-02-25",
+        "artistMbids": [
+          "8b5cf309-3a53-4f6a-aa72-5460d077e4db",
+          "6aa40207-fec8-43a7-991d-b872a42def05"
+        ]
+      },
+      {
+        "mbid": "a15a16db-ef99-458e-8760-d87093ab3748",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2021-10-29",
+        "artistMbids": [
+          "df36f6db-5987-46ed-9d02-0cf36ed4e060"
+        ]
+      },
+      {
+        "mbid": "a48b3b4f-3556-4049-aa64-12195610bf66",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2024-12-22",
+        "artistMbids": [
+          "408825cb-58db-4d79-a452-aa641f3b8fc8",
+          "9da2aa77-0e55-4140-a6da-bb25f4190002"
+        ]
+      },
+      {
+        "mbid": "a51cfea4-a7e3-418c-8461-884f2854b5be",
+        "title": "Fairytales of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "1996",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "a6715c09-c1cb-4fed-996f-e721fec672f3",
+        "title": "Fairytale of New York",
+        "disambiguation": "unedited version",
+        "firstReleaseDate": "1987-11-23",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "a8c84c05-9246-42d7-8ee9-5bfffbbd6c0c",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2012-12-18",
+        "artistMbids": [
+          "a16996c3-1d51-4d20-aac6-a582901f2533"
+        ]
+      },
+      {
+        "mbid": "aa09a877-dc7d-4fc6-93fc-5b6f875520aa",
+        "title": "Fairytale of New York (extract from 1st demo)",
+        "disambiguation": "",
+        "firstReleaseDate": "2008-06-02",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "abc1e2c2-2e6a-4227-ae71-b052ea18102e",
+        "title": "Fairytale of New York (instrumental)",
+        "disambiguation": "",
+        "firstReleaseDate": "2005-12-19",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "adbf6664-c34e-48da-a9b4-2cc3c1c65972",
+        "title": "Fairytale of New York (demo)",
+        "disambiguation": "",
+        "firstReleaseDate": "2017",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "af2401bc-94cf-423e-a52e-466c87b99511",
+        "title": "Fairytale of New York (Remix)",
+        "disambiguation": "",
+        "firstReleaseDate": "2024-12-10",
+        "artistMbids": [
+          "911808d9-6213-43a7-9fc0-f2f1e0e2fc89",
+          "5bca528f-a6a3-43b4-8dba-db403f1bb230"
+        ]
+      },
+      {
+        "mbid": "b580585a-d6e3-4b9f-a61b-6a8b3e9e1456",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2020-12-16",
+        "artistMbids": [
+          "5ace9b0c-cc21-4d8f-8e08-a70234439f2a"
+        ]
+      },
+      {
+        "mbid": "b64d5876-1c38-481e-a0df-f6cd021a29ce",
+        "title": "Fairytale of New York",
+        "disambiguation": "live, 2017-12: The Spotted Mallard, Melbourne, Victoria, Australia",
+        "firstReleaseDate": "2018-12-11",
+        "artistMbids": [
+          "a00aa4f2-4c22-415e-b9f6-a4cb8e4d1d5c",
+          "13fd9d2a-dd0a-4972-8bc3-d327b140938d"
+        ]
+      },
+      {
+        "mbid": "b6b5c3d8-c69b-4b5d-8f0b-0fa0b1b5762b",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2007",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "b7d96b1a-b24c-4077-a13b-1acb43b185c3",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2019-11-01",
+        "artistMbids": [
+          "efd22686-4b72-43d5-9265-d5b073f550d1"
+        ]
+      },
+      {
+        "mbid": "bbf47c23-1c7e-4f5a-a739-d8aeaf98d55b",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2017-12-20",
+        "artistMbids": [
+          "0fbf6dec-1fad-46c5-b62b-48a7047d045f"
+        ]
+      },
+      {
+        "mbid": "bcfba074-8616-45fb-a8d3-0c4f108ad528",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2011-12-21",
+        "artistMbids": [
+          "1b18d7ea-1470-4629-849c-f7e7edbbbf13",
+          "68f723f5-4604-45e6-a91c-8bcc57081625"
+        ]
+      },
+      {
+        "mbid": "c686bdf7-197b-4055-9842-038f58966f97",
+        "title": "Fairytale in New York",
+        "disambiguation": "",
+        "firstReleaseDate": "1993",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "c820a749-406c-4352-a7c5-0b52367f23c0",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2025-11-04",
+        "artistMbids": [
+          "968fb129-2c95-4fd5-b195-86552ba45c94",
+          "5021ab13-f354-4fd3-ab61-1e92f64bd55b",
+          "b6959730-4806-4787-9972-3d1ca9bef3d2"
+        ]
+      },
+      {
+        "mbid": "c9f91d21-f28f-4ed9-899c-236c38aa4479",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2001-11-26",
+        "artistMbids": [
+          "82410915-a0c5-467c-a75c-afcf9f49b060"
+        ]
+      },
+      {
+        "mbid": "cc87b188-cb7c-4e82-ae88-f8a944ba8c8f",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2016-03-17",
+        "artistMbids": [
+          "508f3b33-ed39-48ac-94d5-11dd4006732a",
+          "8b6bd54d-6bff-4036-ba79-733cc9c522ae"
+        ]
+      },
+      {
+        "mbid": "ce5410bb-6521-4009-9bcf-706675ff5e2f",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2026-11-13",
+        "artistMbids": [
+          "b4691384-50c3-4afd-9988-51d3ec5db65d",
+          "f6c60754-d682-4aa9-b158-727b60dc15ed"
+        ]
+      },
+      {
+        "mbid": "d10ebc0d-39bf-48c3-8a0d-2d034fd23e0b",
+        "title": "Fairytale of New York (live, December, 2005)",
+        "disambiguation": "",
+        "firstReleaseDate": "2017-11-24",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "39e32995-6515-40b2-a6f0-841524047edc"
+        ]
+      },
+      {
+        "mbid": "d11b1095-e531-4fad-80fe-bcc1a16d82ce",
+        "title": "Fairytail of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "d283be4d-3002-4b81-8855-4d08259abc5e",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "1996",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "d4e89e52-d219-4309-b693-9d91770cd4b5",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2011-12-01",
+        "artistMbids": [
+          "5def5b46-569d-4910-a580-db409b399c13",
+          "ae899494-cb8d-4a92-8364-e86c781bf09b"
+        ]
+      },
+      {
+        "mbid": "d79befd7-3b24-49f0-b601-94aca6f3ca9a",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "d7af58e0-27f3-44cc-86bd-db465747fac0",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2019",
+        "artistMbids": [
+          "944a54d7-9e5c-4363-9c0a-b6904864f869",
+          "3c8522eb-81ea-4403-83b8-e0088587564a"
+        ]
+      },
+      {
+        "mbid": "da99b562-faee-4dfe-930f-958009a576a1",
+        "title": "Drunken Singing",
+        "disambiguation": "",
+        "firstReleaseDate": "2015-08-11",
+        "artistMbids": [
+          "855906f6-af46-400b-88cb-67860239d4b7"
+        ]
+      },
+      {
+        "mbid": "db90cac2-811d-473f-800e-b2e625f3cd05",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "1987-11",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "dd0f21dc-5015-4f3c-9755-4d3a4f6c599a",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2020-11-18",
+        "artistMbids": [
+          "c643a3ca-b298-44ed-9bb5-8d236742864e"
+        ]
+      },
+      {
+        "mbid": "e2f15988-d0db-4e2c-9869-7a648de7dcd7",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2015-08-18",
+        "artistMbids": [
+          "c10ae779-39b8-4657-b7b9-8c166a1f0ba3"
+        ]
+      },
+      {
+        "mbid": "e6340528-6b9f-4d02-b583-acd31a1d2ec2",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2023-12-15",
+        "artistMbids": [
+          "060f0ad4-9c6e-41a9-90fd-355636641971"
+        ]
+      },
+      {
+        "mbid": "ebb22ca9-51c8-4a3c-ba67-81760784bc6b",
+        "title": "Fairytale of New York",
+        "disambiguation": "live, 2012-09: L'Olympia Bruno Coquatrix, Paris, France",
+        "firstReleaseDate": "2012-11-12",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "f012bedb-08ff-4917-99a3-9178599d4b32",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "1997",
+        "artistMbids": [
+          "87d140f3-c29c-4793-879a-0d9bf485cbb7"
+        ]
+      },
+      {
+        "mbid": "f2783b8f-1e58-4b0c-9e51-6c6600e9b248",
+        "title": "Fairytale of New York (extract from 2nd demo)",
+        "disambiguation": "",
+        "firstReleaseDate": "2008-06-02",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff"
+        ]
+      },
+      {
+        "mbid": "f373e680-a9d5-4dcc-af6b-d26e568b506c",
+        "title": "Fairytale of New York (explicit)",
+        "disambiguation": "",
+        "firstReleaseDate": "2017-11-23",
+        "artistMbids": [
+          "d41a6875-b626-4c0f-89a1-aecb643d29ff",
+          "f63f2884-56d3-47f3-8a7e-72c324758730"
+        ]
+      },
+      {
+        "mbid": "f661b5ba-449c-4422-8d0c-649a4f1735af",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2014-12-08",
+        "artistMbids": [
+          "f121deb7-0668-4ace-b36e-4b3a9e804b4f"
+        ]
+      },
+      {
+        "mbid": "fc039d04-b019-455b-a1c7-adf445d585d1",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2003",
+        "artistMbids": [
+          "651d2dd0-a0c4-42e1-a6ec-07f40c5b9283"
+        ]
+      },
+      {
+        "mbid": "fc8200cc-dd3a-49cb-9eaa-f9680512e957",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "1998-12",
+        "artistMbids": [
+          "611cbf3b-daa3-4b8b-aaef-eb2033ee35de"
+        ]
+      },
+      {
+        "mbid": "fe494b5c-e943-4a26-9301-40c997bb291e",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2000-11-17",
+        "artistMbids": [
+          "f1cd545b-f17b-4d3a-98de-68b695bfe211",
+          "51823891-6035-4d6c-a007-b70a86747023"
+        ]
+      },
+      {
+        "mbid": "ff68b02b-94df-4ac2-a752-1323874d1823",
+        "title": "Fairytale of New York",
+        "disambiguation": "",
+        "firstReleaseDate": "2004-10-05",
+        "artistMbids": [
+          "f61ee33b-7af7-4b8c-97ee-e367db596b4f"
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 /**
- * MusicBrainz client: related bands (through shared members), a release's track list, and an
- * artist's release groups and a group's releases (New Releases' fill from earlier this year).
+ * MusicBrainz client: related bands (through shared members), a release's track list, an
+ * artist's release groups and a group's releases (New Releases' fill from earlier this year),
+ * and a work's genres and recordings (New Releases' holiday and old-song checks).
  *
  * MusicBrainz allows one request per second per address and blocks callers that exceed it, so
  * every request goes through one serial queue spaced 1.1 s apart. It also requires a
@@ -41,6 +42,19 @@ export interface MbReleaseTrack {
   position: number;
   /** When the recording first came out (YYYY-MM-DD, or shorter), if MusicBrainz knows. */
   firstReleaseDate?: string;
+  /** The works (songs) the recording performs, when MusicBrainz links them. */
+  workMbids?: string[];
+}
+
+/** A recording of a work, from a browse by work. */
+export interface MbWorkRecording {
+  mbid: string;
+  title: string;
+  /** MusicBrainz's note telling it from others: "live, 2001-12-22: Brixton Academy". */
+  disambiguation: string;
+  /** YYYY-MM-DD, or shorter, or empty when MusicBrainz has no date. */
+  firstReleaseDate: string;
+  artistMbids: string[];
 }
 
 /** A release group from a browse by artist. */
@@ -244,21 +258,28 @@ export class MusicBrainzClient {
     }));
   }
 
-  /** The tracks of a release, in order. */
+  /** The tracks of a release, in order, with the works each recording performs. */
   async releaseTracks(releaseMbid: string): Promise<MbReleaseTrack[]> {
     const body = await this.getJson<{
       media?: Array<{
         tracks?: Array<{
           position: number;
           title: string;
-          recording?: { id: string; 'first-release-date'?: string };
+          recording?: {
+            id: string;
+            'first-release-date'?: string;
+            relations?: Array<{ type: string; work?: { id: string } }>;
+          };
         }>;
       }>;
-    }>(`/release/${releaseMbid}?inc=recordings&fmt=json`);
+    }>(`/release/${releaseMbid}?inc=recordings+recording-level-rels+work-rels&fmt=json`);
     const tracks: MbReleaseTrack[] = [];
     for (const medium of body.media ?? []) {
       for (const track of medium.tracks ?? []) {
         if (track.recording?.id) {
+          const works = (track.recording.relations ?? [])
+            .filter((relation) => relation.type === 'performance' && relation.work?.id)
+            .map((relation) => relation.work?.id as string);
           tracks.push({
             recordingMbid: track.recording.id,
             title: track.title,
@@ -266,10 +287,44 @@ export class MusicBrainzClient {
             ...(track.recording['first-release-date']
               ? { firstReleaseDate: track.recording['first-release-date'] }
               : {}),
+            ...(works.length > 0 ? { workMbids: works } : {}),
           });
         }
       }
     }
     return tracks;
+  }
+
+  /** A work's curated genres, lower case. */
+  async workGenres(workMbid: string): Promise<string[]> {
+    const body = await this.getJson<{ genres?: Array<{ name: string }> }>(
+      `/work/${workMbid}?inc=genres&fmt=json`,
+    );
+    return (body.genres ?? []).map((genre) => genre.name.toLowerCase());
+  }
+
+  /**
+   * Recordings of a work with their first release dates and artists: one browse page of
+   * `BROWSE_LIMIT`. A standard recorded by hundreds of artists is cut short at that.
+   */
+  async workRecordings(workMbid: string): Promise<MbWorkRecording[]> {
+    const body = await this.getJson<{
+      recordings?: Array<{
+        id: string;
+        title: string;
+        disambiguation?: string;
+        'first-release-date'?: string;
+        'artist-credit'?: Array<{ artist?: { id: string } }>;
+      }>;
+    }>(`/recording?work=${workMbid}&inc=artist-credits&limit=${BROWSE_LIMIT}&fmt=json`);
+    return (body.recordings ?? []).map((recording) => ({
+      mbid: recording.id,
+      title: recording.title,
+      disambiguation: recording.disambiguation ?? '',
+      firstReleaseDate: recording['first-release-date'] ?? '',
+      artistMbids: (recording['artist-credit'] ?? [])
+        .map((part) => part.artist?.id)
+        .filter((id): id is string => Boolean(id)),
+    }));
   }
 }

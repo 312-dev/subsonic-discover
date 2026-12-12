@@ -67,6 +67,8 @@ import {
   eligibleReleases,
   fillReleases,
   newReleaseCandidates,
+  workScreen,
+  type WorkLookups,
   releaseListens,
   windowStart,
   type RecentListens,
@@ -274,12 +276,13 @@ const FEED_DAYS = 90;
 const FILL_ARTISTS = 60;
 /** Fill candidates read per place left in the playlist (see `FillOptions.limit`). */
 const FILL_SLACK = 2;
-/** Days a release's track list is reused from `mb_cache`. */
+/** Days a release's track list, and a work's genres and recordings, are reused from `mb_cache`. */
 const TRACKS_DAYS = 30;
 
 /**
- * A release's track list, from `mb_cache` when read in the last `TRACKS_DAYS` days, else from
- * MusicBrainz. An empty list is not kept: MusicBrainz may not have the tracks yet.
+ * A release's track list with each track's works, from `mb_cache` when read in the last
+ * `TRACKS_DAYS` days, else from MusicBrainz. An empty list is not kept: MusicBrainz may not
+ * have the tracks yet. The key's `v2` marks lists that carry works; older lists are read again.
  */
 export async function cachedReleaseTracks(
   db: Db,
@@ -287,15 +290,36 @@ export async function cachedReleaseTracks(
   releaseMbid: string,
 ): Promise<MbReleaseTrack[]> {
   const now = Date.now();
-  const cached = readCache<MbReleaseTrack[]>(db, `release-tracks:${releaseMbid}`, TRACKS_DAYS, now);
+  const key = `release-tracks-v2:${releaseMbid}`;
+  const cached = readCache<MbReleaseTrack[]>(db, key, TRACKS_DAYS, now);
   if (cached) {
     return cached;
   }
   const tracks = await mb.releaseTracks(releaseMbid);
   if (tracks.length > 0) {
-    writeCache(db, `release-tracks:${releaseMbid}`, tracks, now);
+    writeCache(db, key, tracks, now);
   }
   return tracks;
+}
+
+/** A work's genres and recordings for New Releases' work checks, kept `TRACKS_DAYS` days. */
+export function cachedWorkLookups(db: Db, mb: MusicBrainzClient): WorkLookups {
+  const cached =
+    <T>(prefix: string, ask: (mbid: string) => Promise<T>) =>
+    async (mbid: string): Promise<T> => {
+      const now = Date.now();
+      const hit = readCache<T>(db, `${prefix}:${mbid}`, TRACKS_DAYS, now);
+      if (hit !== undefined) {
+        return hit;
+      }
+      const value = await ask(mbid);
+      writeCache(db, `${prefix}:${mbid}`, value, now);
+      return value;
+    };
+  return {
+    workGenres: cached('work-genres', (mbid) => mb.workGenres(mbid)),
+    workRecordings: cached('work-recordings', (mbid) => mb.workRecordings(mbid)),
+  };
 }
 
 /** Days of recent listens that seed the Deezer lanes. */
@@ -672,7 +696,20 @@ export class RefreshJob {
       const recent = this.recentListens(user, spec.recentDays, spec.recentListens);
       const eligible = eligibleReleases(releases, spec, today, inLibrary, recent);
       const tracksOf = (mbid: string) => cachedReleaseTracks(this.deps.db, ctx.mb, mbid);
-      let found = await newReleaseCandidates(eligible, spec, today, tracksOf);
+      const leftOut: Record<string, number> = {};
+      const screen = workScreen(
+        cachedWorkLookups(this.deps.db, ctx.mb),
+        { holiday: this.deps.config.excludeHoliday },
+        (reason, track, release) => {
+          leftOut[reason] = (leftOut[reason] ?? 0) + 1;
+          log.info('new release track left out', {
+            artist: release.artist_credit_name,
+            title: track.title,
+            reason,
+          });
+        },
+      );
+      let found = await newReleaseCandidates(eligible, spec, today, tracksOf, undefined, screen);
       let fill: LbFreshRelease[] = [];
       if (spec.fillFromYear && recent && found.length < spec.size) {
         // Earlier this year, before the feed: the artists played most lately, on MusicBrainz.
@@ -692,13 +729,20 @@ export class RefreshJob {
           before.toISOString().slice(0, 10),
         );
         fill = fillReleases(releases, earlier, spec, today, recent, inLibrary);
-        found = await newReleaseCandidates([...eligible, ...fill], spec, today, tracksOf, {
-          releases: new Set(fill),
-          heard: (track) => isHeard(heard, track),
-          offered: (track) => offered.has(candidateKey(track)),
-          // Room for previews not found and tracks refused later.
-          limit: spec.size * FILL_SLACK,
-        });
+        found = await newReleaseCandidates(
+          [...eligible, ...fill],
+          spec,
+          today,
+          tracksOf,
+          {
+            releases: new Set(fill),
+            heard: (track) => isHeard(heard, track),
+            offered: (track) => offered.has(candidateKey(track)),
+            // Room for previews not found and tracks refused later.
+            limit: spec.size * FILL_SLACK,
+          },
+          screen,
+        );
       }
       const hydrated = await hydrate(ctx, found);
       log.info('new releases', {
@@ -707,6 +751,7 @@ export class RefreshJob {
         artists: new Set(eligible.map((release) => release.artist_credit_name)).size,
         fill: fill.length,
         candidates: hydrated.length,
+        ...leftOut,
         earlierCandidates: hydrated.filter((candidate) => candidate.earlierRelease).length,
         rule: recent ? 'recent listens' : 'all-time listens',
         library: library ? 'filtered' : 'not configured',

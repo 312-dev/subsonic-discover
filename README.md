@@ -181,7 +181,8 @@ has more than one, and logs a warning when none has a track to spare.
   sends nothing for 8 seconds is answered with 504.
 - **Children's music** is left out, by MusicBrainz genre and by store genre.
 - **Holiday music** (Apple genres "Holiday" and "Christmas...", MusicBrainz genres such as
-  "christmas music" on the recording or release) is left out unless `SD_EXCLUDE_HOLIDAY=false`.
+  "christmas music" on the recording or release, and for new releases on the song's
+  MusicBrainz work) is left out unless `SD_EXCLUDE_HOLIDAY=false`.
 - **Stars and ratings.** Stars are stored here and returned by `getStarred2`; a starred track
   stays in the catalog after it leaves the playlists. Once a starred track turns up in your own
   library, it is unstarred and dropped at the next refresh. A one-star rating puts the track on a blocklist.

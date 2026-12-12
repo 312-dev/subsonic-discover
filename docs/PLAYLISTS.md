@@ -196,9 +196,16 @@ longer) counts back through your history in the walk's usual passes; until it ha
 whole window, and whenever `SD_HISTORY_WALK=false`, the playlist uses the all-time rule alone
 (newest releases first) and the log says so. With a library server configured, the artist
 must also be in your library. Albums, EPs and singles
-count; live, compilation, remix and demo releases do not. A remaster or anniversary edition
-that MusicBrainz files as a new release with new recordings cannot be told from new music; a
-track whose recording first came out before the window is left out. Tracks are taken from each
+count; live, compilation, remix and demo releases do not. A track whose recording first came
+out before the window is left out. A reissue MusicBrainz files under a new recording is caught
+by its song (the MusicBrainz work): a track is left out when an artist of the release has an
+earlier studio recording of the same song (J.J. Cale's "Roll On", first out in 2009, came
+back as a 2026 single on a new recording). A cover of someone else's song, and a song the
+artist only played live before, stay. With `SD_EXCLUDE_HOLIDAY` on, a track whose song
+MusicBrainz files as Christmas or holiday music is left out too, even when the recording
+itself has no genre yet and the store files it elsewhere (a new "Fairytale of New York" that
+Apple files as Folk). These checks cost two MusicBrainz requests per song, only for the
+tracks the playlist would take, kept 30 days. Tracks are taken from each
 release's MusicBrainz track list, the title track first, then in track order. The artists you
 have played most in the window come first, your listens of the last 90 days counting twice, so
 an artist you play this season comes before one you played often in the spring; between
