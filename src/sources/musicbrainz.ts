@@ -79,6 +79,8 @@ export interface MbGroupRelease {
 const BROWSE_LIMIT = 100;
 /** Pages read per artist at most: an artist with more groups than this is cut short. */
 const BROWSE_PAGES = 3;
+/** ISRCs per search request; 40 keeps the query well inside the URL limit. */
+const ISRC_BATCH = 40;
 
 export class MusicBrainzClient {
   private readonly api: string;
@@ -293,6 +295,41 @@ export class MusicBrainzClient {
       }
     }
     return tracks;
+  }
+
+  /**
+   * Recordings by ISRC, from the search API (40 ISRCs a request): for each ISRC the recording
+   * first released earliest. The search sheds load with 503 more often than lookups, so a
+   * request is tried up to three times.
+   */
+  async recordingsByIsrc(isrcs: string[]): Promise<Map<string, string>> {
+    const out = new Map<string, { mbid: string; date: string }>();
+    for (let index = 0; index < isrcs.length; index += ISRC_BATCH) {
+      const batch = isrcs.slice(index, index + ISRC_BATCH);
+      const query = encodeURIComponent(`isrc:(${batch.join(' OR ')})`);
+      let body: {
+        recordings?: Array<{ id: string; isrcs?: string[]; 'first-release-date'?: string }>;
+      } | null = null;
+      for (let attempt = 0; attempt < 3 && !body; attempt += 1) {
+        try {
+          body = await this.getJson(`/recording/?query=${query}&limit=100&fmt=json`);
+        } catch (error) {
+          if (attempt === 2) {
+            log.warn('recordings by ISRC failed', { isrcs: batch.length, error });
+          }
+        }
+      }
+      for (const recording of body?.recordings ?? []) {
+        const date = recording['first-release-date'] || '9999';
+        for (const isrc of recording.isrcs ?? []) {
+          const known = out.get(isrc);
+          if (batch.includes(isrc) && (!known || date < known.date)) {
+            out.set(isrc, { mbid: recording.id, date });
+          }
+        }
+      }
+    }
+    return new Map([...out].map(([isrc, entry]) => [isrc, entry.mbid]));
   }
 
   /** A work's curated genres, lower case. */

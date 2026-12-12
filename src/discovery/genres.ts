@@ -11,7 +11,10 @@
  *  2. similar artists: the user's own top artists in that genre seed the labs model, and the
  *     similar artists' top tracks are kept when their tags (the artist's, for a store track)
  *     land in the same bucket;
- *  3. LB Radio's tag endpoint (`/1/lb-radio/tags`), asked for the user's most common fine
+ *  3. with SD_DEEZER_LANE on, the Deezer artist radio of the user's top artists in that genre
+ *     and the top tracks of related artists new to the user, matched to MusicBrainz by ISRC
+ *     for their tags and first-release years (deezer-genre.ts);
+ *  4. LB Radio's tag endpoint (`/1/lb-radio/tags`), asked for the user's most common fine
  *     genres within the bucket, limited to the less popular 70 percent of recordings. This is
  *     the least personal, and for a genre the user has no listening in, the only one.
  */
@@ -24,6 +27,8 @@ import type {
 import { candidateBucket, fromMetadata, type Candidate } from './candidates.ts';
 import { bucketOf, hasExcludedGenre, primaryBucket, type Tag } from './genre.ts';
 import { defaultVocabulary, type Vocabulary } from './vocabulary.ts';
+import { deezerGenreLane } from './deezer-genre.ts';
+import { artistVariants } from './normalize.ts';
 import {
   confirmYears,
   hydrate,
@@ -227,6 +232,33 @@ export async function expandGenre(
       });
     } catch (error) {
       log.warn('similar-artist expansion failed', { bucket, error });
+    }
+  }
+  const deezerLane = ctx.deezerLane;
+  if (deezerLane && seeds.length > 0) {
+    try {
+      const known = (name: string) =>
+        artistVariants(name).some(
+          (variant) => deezerLane.counted.has(variant) || ctx.library?.artistNames.has(variant),
+        );
+      const found = (
+        await deezerGenreLane({
+          deezer: deezerLane.client,
+          recordingsByIsrc: (isrcs) => ctx.mb.recordingsByIsrc(isrcs),
+          recordingMetadata: (mbids) => ctx.lb.recordingMetadata(mbids),
+          seeds: seeds.map((seed) => seed.name),
+          isKnown: known,
+          source: `genre-deezer:${bucket}`,
+        })
+      ).filter((candidate) => !hasExcludedGenre(candidate.tags));
+      await confirmYears(ctx, found);
+      const inBucket = found.filter(
+        (candidate) => candidateBucket(candidate, ctx.vocabulary) === bucket,
+      );
+      out.push(...inBucket);
+      log.info('genre deezer', { bucket, tracks: found.length, inBucket: inBucket.length });
+    } catch (error) {
+      log.warn('Deezer genre expansion failed', { bucket, error });
     }
   }
   // Without the user's own tags for the bucket, its definition's first plain tag is asked for.

@@ -188,7 +188,11 @@ short, it is widened by lanes of its own, most personal first:
 
 1. recordings similar to your most played recordings in that genre (ListenBrainz labs);
 2. the top tracks of artists similar to your most played artists in that genre;
-3. ListenBrainz tag radio for the genre's tags, the least personal, unless `tagRadio` is false.
+3. with `SD_DEEZER_LANE` on, the Deezer artist radio of your most played artists in that
+   genre and the top tracks of Deezer-related artists you do not know, matched to MusicBrainz
+   by ISRC for their genre and first-release year (a track no recording matches is left
+   out);
+4. ListenBrainz tag radio for the genre's tags, the least personal, unless `tagRadio` is false.
 
 For a genre you have not listened to at all, only tag radio has anything to offer. `status` and
 `/admin/status` show, per playlist, how many tracks came from the week's pool, from the

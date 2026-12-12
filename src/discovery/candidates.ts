@@ -110,7 +110,11 @@ export function provenanceOf(source: string | null | undefined): string {
   if (source?.startsWith('genre-radio:')) {
     return 'tag radio';
   }
-  if (source?.startsWith('genre-artists:') || source?.startsWith('genre-recordings:')) {
+  if (
+    source?.startsWith('genre-artists:') ||
+    source?.startsWith('genre-recordings:') ||
+    source?.startsWith('genre-deezer:')
+  ) {
     return 'personal';
   }
   return 'pool';

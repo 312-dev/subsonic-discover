@@ -1237,6 +1237,7 @@ export class RefreshJob {
           bucket,
           recordings: `${bySource(kept, 'genre-recordings:')}/${bySource(extra, 'genre-recordings:')}`,
           artists: `${bySource(kept, 'genre-artists:')}/${bySource(extra, 'genre-artists:')}`,
+          deezer: `${bySource(kept, 'genre-deezer:')}/${bySource(extra, 'genre-deezer:')}`,
           radio: `${bySource(kept, 'genre-radio:')}/${bySource(extra, 'genre-radio:')}`,
         });
         await services.resolver.prefetch(kept);
