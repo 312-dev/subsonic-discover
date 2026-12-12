@@ -54,6 +54,13 @@ export interface MbReleaseTrack {
   workMbids?: string[];
 }
 
+/** A recording found by ISRC: its first release date (may be empty) and artist credit. */
+export interface MbIsrcRecording {
+  mbid: string;
+  firstReleaseDate: string;
+  credit: string;
+}
+
 /** A recording of a work, from a browse by work. */
 export interface MbWorkRecording {
   mbid: string;
@@ -312,17 +319,24 @@ export class MusicBrainzClient {
   }
 
   /**
-   * Recordings by ISRC, from the search API (40 ISRCs a request): for each ISRC the recording
-   * first released earliest. The search sheds load with 503 more often than lookups, so a
-   * request is tried up to three times.
+   * Recordings by ISRC, from the search API (40 ISRCs a request), each with its first release
+   * date and artist credit, earliest first. An ISRC is not always unique on MusicBrainz: a
+   * reissue, an edit or a wrongly entered audiobook chapter can carry another recording's
+   * code, so the caller checks the credit. The search sheds load with 503 more often than
+   * lookups, so a request is tried up to three times.
    */
-  async recordingsByIsrc(isrcs: string[]): Promise<Map<string, string>> {
-    const out = new Map<string, { mbid: string; date: string }>();
+  async recordingsByIsrc(isrcs: string[]): Promise<Map<string, MbIsrcRecording[]>> {
+    const out = new Map<string, MbIsrcRecording[]>();
     for (let index = 0; index < isrcs.length; index += ISRC_BATCH) {
       const batch = isrcs.slice(index, index + ISRC_BATCH);
       const query = encodeURIComponent(`isrc:(${batch.join(' OR ')})`);
       let body: {
-        recordings?: Array<{ id: string; isrcs?: string[]; 'first-release-date'?: string }>;
+        recordings?: Array<{
+          id: string;
+          isrcs?: string[];
+          'first-release-date'?: string;
+          'artist-credit'?: Array<{ name: string; joinphrase?: string }>;
+        }>;
       } | null = null;
       for (let attempt = 0; attempt < 3 && !body; attempt += 1) {
         try {
@@ -334,16 +348,26 @@ export class MusicBrainzClient {
         }
       }
       for (const recording of body?.recordings ?? []) {
-        const date = recording['first-release-date'] || '9999';
+        const entry: MbIsrcRecording = {
+          mbid: recording.id,
+          firstReleaseDate: recording['first-release-date'] ?? '',
+          credit: (recording['artist-credit'] ?? [])
+            .map((part) => `${part.name}${part.joinphrase ?? ''}`)
+            .join(''),
+        };
         for (const isrc of recording.isrcs ?? []) {
-          const known = out.get(isrc);
-          if (batch.includes(isrc) && (!known || date < known.date)) {
-            out.set(isrc, { mbid: recording.id, date });
+          if (batch.includes(isrc)) {
+            out.set(isrc, [...(out.get(isrc) ?? []), entry]);
           }
         }
       }
     }
-    return new Map([...out].map(([isrc, entry]) => [isrc, entry.mbid]));
+    for (const list of out.values()) {
+      list.sort((a, b) =>
+        (a.firstReleaseDate || '9999').localeCompare(b.firstReleaseDate || '9999'),
+      );
+    }
+    return out;
   }
 
   /** A work's curated genres, lower case. */

@@ -55,12 +55,15 @@ function input(): DeezerGenreInput & { asked: string[][] } {
     },
     recordingsByIsrc: async (isrcs) => {
       asked.push(isrcs);
+      const found: Array<[string, string, string]> = [
+        ['USIR10211559', 'mbid-lose-yourself', 'Eminem'],
+        ['USSM19400001', 'mbid-ny-state', 'Nas'],
+        ['USXX12400001', 'mbid-debut', 'New Rapper'],
+      ];
       return new Map(
-        [
-          ['USIR10211559', 'mbid-lose-yourself'],
-          ['USSM19400001', 'mbid-ny-state'],
-          ['USXX12400001', 'mbid-debut'],
-        ].filter(([isrc]) => isrcs.includes(isrc as string)) as Array<[string, string]>,
+        found
+          .filter(([isrc]) => isrcs.includes(isrc))
+          .map(([isrc, mbid, credit]) => [isrc, [{ mbid, firstReleaseDate: '', credit }]]),
       );
     },
     recordingMetadata: async () => ({
@@ -106,4 +109,49 @@ test('a related artist the listener knows adds nothing; an unmatched ISRC is lef
     'USXX12400001',
     'USXX12400099',
   ]);
+});
+
+test('an ISRC that MusicBrainz also gives another artist is matched to the Deezer artist', async () => {
+  // Recorded: MusicBrainz lists Maroon 5's "One More Night" code (USUM71203514) on a 2018
+  // audiobook chapter as well. Here the chapter is put first, as an earlier date would.
+  const lane = input();
+  lane.seeds = ['Kendrick Lamar'];
+  lane.deezer.artistRadio = async () => [
+    { ...track(6, 'Maroon 5', 'One More Night', '2012-06-19') },
+  ];
+  lane.deezer.relatedArtists = async () => [];
+  lane.deezer.track = async () => ({
+    ...track(6, 'Maroon 5', 'One More Night', ''),
+    isrc: 'USUM71203514',
+  });
+  lane.recordingsByIsrc = async () =>
+    new Map([
+      [
+        'USUM71203514',
+        [
+          {
+            mbid: 'mbid-chapter',
+            firstReleaseDate: '2011-01-01',
+            credit: 'Jane Austen narrated by Kate Beckinsale',
+          },
+          { mbid: 'mbid-one-more-night', firstReleaseDate: '2012-06-19', credit: 'Maroon 5' },
+        ],
+      ],
+    ]);
+  lane.recordingMetadata = async (mbids) =>
+    Object.fromEntries(
+      mbids.map((mbid) => [
+        mbid,
+        metadata(
+          mbid === 'mbid-chapter' ? 'Chapter 32' : 'One More Night',
+          mbid === 'mbid-chapter' ? 'Jane Austen' : 'Maroon 5',
+          '2012-06-19',
+        ),
+      ]),
+    );
+  const found = await deezerGenreLane(lane);
+  assert.deepEqual(
+    found.map((candidate) => [candidate.artist, candidate.title]),
+    [['Maroon 5', 'One More Night']],
+  );
 });

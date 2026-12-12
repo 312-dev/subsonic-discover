@@ -6,7 +6,8 @@
  *
  * Deezer has no MusicBrainz identifiers and dates a track by the album it read it from, which
  * is often a later compilation (Eminem's "Lose Yourself" is dated 2005 there). So each track's
- * ISRC is read from Deezer, matched to a MusicBrainz recording (one search per 40 ISRCs), and
+ * ISRC is read from Deezer, matched to a MusicBrainz recording of the same artist (one search
+ * per 40 ISRCs; see `enrichDeezerTracks`), and
  * the recording's ListenBrainz metadata gives its genre tags and first-release year, like any
  * other candidate. A track whose ISRC finds no recording is left out: its genre and year
  * cannot be told.
@@ -21,7 +22,8 @@
 import type { LbRecordingMetadata } from '../sources/listenbrainz-types.ts';
 import type { DeezerClient, DeezerTrack } from '../preview/deezer.ts';
 import { fromMetadata, type Candidate } from './candidates.ts';
-import { normalizeName } from './normalize.ts';
+import type { MbIsrcRecording } from '../sources/musicbrainz.ts';
+import { matchKey, normalizeName } from './normalize.ts';
 
 export const GENRE_SEEDS = 5;
 export const RADIO_TRACKS = 20;
@@ -33,8 +35,7 @@ export interface DeezerGenreInput {
     DeezerClient,
     'searchArtist' | 'artistRadio' | 'relatedArtists' | 'artistTop' | 'track'
   >;
-  /** Recording MBIDs by ISRC (the earliest-released recording when several share one). */
-  recordingsByIsrc: (isrcs: string[]) => Promise<Map<string, string>>;
+  recordingsByIsrc: (isrcs: string[]) => Promise<Map<string, MbIsrcRecording[]>>;
   recordingMetadata: (mbids: string[]) => Promise<LbRecordingMetadata>;
   /** The user's top artists in the genre, most played first. */
   seeds: string[];
@@ -67,28 +68,60 @@ export async function deezerGenreLane(input: DeezerGenreInput): Promise<Candidat
       picked.set(track.id, track);
     }
   }
+  return enrichDeezerTracks([...picked.values()], input, input.source);
+}
+
+/** What `enrichDeezerTracks` asks of Deezer, MusicBrainz and ListenBrainz. */
+export interface DeezerEnrichment {
+  deezer: Pick<DeezerClient, 'track'>;
+  recordingsByIsrc: (isrcs: string[]) => Promise<Map<string, MbIsrcRecording[]>>;
+  recordingMetadata: (mbids: string[]) => Promise<LbRecordingMetadata>;
+}
+
+/**
+ * Deezer tracks as candidates with MusicBrainz tags and first-release years: each track's
+ * ISRC (from its full Deezer record) is matched to the earliest MusicBrainz recording of it
+ * credited to the same lead artist as on Deezer. An ISRC is not unique on MusicBrainz (an
+ * audiobook chapter wrongly carries a Maroon 5 code), so a recording credited to someone else
+ * is never taken; with no matching recording the track is left out.
+ */
+export async function enrichDeezerTracks(
+  tracks: DeezerTrack[],
+  input: DeezerEnrichment,
+  source: string,
+): Promise<Candidate[]> {
   const isrcs = new Map<number, string>();
-  for (const id of picked.keys()) {
-    const isrc = (await input.deezer.track(String(id)))?.isrc;
+  for (const track of tracks) {
+    const isrc = (await input.deezer.track(String(track.id)))?.isrc;
     if (isrc) {
-      isrcs.set(id, isrc);
+      isrcs.set(track.id, isrc);
     }
   }
-  const mbids = await input.recordingsByIsrc([...new Set(isrcs.values())]);
-  const wanted = [...new Set([...isrcs.values()].flatMap((isrc) => mbids.get(isrc) ?? []))];
+  const found = await input.recordingsByIsrc([...new Set(isrcs.values())]);
+  const lead = (name: string) => matchKey(name, '').split('|')[0] ?? '';
+  const chosen = new Map<number, string>();
+  for (const track of tracks) {
+    const isrc = isrcs.get(track.id);
+    const recording = (isrc ? (found.get(isrc) ?? []) : []).find(
+      (entry) => lead(entry.credit) === lead(track.artist?.name ?? ''),
+    );
+    if (recording) {
+      chosen.set(track.id, recording.mbid);
+    }
+  }
+  const wanted = [...new Set(chosen.values())];
   const metadata = wanted.length > 0 ? await input.recordingMetadata(wanted) : {};
   const out: Candidate[] = [];
-  for (const [id, track] of picked) {
-    const isrc = isrcs.get(id);
-    const mbid = isrc ? mbids.get(isrc) : undefined;
-    const candidate = mbid ? fromMetadata(mbid, metadata, input.source) : null;
+  for (const track of tracks) {
+    const mbid = chosen.get(track.id);
+    const candidate = mbid ? fromMetadata(mbid, metadata, source) : null;
     if (candidate) {
       out.push({
         ...candidate,
-        isrcs: [...new Set([isrc as string, ...candidate.isrcs])],
+        isrcs: [...new Set([isrcs.get(track.id) as string, ...candidate.isrcs])],
         // The Deezer link lets the preview be found exactly when the Deezer fallback is on.
         urlRels: [
-          { type: 'deezer', url: track.link ?? `https://www.deezer.com/track/${id}` },
+          { type: 'deezer', url: track.link ?? `https://www.deezer.com/track/${track.id}` },
           ...candidate.urlRels,
         ],
       });
