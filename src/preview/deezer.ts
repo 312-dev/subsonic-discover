@@ -149,6 +149,25 @@ export class DeezerClient {
     return body?.data ?? [];
   }
 
+  /** Public playlists whose title matches `query`, Deezer's best match first. */
+  async searchPlaylists(
+    query: string,
+    limit = 10,
+  ): Promise<Array<{ id: number; title: string; nb_tracks: number }>> {
+    const body = await this.getJson<{
+      data?: Array<{ id: number; title: string; nb_tracks: number }>;
+    }>(`/search/playlist?q=${encodeURIComponent(query)}&limit=${limit}`);
+    return body?.data ?? [];
+  }
+
+  /** A playlist's tracks, in order, at most `limit`. */
+  async playlistTracks(id: number, limit = 100): Promise<DeezerTrack[]> {
+    const body = await this.getJson<{ data?: DeezerTrack[] }>(
+      `/playlist/${id}/tracks?limit=${limit}`,
+    );
+    return body?.data ?? [];
+  }
+
   /** An artist's most played tracks on Deezer. */
   async artistTop(artistId: number, limit: number): Promise<DeezerTrack[]> {
     const body = await this.getJson<{ data?: DeezerTrack[] }>(

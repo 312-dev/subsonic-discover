@@ -425,7 +425,7 @@ export function knownArtists(
     );
 }
 
-function blockedKeys(db: Db): Set<string> {
+export function blockedKeys(db: Db): Set<string> {
   const rows = db.prepare('SELECT match_key FROM blocklist').all() as Array<{ match_key: string }>;
   return new Set(rows.map((row) => row.match_key));
 }
@@ -436,7 +436,7 @@ function blockedKeys(db: Db): Set<string> {
  * rebuilds that week instead of replacing it. The first-offer time is kept (`INSERT OR
  * IGNORE` on the match key), so offering a song again does not extend its window.
  */
-function offeredKeys(db: Db, windowDays: number, now: number): Set<string> {
+export function offeredKeys(db: Db, windowDays: number, now: number): Set<string> {
   const rows = db
     .prepare('SELECT match_key FROM offered WHERE offered_at < ?')
     .all(now - windowDays * 86_400_000) as Array<{ match_key: string }>;
@@ -488,7 +488,7 @@ async function firstReleaseYears(
  * The listener's genre playlists for the review: every configured one and every one drafted
  * this run (top-genre playlists), by name.
  */
-function listenerPlaylists(config: Config, drafts: ReviewDraft[]): ListenerPlaylist[] {
+export function listenerPlaylists(config: Config, drafts: ReviewDraft[]): ListenerPlaylist[] {
   const byName = new Map<string, ListenerPlaylist>();
   for (const spec of config.genrePlaylists) {
     if (spec.kind === 'genre') {
