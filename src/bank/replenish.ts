@@ -34,8 +34,8 @@
  * Every track a lane finds goes through `enrichDeezerTracks`: an ISRC matched to a
  * MusicBrainz recording of the same artist gives its genre tags and first-release year, so
  * the genre rules can place it; a track that cannot be matched is never banked. Tracks that
- * cannot add stock (a version, a known artist, a song already banked, heard, blocked or
- * offered) are dropped before any lookup. A candidate in the genres of any genre playlist is
+ * cannot add stock (a version, a song already banked, heard, blocked or offered) are dropped
+ * before any lookup. A candidate in the genres of any genre playlist is
  * banked (aimed at the bucket that asked), then its preview is looked up once, while a bucket
  * it lands in is under its target; past that it is banked without one. With SD_AI_REVIEW on, banked candidates without a fit for the
  * playlist their genre resolves to are scored in one review request (ai-review.ts), so the
@@ -340,9 +340,8 @@ export async function replenish(
   };
   /**
    * Whether a track Deezer listed is worth a lookup: not a song already banked, heard, blocked
-   * or offered before, not a version ("Live", "Remastered") the playlists leave out, and not by
-   * an artist the listener knows. Judged on Deezer's artist and title, so a rejected track
-   * costs no request.
+   * or offered before, and not a version ("Live", "Remastered") the playlists leave out.
+   * Judged on Deezer's artist and title, so a rejected track costs no request.
    */
   const worthNow = (): ((track: DeezerTrack) => boolean) => {
     const banked = new Set(bankEntries(db).map((entry) => entry.key));
@@ -353,7 +352,6 @@ export async function replenish(
       const key = matchKey(artist, track.title);
       return (
         versionWords(track.title).length === 0 &&
-        !isKnown(artist) &&
         !banked.has(key) &&
         !blocked.has(key) &&
         !offered.has(key) &&

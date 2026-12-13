@@ -421,8 +421,8 @@ Every track a lane finds is matched by its ISRC to a MusicBrainz recording credi
 same artist; that recording's ListenBrainz metadata gives the genre tags and first-release
 year. A track that cannot be matched, or that lands in no genre playlist's genres and years,
 or is heard, blocked or offered before, is not banked. Before any lookup, a track Deezer
-lists is dropped when its title names a version ("Live", "Remastered"), its artist is one you
-know, or the song is already banked, heard, blocked or offered; one-step-out also skips
+lists is dropped when its title names a version ("Live", "Remastered") or the song is already
+banked, heard, blocked or offered; one-step-out also skips
 artists already banked; and an ISRC Deezer gives with the track (playlist items carry it) is
 used without reading the full track record. A new candidate's preview is looked up once, at
 intake, while a bucket it lands in is under its target; past that it is banked without one,
