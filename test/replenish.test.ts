@@ -614,6 +614,20 @@ test('the lastfm lane runs first, keeps unknown and lesser-known songs, and skip
     assert.equal(stats.lanes.lastfm?.banked, 2);
     // ListenBrainz was asked once, for the listener's own top songs, never for the finds.
     assert.equal(lbBefore(), 1);
+    // The funnel says where each returned song stopped.
+    assert.deepEqual(stats.lastfmFunnel?.track, {
+      steps: 1,
+      returned: 5,
+      known: 1,
+      popular: 1,
+      have: 1,
+      limit: 0,
+      notOnDeezer: 0,
+      noRecording: 0,
+      outside: 0,
+      forBucket: 2,
+      otherBucket: 0,
+    });
     // The report names each Deezer endpoint the run used: one search per song kept.
     assert.equal(stats.calls.deezer.search, 2);
     assert.equal(typeof stats.waitMs.musicbrainz, 'number');

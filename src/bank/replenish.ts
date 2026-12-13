@@ -164,6 +164,37 @@ export interface LaneStats {
   ms: number;
 }
 
+/** One step kind's counts in `ReplenishStats.lastfmFunnel`. */
+export interface LastfmFunnel {
+  steps: number;
+  returned: number;
+  known: number;
+  popular: number;
+  have: number;
+  limit: number;
+  notOnDeezer: number;
+  noRecording: number;
+  outside: number;
+  forBucket: number;
+  otherBucket: number;
+}
+
+function emptyFunnel(): LastfmFunnel {
+  return {
+    steps: 0,
+    returned: 0,
+    known: 0,
+    popular: 0,
+    have: 0,
+    limit: 0,
+    notOnDeezer: 0,
+    noRecording: 0,
+    outside: 0,
+    forBucket: 0,
+    otherBucket: 0,
+  };
+}
+
 function emptyLaneStats(): LaneStats {
   return {
     steps: 0,
@@ -198,6 +229,15 @@ export interface ReplenishStats {
    * included) and on preview lookups, in milliseconds: their share of `durationMs`.
    */
   waitMs: { musicbrainz: number; listenbrainz: number; previews: number };
+  /**
+   * The Last.fm lane's funnel, by step kind (`track`, `artist`, `tag`): songs Last.fm returned,
+   * and where they stopped: an artist he knows, over SD_LASTFM_MAX_PLAYCOUNT, already banked,
+   * heard, blocked, offered or a version (`have`), over the per-artist or per-step limit, not
+   * found on Deezer, no MusicBrainz recording of that artist, outside every playlist's genres
+   * and years; and of those banked, how many landed in the bucket that asked and how many in
+   * another.
+   */
+  lastfmFunnel?: Record<string, LastfmFunnel>;
   /** Requests per Deezer endpoint and per Last.fm method over the run. */
   calls: { deezer: Record<string, number>; lastfm: Record<string, number> };
   scored: number;
@@ -519,8 +559,27 @@ export async function replenish(
           log.warn('Last.fm lane step failed', { step: item.key, error });
         }
         mark(item.key);
-        const listed = await onDeezer(pickLastfm(found));
-        await intake(await enrichDeezerTracks(listed, enrichNow(), 'bank-lastfm'), lane, spec.id);
+        const funnel = ((stats.lastfmFunnel ??= {})[item.key.split(':')[1] as string] ??=
+          emptyFunnel());
+        funnel.steps += 1;
+        funnel.returned += found.length;
+        const picked = pickLastfm(found, funnel);
+        const listed = await onDeezer(picked);
+        funnel.notOnDeezer += picked.length - listed.length;
+        const candidates = await enrichDeezerTracks(listed, enrichNow(), 'bank-lastfm');
+        funnel.noRecording += listed.length - candidates.length;
+        const aimed = `${spec.id}|${bucket.label}`;
+        for (const candidate of candidates) {
+          const keys = bucketKeys(candidate);
+          if (keys.length === 0) {
+            funnel.outside += 1;
+          } else if (keys.includes(aimed)) {
+            funnel.forBucket += 1;
+          } else {
+            funnel.otherBucket += 1;
+          }
+        }
+        await intake(candidates, lane, spec.id);
         return true;
       }
       return false;
@@ -715,7 +774,7 @@ export async function replenish(
    * SD_LASTFM_MAX_PLAYCOUNT plays, not a version, not already banked, heard, blocked or
    * offered; at most `LASTFM_PER_ARTIST` per artist and `LASTFM_STEP_SONGS` in all.
    */
-  const pickLastfm = (tracks: LastfmTrack[]): LastfmTrack[] => {
+  const pickLastfm = (tracks: LastfmTrack[], funnel: LastfmFunnel): LastfmTrack[] => {
     const worth = worthNow();
     const max = config.lastfm.maxPlaycount;
     const perArtist = new Map<string, number>();
@@ -724,20 +783,24 @@ export async function replenish(
     for (const track of tracks) {
       const key = matchKey(track.artist, track.name);
       const artist = normalizeName(track.artist);
-      if (
+      if (!lastfmArtistOk(track.artist)) {
+        funnel.known += 1;
+      } else if (max > 0 && (track.playcount ?? 0) > max) {
+        funnel.popular += 1;
+      } else if (
         seen.has(key) ||
-        (perArtist.get(artist) ?? 0) >= LASTFM_PER_ARTIST ||
-        !lastfmArtistOk(track.artist) ||
-        (max > 0 && (track.playcount ?? 0) > max) ||
         !worth({ id: 0, title: track.name, artist: { id: 0, name: track.artist } })
       ) {
-        continue;
-      }
-      seen.add(key);
-      perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1);
-      out.push(track);
-      if (out.length >= LASTFM_STEP_SONGS) {
-        break;
+        funnel.have += 1;
+      } else if (
+        (perArtist.get(artist) ?? 0) >= LASTFM_PER_ARTIST ||
+        out.length >= LASTFM_STEP_SONGS
+      ) {
+        funnel.limit += 1;
+      } else {
+        seen.add(key);
+        perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1);
+        out.push(track);
       }
     }
     return out;

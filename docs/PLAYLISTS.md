@@ -445,7 +445,10 @@ does not see your library; an owned candidate is removed at the next refresh.
 steps run, songs banked, outside requests in all and per service, and seconds; requests per
 Deezer endpoint and per Last.fm method (`calls`); and the wall time spent waiting on
 MusicBrainz, ListenBrainz and preview lookups (`waitMs`), so a slow run shows where its time
-went.
+went; and for the Last.fm lane, per step kind (`track`, `artist`, `tag`), where the songs
+Last.fm returned stopped (an artist you know, too many plays, a song already banked or heard,
+a limit, not on Deezer, no MusicBrainz recording, outside every playlist) and how many of
+those banked landed in the bucket that asked (`lastfmFunnel`).
 
 **Scores at intake.** With `SD_AI_REVIEW` on, the replenisher sends the banked candidates that
 have no fit score for the playlist their genre resolves to, at most 300 a run, in one review
