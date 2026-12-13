@@ -139,6 +139,7 @@ playlist of one or more genres, or your top genres:
 | `tagRadio`    | `true`                                   | Whether ListenBrainz tag radio may fill what the personal lanes leave.                               |
 | `refresh`     | the global schedule                      | When it resets: `{ "day": "fri", "hour": 5 }`, `hour` optional. See [Reset days](#reset-days).       |
 | `energyOrder` | `true`                                   | `false` keeps the built order when `SD_AI_ENERGY_ORDER` orders playlists by energy.                  |
+| `seeded`      | none                                     | Steer it by seed artists instead of your taste: see [Seeded playlists](#seeded-playlists).           |
 
 Years are the year the song first came out, never a reissue's or a compilation's. When
 ListenBrainz does not report it for a recording, a candidate for a playlist with `years` or
@@ -207,7 +208,8 @@ many to choose from when the lanes allow.
 
 Problems are configuration errors at start-up, naming the playlist: a genre that is not
 defined, two playlists with one id (or an id the server uses itself), a year range that ends
-before it starts, several genres without a name.
+before it starts, several genres without a name, a seeded playlist that is `shared` or runs
+with `SD_BANK=off`.
 
 ### New releases
 
@@ -295,6 +297,108 @@ releases are entered in MusicBrainz in the days after. With `days: 7`, a list th
 Friday covers Saturday to Friday, so a release from the previous Friday entered after that
 reset is never offered. `days: 8` takes in the previous Friday as well; what was already
 offered then is not offered again (see "Reset days").
+
+### Seeded playlists
+
+A genre entry with `seeded` is steered by a list of seed artists instead of your taste: a
+playlist for another listener, say, or for a corner of music you do not play. Its
+name is whatever `name` says (no "Discover:" prefix is added to a multi-genre entry), and it
+resets with the others.
+
+```json
+{
+  "name": "Roots",
+  "id": "pl-roots",
+  "size": 20,
+  "genres": ["Classic Rock", "Rock", "Blues", "Hard Rock", "Metal", "R&B and Soul"],
+  "eras": [
+    { "to": 1989, "share": 0.85 },
+    { "from": 1990, "max": 0.15 }
+  ],
+  "seeded": {
+    "artists": ["Elvis Presley", "Buddy Holly", "Led Zeppelin", "B.B. King"],
+    "library": true,
+    "startedBy": 2000,
+    "styleCap": 0.5
+  },
+  "brief": "50s and 60s rock and roll, classic rock, older hard rock and blues; deep cuts and lesser-known artists of the era over radio staples"
+}
+```
+
+| Key                | Default  | Meaning                                                                                                  |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------- |
+| `seeded.artists`   | required | The seed artists, as names.                                                                              |
+| `seeded.library`   | `false`  | Also seed from the library artists whose genre tag is in its genres, most songs owned first, 20 at most. |
+| `seeded.startedBy` | none     | Leave out artists whose first release is after this year; the seeds are exempt.                          |
+| `seeded.styleCap`  | none     | The most of the list one style area may take (0 to 1); the list is published short rather than pass it.  |
+
+**Where its songs come from.** Only from the [bank](#candidate-bank), and only from songs the
+replenisher banked for it from its seeds, one seed a lane step: the top tracks of artists
+Last.fm finds similar to a seed (with a Last.fm key; songs over `SD_LASTFM_MAX_PLAYCOUNT`
+plays left out), [one step out](#the-replenisher) from a seed, a seed's Deezer radio, and a
+seed's own deep cuts. A seed's own songs come only as deep cuts: songs past its ten most played
+on Deezer, three at a time. Your listening is never read for it: not your top artists, songs
+or genres, not `SD_LASTFM_SKIP_KNOWN` (an artist you know may be in it), not the AI scout,
+not the AI proposals and not the era playlists lane. The library seeds come from your library
+by membership alone, never from play counts. Each week the songs it has banked are shuffled
+afresh (the same order for a second refresh in that week), then the eras and the guard rails
+below pick the list; with the AI review on, the review picks the best fits from a draft three
+times its size, judging by the `brief`.
+
+**Two guard rails, no fixed counts.** One song per artist (whatever `SD_MAX_PER_ARTIST` says),
+and no style area above `styleCap` of the list. The style areas are: songs first released
+before 1970 (whatever their genre); Classic Rock and Rock; Hard Rock and Metal; Blues; and any
+other genre on its own. When the cap leaves the list short, it is published short (down to
+`minTracks`). Everything else is left to chance, so the mix changes from week to week.
+
+**The career rule.** With `startedBy`, an artist whose first release is after that year is not
+banked for it. An artist with a song found from that year or before needs no lookup; for the
+rest the artist's Deezer albums, singles and compilations are read once and the earliest
+release date kept for good. Each artist left out is logged (`career rule: artist left out of a
+seeded playlist`, with the year found), so a wrong call shows: Deezer dates some old artists
+only by later reissues. An artist whose albums cannot be read is kept. Seeds and library seeds
+are exempt. An old artist's late recording is allowed; the `eras` keep those rare.
+
+**Kept apart from the other playlists.** A song banked for it counts only for it, and songs
+banked for the other playlists never count for it, so neither steers the other. It never takes
+a song another playlist holds this week, a song offered before, a heard song or a library song,
+like every playlist; the AI review never moves another playlist's song into it, nor one of its
+songs into another. Its songs from last week are not offered again in Earlier picks.
+
+**Kept out of your taste.** Its songs, once served, are listed in `taste_excluded` for good:
+
+- a play scrobbled to this server is kept (in `plays`, and it fires `track.played`), but it
+  does not count as heard here, so it does not make its artist known to `SD_LASTFM_SKIP_KNOWN`,
+  the AI scout or the Deezer lanes;
+- a listen of it in your ListenBrainz history does not count for its artist either: not as a
+  recent listen (New Releases, the Deezer lanes, the AI scout's taste profile) and not as an
+  artist you know;
+- a star is saved and fires `track.starred` as for any song, but sends no ListenBrainz love
+  even with `SD_LISTENBRAINZ_LOVE_ON_STAR`;
+- skips are not tracked for any playlist.
+
+This server sends nothing to ListenBrainz or Last.fm when a song is played: a play is stored
+here and fires the `track.played` hook, nothing else. The only thing it ever sends
+ListenBrainz is the love on star, which a seeded playlist's song does not get. What it cannot
+control: a client set to scrobble to ListenBrainz or Last.fm itself
+(most players can) sends those plays straight to that service, where they shape ListenBrainz's
+own recommendations, generated playlists and similar listeners, which are computed on its
+servers. Turn that off in the client for this server, or accept it. A `track.played` hook you
+point at a scrobbler gets the playlist's name in `{{playlist}}`, so the receiver can skip
+those plays.
+
+**Short lists.** When a build comes out under `size`, the refresh log says how many it got and
+why, as for an era short of its share: `seeded playlist served below its size` with the songs
+(`17/20`), the artists the style cap held back and the areas it found full, and how many
+artists the career rule has left out of the bank so far.
+
+**What it costs.** Nothing at the refresh beyond the preview lookups of the songs picked. In
+the replenisher, per seed and lane step: Last.fm one similar-artists call and up to eight
+top-tracks calls, then one Deezer search a song; one step out about six Deezer calls; the
+radio two; the deep cuts two; then the usual MusicBrainz ISRC search (one per 40 songs) and
+first-release dating (one search a new song), and a Deezer track read for a song from a list
+that carries no ISRC. The career rule adds one Deezer request per artist with no song from
+`startedBy` or before, once ever. Each lane step is remembered for 28 days, like the others.
 
 ### Reset days
 
@@ -409,7 +513,9 @@ started finishes, so a run can pass the budget by one step), or the lanes have n
 for the buckets still short. A step banks whatever fits any playlist, so a step for one
 bucket can fill another; when a lane's last three steps for a bucket banked songs and none of
 them landed in that bucket, the lane is set aside for that bucket until the next run and the
-bucket tries its next lane. The lanes, in the order a bucket tries them:
+bucket tries its next lane. A [seeded playlist](#seeded-playlists)'s buckets count only the
+songs banked for it and try only the lanes that start from its seeds; the rest is the same.
+The lanes, in the order a bucket tries them:
 
 1. **Last.fm** (with `SD_LASTFM_API_KEY`): tracks Last.fm finds similar to your most played
    songs in the bucket's genres (in the era's years, for an era), then the top tracks of

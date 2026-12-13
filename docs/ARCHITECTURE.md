@@ -74,7 +74,8 @@ catch-up compares each schedule's last run with its most recent scheduled time.
    365 days for the lanes) are also kept by artist in `artist_listens`, counted back over the
    window on the first run after it is set. The songs of the library playlists named in
    `SD_TASTE_EXCLUDE_PLAYLISTS`, read in step 2 into `taste_excluded`, are skipped whenever
-   those counts are read.
+   those counts are read, as are the songs a seeded playlist has served (registered there
+   when a cycle commits).
 4. **Candidates.** Lanes are fetched in turn: recommendations, Weekly Jams, Weekly Exploration,
    Daily Jams, top tracks you have not heard lately, similar recordings, peers' top recordings,
    fresh releases, similar artists, Deezer artist radio and related new artists
@@ -250,23 +251,23 @@ failed rows. See
 
 ## Data
 
-| Table                                    | Holds                                                                                                                                 |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `tracks`                                 | every track ever offered, with preview URL and metadata                                                                               |
-| `cycles`                                 | one row per refresh: status, timing, stats                                                                                            |
-| `playlists`, `playlist_entries`          | the playlists of each cycle, and when each was built                                                                                  |
-| `offered`                                | match keys and when first offered (not repeated later)                                                                                |
-| `ai_verdicts`                            | AI review verdicts and fit scores by recording, playlist, rules described, model                                                      |
-| `candidate_bank`                         | genre candidates kept between runs: tags, years, flags, preview found (src/bank/)                                                     |
-| `ai_artist_scores`                       | AI scout scores by artist, model, prompt version                                                                                      |
-| `ai_energy`                              | energy ratings by recording, model, prompt version                                                                                    |
-| `mb_cache`                               | MusicBrainz answers (New Releases fill, works, an artist's recordings of a song) and the replenisher's lane steps run and songs dated |
-| `heard`, `listen_state`                  | the listen index and the walk position                                                                                                |
-| `artist_listens`                         | recent listens by artist (New Releases, Deezer seeds)                                                                                 |
-| `taste_excluded`                         | songs of the playlists left out of taste                                                                                              |
-| `plays`, `stars`, `ratings`, `blocklist` | user actions                                                                                                                          |
-| `preview_cache`                          | resolver hits and misses with expiry                                                                                                  |
-| `deliveries`                             | the hook outbox                                                                                                                       |
-| `release_years`                          | first-release years looked up on MusicBrainz                                                                                          |
-| `now_playing`                            | each user's client's current track, to time plays                                                                                     |
-| `meta`, `locks`                          | schema version, settings, the refresh lock                                                                                            |
+| Table                                    | Holds                                                                                                                                                                                        |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tracks`                                 | every track ever offered, with preview URL and metadata                                                                                                                                      |
+| `cycles`                                 | one row per refresh: status, timing, stats                                                                                                                                                   |
+| `playlists`, `playlist_entries`          | the playlists of each cycle, and when each was built                                                                                                                                         |
+| `offered`                                | match keys and when first offered (not repeated later)                                                                                                                                       |
+| `ai_verdicts`                            | AI review verdicts and fit scores by recording, playlist, rules described, model                                                                                                             |
+| `candidate_bank`                         | genre candidates kept between runs: tags, years, flags, preview found (src/bank/)                                                                                                            |
+| `ai_artist_scores`                       | AI scout scores by artist, model, prompt version                                                                                                                                             |
+| `ai_energy`                              | energy ratings by recording, model, prompt version                                                                                                                                           |
+| `mb_cache`                               | MusicBrainz answers (New Releases fill, works, an artist's recordings of a song), the replenisher's lane steps run and songs dated, Deezer first releases for the career rule, library seeds |
+| `heard`, `listen_state`                  | the listen index and the walk position                                                                                                                                                       |
+| `artist_listens`                         | recent listens by artist (New Releases, Deezer seeds)                                                                                                                                        |
+| `taste_excluded`                         | songs left out of taste: the playlists of `SD_TASTE_EXCLUDE_PLAYLISTS`, and every song a seeded playlist served (`playlist` set)                                                             |
+| `plays`, `stars`, `ratings`, `blocklist` | user actions                                                                                                                                                                                 |
+| `preview_cache`                          | resolver hits and misses with expiry                                                                                                                                                         |
+| `deliveries`                             | the hook outbox                                                                                                                                                                              |
+| `release_years`                          | first-release years looked up on MusicBrainz                                                                                                                                                 |
+| `now_playing`                            | each user's client's current track, to time plays                                                                                                                                            |
+| `meta`, `locks`                          | schema version, settings, the refresh lock                                                                                                                                                   |

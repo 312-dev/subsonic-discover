@@ -37,6 +37,9 @@ starring one can add it to a wishlist through a webhook.
 - **Genre playlists** named `Discover: <Genre>` for your top genres, or for a list you choose,
   with an optional era mix; `SD_DEEZER_LANE` also widens a short one with Deezer radio of your
   top artists in that genre.
+- **Seeded playlists** steered by a list of seed artists instead of your taste (say, a "Family
+  Room" of older rock and blues for someone else), kept apart from your taste both ways; see
+  [docs/PLAYLISTS.md](docs/PLAYLISTS.md#seeded-playlists).
 - **Weekly Exploration** mirrored from ListenBrainz, and **Earlier picks**: last week's tracks
   you did not play.
 - **Never repeats**: a track offered in an earlier week is never offered again (a second
@@ -188,7 +191,8 @@ has more than one, and logs a warning when none has a track to spare.
 - **Stars and ratings.** Stars are stored here and returned by `getStarred2`; a starred track
   stays in the catalog after it leaves the playlists. Once a starred track turns up in your own
   library, it is unstarred and dropped at the next refresh. A one-star rating puts the track on a blocklist.
-  `SD_LISTENBRAINZ_LOVE_ON_STAR=true` also sends a ListenBrainz love. Starring, rating or
+  `SD_LISTENBRAINZ_LOVE_ON_STAR=true` also sends a ListenBrainz love (not for a seeded
+  playlist's song). Starring, rating or
   scrobbling a track from an earlier week (a client that has not synced yet) works the same
   way. Starring a track that is already starred fires no second hook.
 - **Scrobbles.** `scrobble` with `submission=true` (the default) records a play and fires
@@ -196,7 +200,9 @@ has more than one, and logs a warning when none has a track to spare.
   played when the next now-playing report comes after `SD_PLAYED_PERCENT` (50) of the
   preview; see [docs/CLIENTS.md](docs/CLIENTS.md) for what it can and cannot measure.
   Streaming alone is not a play. A played
-  track never comes back in a later week, Earlier picks included.
+  track never comes back in a later week, Earlier picks included. Plays are not forwarded to
+  ListenBrainz or Last.fm. A seeded playlist's play is kept but does not count as heard, so it
+  does not shape your taste.
 - **Bought tracks.** With a library server configured, the library is read again every
   `SD_OWNED_SWEEP_MINUTES` (60) and tracks you have since bought leave the current playlists;
   the playlist's `changed` time moves so clients fetch it again. A sweep pages through the
@@ -413,7 +419,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_AI_WEB_SEARCH`                                                                                                         | `on`                   | Whether the review and scout may search the web when unsure.                                                                                                                                                                                          |
 | `SD_AI_MAX_SEARCHES`                                                                                                       | `20`                   | Searches per review or scout request at most (0: none).                                                                                                                                                                                               |
 | `SD_AI_EFFORT`                                                                                                             | `medium`               | `low`, `medium`, `high`, `xhigh` or `max`: thought for the review and scout.                                                                                                                                                                          |
-| `SD_BANK`                                                                                                                  | `on`                   | The candidate bank for genre playlists (see [Candidate bank](docs/PLAYLISTS.md#candidate-bank)); `off` draws from the weekly gather alone.                                                                                                            |
+| `SD_BANK`                                                                                                                  | `on`                   | The candidate bank for genre playlists (see [Candidate bank](docs/PLAYLISTS.md#candidate-bank)); `off` draws from the weekly gather alone; a seeded playlist needs it on.                                                                             |
 | `SD_BANK_DAYS`                                                                                                             | `90`                   | Days a candidate stays banked after it was first found (7 to 730).                                                                                                                                                                                    |
 | `SD_BANK_BUDGET`                                                                                                           | `1500`                 | Outside requests one replenish run may make at most.                                                                                                                                                                                                  |
 | `SD_BANK_HOUR`                                                                                                             | unset                  | Hour (0 to 23) the replenisher runs each day on its own; unset: before a refresh and by hand only.                                                                                                                                                    |
@@ -421,7 +427,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | `SD_AI_PROPOSE`                                                                                                            | `off`                  | `on`: Claude proposes artists for a bucket the lanes cannot fill; every proposal is checked before it is banked.                                                                                                                                      |
 | `SD_AI_PROPOSE_ARTISTS`                                                                                                    | `15`                   | Artists asked for per bucket (1 to 50).                                                                                                                                                                                                               |
 | `SD_LASTFM_API_KEY`                                                                                                        | unset                  | A Last.fm API key, from the environment only (refused in `config.json`). Turns on the bank's `lastfm` lane, run first, and takes bank finds' genre tags from MusicBrainz and Last.fm instead of ListenBrainz. No Last.fm account or username is used. |
-| `SD_LASTFM_SKIP_KNOWN`                                                                                                     | `on`                   | The `lastfm` lane leaves out artists you have listened to.                                                                                                                                                                                            |
+| `SD_LASTFM_SKIP_KNOWN`                                                                                                     | `on`                   | The `lastfm` lane leaves out artists you have listened to (not for a seeded playlist).                                                                                                                                                                |
 | `SD_LASTFM_MAX_PLAYCOUNT`                                                                                                  | `5000000`              | The `lastfm` lane leaves out songs with more Last.fm plays than this, so it leans to lesser-known music (0: keep all).                                                                                                                                |
 | `SD_AI_REVIEW_DEPTH`                                                                                                       | `3`                    | 1 to 5: times its size each genre playlist is drafted for the review to pick the best fits from.                                                                                                                                                      |
 | `SD_AI_SCOUT`                                                                                                              | `off`                  | `on`: Claude scores the candidates' new artists against your taste (see [AI artist scout](#ai-artist-scout)). Shares the AI settings.                                                                                                                 |
