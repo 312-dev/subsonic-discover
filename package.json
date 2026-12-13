@@ -34,7 +34,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
-    "opentype.js": "^2.0.0",
+    "opentype.js": "^2.0.1",
     "sharp": "^0.35.6"
   },
   "devDependencies": {
