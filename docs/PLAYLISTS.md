@@ -410,9 +410,8 @@ bucket tries its next lane. The lanes, in the order a bucket tries them:
    (your most common fine genres there, then the definition's plain tags), a page at a time.
    Artists you have listened to (`SD_LASTFM_SKIP_KNOWN`) and songs with more than
    `SD_LASTFM_MAX_PLAYCOUNT` (5,000,000) Last.fm plays are left out before anything is looked
-   up, so the lane leans to lesser-known music, as is a song whose artist's Last.fm tags name
-   only genres outside every playlist; each song left is found on Deezer with one search,
-   whose answer carries the ISRC. No Last.fm account or username is used. It costs
+   up, so the lane leans to lesser-known music; each song left is found on Deezer with one
+   search, whose answer carries the ISRC. No Last.fm account or username is used. It costs
    the fewest requests per banked song, so it runs first.
 2. **Era playlists:** Deezer playlists titled for a decade the era covers and the genre ("70s
    hard rock", "2020s pop"): the lane that aims at an era.

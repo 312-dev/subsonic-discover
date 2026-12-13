@@ -560,7 +560,6 @@ test('the lastfm lane runs first, keeps unknown and lesser-known songs, and skip
       { id: 53, artist: 'Small A', year: 2022, tag: 'pop', title: 'quiet one' },
       { id: 54, artist: 'Small B', year: 2022, tag: 'pop', title: 'quiet two (Live)' },
       { id: 55, artist: 'Small C', year: 2021, tag: 'pop', title: 'quiet three' },
-      { id: 56, artist: 'Metal D', year: 2021, tag: 'heavy metal', title: 'loud one' },
     ];
     addLocalPlay(db, 'Loved', 'favourite');
     const { services, count } = world(songs, {});
@@ -595,16 +594,12 @@ test('the lastfm lane runs first, keeps unknown and lesser-known songs, and skip
           track(songs[3] as Song, 120_000),
           track(songs[4] as Song, 50_000),
           track(songs[5] as Song, null),
-          track(songs[6] as Song, 10_000),
         ];
       },
       similarArtists: async () => [],
       tagTopArtists: async () => [],
       artistTopTracks: async () => [],
-      // Metal D is tagged only outside every playlist: its song is never searched for.
-      artistTopTags: async (name: string) => [
-        { name: name === 'Metal D' ? 'heavy metal' : 'pop', count: 100 },
-      ],
+      artistTopTags: async () => [{ name: 'pop', count: 100 }],
     };
     const lbBefore = () => count.lb;
     const stats = await replenish({ db, config, services }, { budget: 10_000 });

@@ -25,10 +25,9 @@
  *                  songs in the bucket's genres (and years, for an era), then the top tracks
  *                  of artists similar to his top artists there, then of the top artists of
  *                  the genres' tags. Artists he knows (SD_LASTFM_SKIP_KNOWN) and songs over
- *                  SD_LASTFM_MAX_PLAYCOUNT plays are left out before anything is looked up,
- *                  as are songs whose artist's Last.fm tags name only genres outside every
- *                  playlist; each song left is found on Deezer by one search, whose answer
- *                  carries the ISRC. The cheapest lane per banked song, so it runs first.
+ *                  SD_LASTFM_MAX_PLAYCOUNT plays are left out before anything is looked up;
+ *                  each song left is found on Deezer by one search, whose answer carries the
+ *                  ISRC. The cheapest lane per banked song, so it runs first.
  *   era-playlists  Deezer playlists titled for a decade and the genre ("70s hard rock"),
  *                  read for each decade the era covers: the lane that aims at an era.
  *   one-step-out   artists Deezer relates to the artists Deezer relates to the bucket's
@@ -83,7 +82,6 @@ import { deezerGenreLane, enrichDeezerTracks } from '../discovery/deezer-genre.t
 import { readCache, writeCache } from '../discovery/earlier-releases.ts';
 import { hasExcludedGenre } from '../discovery/genre.ts';
 import { userGenres, type UserGenres } from '../discovery/genres.ts';
-import { lastfmTagScopes } from '../discovery/lastfm-tags.ts';
 import { matchKey, normalizeName } from '../discovery/normalize.ts';
 import type { GatherContext } from '../discovery/sources.ts';
 import { logger } from '../log.ts';
@@ -520,7 +518,7 @@ export async function replenish(
           log.warn('Last.fm lane step failed', { step: item.key, error });
         }
         mark(item.key);
-        const listed = await onDeezer(await placeable(pickLastfm(found)));
+        const listed = await onDeezer(pickLastfm(found));
         await intake(await enrichDeezerTracks(listed, enrichNow(), 'bank-lastfm'), lane, spec.id);
         return true;
       }
@@ -739,27 +737,6 @@ export async function replenish(
       out.push(track);
       if (out.length >= LASTFM_STEP_SONGS) {
         break;
-      }
-    }
-    return out;
-  };
-
-  /**
-   * The songs whose artist's Last.fm tags could put them in some genre playlist (or that the
-   * tags cannot place at all): an artist tagged only outside every playlist's genres costs no
-   * Deezer or MusicBrainz request. The tags are the ones the candidate is classified with
-   * later, read once per artist and remembered.
-   */
-  const placeable = async (tracks: LastfmTrack[]): Promise<LastfmTrack[]> => {
-    const wanted = new Set(specs.flatMap((spec) => spec.genres));
-    const out: LastfmTrack[] = [];
-    for (const track of tracks) {
-      const bucket = candidateBucket(
-        { tags: lastfmTagScopes([], await artistTags(track.artist)), year: null },
-        config.vocabulary,
-      );
-      if (bucket === null || wanted.has(bucket)) {
-        out.push(track);
       }
     }
     return out;
