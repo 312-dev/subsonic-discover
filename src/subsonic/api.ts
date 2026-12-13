@@ -538,9 +538,15 @@ function scrobble(ctx: ApiContext): Payload {
   return {};
 }
 
+/**
+ * The OpenSubsonic extensions served. `subsonicDiscover` tells a client this is a preview-only
+ * discovery source; version 1 promises what docs/CLIENTS.md "Detecting subsonic-discover"
+ * says, and nothing more.
+ */
 const EXTENSIONS = [
   { name: 'formPost', versions: [1] },
   { name: 'apiKeyAuthentication', versions: [1] },
+  { name: 'subsonicDiscover', versions: [1] },
 ];
 
 export type Handler = (ctx: ApiContext) => Payload;

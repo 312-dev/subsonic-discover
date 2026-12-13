@@ -3,7 +3,7 @@
  * on first sync, then stream, scrobble and star (with a hook delivery), then a second refresh.
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
@@ -154,6 +154,22 @@ test('owned, heard and preview-less tracks are never in the catalog', async () =
       !(recordingNo === '2' && Number(artistNo) % 2 === 0),
       `Christmas-tagged track offered: ${song.title}`,
     );
+  }
+});
+
+test('a client can tell this server apart: its extension, type and version', async () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    version: string;
+  };
+  const extensions = await api('getOpenSubsonicExtensions');
+  assert.deepEqual(
+    extensions.openSubsonicExtensions.find((entry: Json) => entry.name === 'subsonicDiscover'),
+    { name: 'subsonicDiscover', versions: [1] },
+  );
+  for (const response of [await api('ping'), extensions]) {
+    assert.equal(response.openSubsonic, true);
+    assert.equal(response.type, 'subsonic-discover');
+    assert.equal(response.serverVersion, pkg.version);
   }
 });
 

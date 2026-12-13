@@ -1,7 +1,8 @@
 # Client notes
 
-subsonic-discover implements Subsonic API 1.16.1 with the OpenSubsonic extensions `formPost`
-and `apiKeyAuthentication`. It looks like a small, read-only music server: one music folder,
+subsonic-discover implements Subsonic API 1.16.1 with the OpenSubsonic extensions `formPost`,
+`apiKeyAuthentication` and `subsonicDiscover` (see
+[Detecting subsonic-discover](#detecting-subsonic-discover)). It looks like a small, read-only music server: one music folder,
 albums and artists derived from the current playlists, and the playlists themselves.
 
 ## What clients see
@@ -24,6 +25,22 @@ albums and artists derived from the current playlists, and the playlists themsel
 - **Not supported**: writing playlists, downloads, transcoding options (previews are relayed as
   they are), podcasts, internet radio, bookmarks, play queues (accepted and empty) and
   lyrics (empty).
+
+## Detecting subsonic-discover
+
+`getOpenSubsonicExtensions` lists `{ "name": "subsonicDiscover", "versions": [1] }`, and
+every response carries `"openSubsonic": true`, `"type": "subsonic-discover"` and
+`serverVersion` (this release's version). A client that sees the extension knows it is
+talking to a preview-only discovery source, not a music library, and should:
+
+- keep it out of its library, search and shuffle (all songs, random albums, mixes), so
+  previews never mix with music the user owns;
+- show its playlists on a Discover page (or the client's equivalent) instead;
+- not treat its catalogue as a library or cache it for offline use: songs, albums and
+  artists come only from the current playlists, and change at every refresh;
+- expect every song to be a 30 second preview.
+
+Version 1 of the extension promises exactly that, and nothing more.
 
 ## Symfonium
 
