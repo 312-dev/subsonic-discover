@@ -1,8 +1,8 @@
 /**
  * The optional AI artist scout (SD_AI_SCOUT, off by default): before the playlists are built,
  * Claude researches the artists among the discovery candidates that are new to the listener
- * (no listen in his whole history, none owned) and scores how much he is likely to enjoy each,
- * against a taste profile. The best new artists move up among the new artists' places in the
+ * (no listen in their whole history, none owned) and scores how much they are likely to enjoy
+ * each against a taste profile. The best new artists move up among the new artists' places in the
  * candidate order and poor fits are left out (`applyScores`).
  *
  * The taste profile is built from this app's own data, nothing else, and names no account and
@@ -10,8 +10,8 @@
  * their counts (the history walk's `artist_listens`, playlists left out of taste aside), the
  * most played artists of all time with counts (ListenBrainz's all-time artist statistics, the
  * only all-time count the app holds: computed by ListenBrainz on its own schedule, the top
- * 1,000 artists, and not filtered by SD_TASTE_EXCLUDE_PLAYLISTS), his top genres when the
- * genre ranking ran, and artists he played heavily and has dropped (all-time top artists with
+ * 1,000 artists, and not filtered by SD_TASTE_EXCLUDE_PLAYLISTS), their top genres when the
+ * genre ranking ran, and artists they played heavily and have dropped (all-time top artists with
  * fewer than `DROPPED_BELOW` listens in the last year). Each new artist is sent with a few of
  * its candidate tracks, its genre tags, the lanes that found it and, for the Deezer lanes, the
  * listener's artist that led to it.
@@ -37,7 +37,7 @@ import { logger } from './log.ts';
 const log = logger('ai-scout');
 
 /** Changing the instructions below changes this, so earlier scores are not reused. */
-export const PROMPT_VERSION = 2;
+export const PROMPT_VERSION = 3;
 /** Weeks a score is reused before the artist is researched again. */
 export const CACHE_WEEKS = 8;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -93,13 +93,13 @@ export interface ArtistScore {
   cached: boolean;
 }
 
-const INSTRUCTIONS = `You scout new artists for one listener. A weekly discovery service found the artists below through his listening; he has never played any of them. Judge, for each, how much he is likely to enjoy them, so the most promising come first in his playlists and poor fits are left out.
+const INSTRUCTIONS = `You scout new artists for one listener. A weekly discovery service found the artists below through their listening; they have never played any of them. Judge, for each, how much they are likely to enjoy them, so the most promising come first in their playlists and poor fits are left out.
 
-His taste profile follows: his most played artists lately and over all time with play counts, his top genres, and artists he played a lot and has dropped. Weigh what he plays now above what he dropped.
+Their taste profile follows: their most played artists lately and over all time with play counts, their top genres, and artists they played a lot and have dropped. Weigh what they play now above what they dropped.
 
 Use what you know about each artist. Do not guess at an artist you cannot place: if your confidence in a score would be low, search the web first (what they sound like, who they resemble, anything new about them), then score. Well-known artists need no search.
 
-Score each artist from 1 (he will not like it) to 10 (a near certain favourite), and give a reason of one short sentence a listener would find interesting: what they sound like, which of his artists they resemble, or why now. Give your confidence.
+Score each artist from 1 (they will not like it) to 10 (a near certain favourite), and give a reason of one short sentence a listener would find interesting: what they sound like, which of their artists they resemble, or why now. Give your confidence.
 
 Finish by calling submit_scores exactly once, with one entry for every artist id.`;
 

@@ -1,7 +1,7 @@
 /**
  * New Releases' fill from earlier in the year: when the week is thin, releases first out
  * between 1 January and the window follow the week's, by artists the user plays now, ordered
- * by recent listens then newest, with no track he has heard; MusicBrainz's answers for the
+ * by recent listens then newest, with no track they have heard; MusicBrainz's answers for the
  * months before the fresh releases feed are kept so a weekly run does not repeat them.
  */
 import assert from 'node:assert/strict';

@@ -426,8 +426,8 @@ export function tasteProfile(db: Db, artistStats: LbArtistStat[], genres: string
 
 /**
  * Whether the listener knows an artist: any credit form of its name has a listen anywhere in
- * his history (the heard index's track and local-play keys), a recent listen, or a song in
- * his library. A listen of a song in `skipSongs` (match keys: the songs a seeded playlist
+ * their history (the heard index's track and local-play keys), a recent listen, or a song in
+ * their library. A listen of a song in `skipSongs` (match keys: the songs a seeded playlist
  * served, see `seededSongKeys`) does not count.
  */
 export function knownArtists(
@@ -452,7 +452,7 @@ export function knownArtists(
  * A seeded playlist's library seeds (`seeded.library`): the library artists whose genre tag
  * falls in its genres, most songs owned first, `LIBRARY_SEEDS` at most, each with the earliest
  * year among its songs in the library, from which the replenisher decides the career rule
- * (see `seedsFor` in replenish.ts). By membership alone: how often he plays them is not read.
+ * (see `seedsFor` in replenish.ts). By membership alone: how often they play them is not read.
  */
 export function librarySeeds(
   spec: { genres: string[] },

@@ -59,7 +59,7 @@ before(async () => {
 
 after(() => new Promise((resolve) => server.close(resolve)));
 
-/** The three songs as a bank holds them (the ISRC search matched a reissue's recording). */
+/** Three songs as a bank holds them when the ISRC search matched a reissue's recording. */
 function banked(): Candidate[] {
   return [
     {

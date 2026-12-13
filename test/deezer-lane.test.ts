@@ -1,6 +1,6 @@
 /**
  * The Deezer discovery lanes: seeds found by name (a credit finds none), radio tracks near the
- * user's artists, top tracks of related artists new to him, each with its ISRC and the seed
+ * user's artists, top tracks of related artists new to them, each with its ISRC and the seed
  * that led to it; and the client's rate window and its wait on Deezer's quota answer.
  */
 import assert from 'node:assert/strict';

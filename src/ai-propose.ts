@@ -29,7 +29,7 @@ import { logger } from './log.ts';
 const log = logger('ai-propose');
 
 /** Changing the instructions below changes this. */
-export const PROMPT_VERSION = 1;
+export const PROMPT_VERSION = 2;
 const MAX_RESUMES = 5;
 const MAX_TOKENS = 16_000;
 
@@ -54,7 +54,7 @@ export interface ProposeBucket {
   exclude: string[];
 }
 
-const INSTRUCTIONS = `You propose artists for a listener's weekly genre playlist of 30 second previews of songs he has not heard. The playlist's other sources have run short for one era of it. Propose real, released artists that fit the playlist's genres and era and its brief, and that suit the listener's taste below; prefer artists he is unlikely to know over the genre's most famous names. Never propose an artist from the exclusion list. Every name is checked against music catalogues before anything is used, so an artist you are not sure exists is worse than none: propose only artists you know have released music in that era. Search the web only when you need to confirm an artist; most need no search.
+const INSTRUCTIONS = `You propose artists for a listener's weekly genre playlist of 30 second previews of songs they have not heard. The playlist's other sources have run short for one era of it. Propose real, released artists that fit the playlist's genres and era and its brief, and that suit the listener's taste below; prefer artists they are unlikely to know over the genre's most famous names. Never propose an artist from the exclusion list. Every name is checked against music catalogues before anything is used, so an artist you are not sure exists is worse than none: propose only artists you know have released music in that era. Search the web only when you need to confirm an artist; most need no search.
 
 Finish by calling submit_artists exactly once, with the artist names as a catalogue would credit them and one short reason each.`;
 

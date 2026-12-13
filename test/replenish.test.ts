@@ -468,7 +468,7 @@ test('a lane that runs without filling its bucket gives way to the next, up to t
 test('one-step-out looks up only songs that pass the cheap checks', async () => {
   // A 2020s Pop playlist seeds artist 1 (Seed); Deezer relates Seed to four artists, each of
   // them to two far artists (eight in all), each far artist with three top tracks: a new Pop
-  // song, a live version and a song he blocked. Two far artists are banked already.
+  // song, a live version and a song they blocked. Two far artists are banked already.
   const { dir, db } = setup();
   try {
     writeFileSync(

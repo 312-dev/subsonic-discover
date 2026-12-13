@@ -499,7 +499,7 @@ export async function gatherCandidates(ctx: GatherContext): Promise<Gathered> {
     'similar-artists',
   );
 
-  // Deezer: radio of the user's recent artists, and related artists new to him.
+  // Deezer: radio of the user's recent artists, and related artists new to them.
   const deezerLane = ctx.deezerLane;
   const deezer = deezerLane
     ? await safe(

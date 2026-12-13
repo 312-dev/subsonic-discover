@@ -1,6 +1,6 @@
 /**
  * Seeded playlists (a genre entry with "seeded", such as Roots): steered by a fixed list
- * of seed artists instead of the listener's taste, kept apart from his taste both ways.
+ * of seed artists instead of the listener's taste, kept apart from their taste both ways.
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';

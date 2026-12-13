@@ -25,8 +25,8 @@
  *
  *   lastfm         with SD_LASTFM_API_KEY: Last.fm's similar tracks of the listener's top
  *                  songs in the bucket's genres (and years, for an era), then the top tracks
- *                  of artists similar to his top artists there, then of the top artists of
- *                  the genres' tags. Artists he knows (SD_LASTFM_SKIP_KNOWN) and songs over
+ *                  of artists similar to their top artists there, then of the top artists of
+ *                  the genres' tags. Artists they know (SD_LASTFM_SKIP_KNOWN) and songs over
  *                  SD_LASTFM_MAX_PLAYCOUNT plays are left out before anything is looked up;
  *                  each song left is found on Deezer by one search, whose answer carries the
  *                  ISRC. It runs first: it reaches past the listener's artists to
@@ -37,7 +37,7 @@
  *                  artists (banked ones first, else the listener's top artists in the genre),
  *                  least-followed first: past the genre's leaders to lesser-known acts.
  *   genre-radio    the Deezer genre lane (deezer-genre.ts): radio of the listener's top
- *                  artists in the genre and their related artists new to him.
+ *                  artists in the genre and their related artists new to them.
  *   ai-propose     with SD_AI_PROPOSE on, artists Claude proposes for the bucket
  *                  (ai-propose.ts), each checked as the others are.
  *
@@ -287,7 +287,7 @@ export interface ReplenishStats {
   waitMs: { musicbrainz: number; listenbrainz: number; previews: number };
   /**
    * The Last.fm lane's funnel, by step kind (`track`, `artist`, `tag`): songs Last.fm returned,
-   * and where they stopped: an artist he knows, over SD_LASTFM_MAX_PLAYCOUNT, already banked,
+   * and where they stopped: an artist they know, over SD_LASTFM_MAX_PLAYCOUNT, already banked,
    * heard, blocked, offered or a version (`have`), over the per-artist or per-step limit, not
    * found on Deezer, no MusicBrainz recording of that artist, outside every playlist's genres
    * and years; and of those banked, how many landed in the bucket that asked and how many in
@@ -505,7 +505,9 @@ export async function replenish(
           userGenres(ctx, await services.lb.topArtists(user, 'all_time', 40)),
         );
       } catch (error) {
-        log.warn('the listener genres could not be read; lanes go without his seeds', { error });
+        log.warn("the listener's genres could not be read; lanes go without their seeds", {
+          error,
+        });
         genres = { ranked: [], seeds: new Map(), fineTags: new Map() };
       }
     }
@@ -875,8 +877,8 @@ export async function replenish(
   /**
    * The Last.fm lane's steps for a bucket, in order, each remembered once it ran: similar
    * tracks of the listener's top songs in the bucket's genres (in its years, for an era),
-   * then the top tracks of artists similar to his top artists in those genres, then of the
-   * top artists of the genres' tags (his most common fine genres there, then the genre
+   * then the top tracks of artists similar to their top artists in those genres, then of the
+   * top artists of the genres' tags (their most common fine genres there, then the genre
    * definition's plain tags), a page at a time.
    */
   const lastfmPlan = async (
@@ -924,7 +926,7 @@ export async function replenish(
     ];
   };
 
-  /** Whether the Last.fm lane keeps an artist: not one he knows (SD_LASTFM_SKIP_KNOWN). */
+  /** Whether the Last.fm lane keeps an artist: not one they know (SD_LASTFM_SKIP_KNOWN). */
   const lastfmArtistOk = (name: string) => !config.lastfm.skipKnown || !isKnown(name);
 
   /** The top tracks of the first artists in `names` the lane keeps and the bank lacks. */
@@ -1111,7 +1113,7 @@ export async function replenish(
 
   /**
    * One step of a seeded playlist's lane, for one seed at a time; nothing is read from the
-   * listener's taste, and the artists he knows are not skipped. A seed's own songs come only
+   * listener's taste, and the artists they know are not skipped. A seed's own songs come only
    * from `deep-cuts`: past its `DEEP_CUT_RANK` most played on Deezer.
    *
    *   lastfm        the top tracks of artists Last.fm finds similar to the seed, songs over

@@ -3,11 +3,12 @@
  * has played most lately (the history walk's `artist_listens`, see listen-index.ts):
  *
  *   deezer-radio    tracks of each seed's Deezer artist radio: the seed and artists like it.
- *                   Measured on one listening history, 23 percent were heard already and 85 percent were by
- *                   artists he knows, so this lane finds unheard songs near artists he plays.
+ *                   Measured on one listening history, 23 percent were heard already and 85
+ *                   percent were by artists the listener knows, so this lane finds unheard
+ *                   songs near artists they play.
  *   deezer-related  top tracks of artists Deezer relates to the seeds that the user has no
- *                   listens of. Measured, 84 percent of related artists were known to him, so
- *                   few are left, but they are new.
+ *                   listens of. Measured, 84 percent of related artists were known to the
+ *                   listener, so few are left, but they are new.
  *
  * A seed is looked up by name on Deezer and used only when Deezer's name normalizes to the
  * same; a credit ("A feat. B") finds no artist and is passed over for the next seed. Each lane
@@ -41,7 +42,7 @@ export interface DeezerLaneInput {
   deezer: DeezerLaneClient;
   /** The user's most played artists lately, by normalized name, most played first. */
   seeds: string[];
-  /** Whether the user knows an artist already (has listens, owns it, or it is in his stats). */
+  /** Whether the user knows an artist already (has listens, owns it, or it is in their stats). */
   isKnown: (name: string) => boolean;
   /** An artist's MBID by name, when known, so its tags can stand in for the track's. */
   artistMbid: (name: string) => string | null;

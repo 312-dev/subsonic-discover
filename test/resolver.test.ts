@@ -124,8 +124,8 @@ test('with the Deezer fallback on, a candidate known only by its Deezer link ski
 });
 
 test('a served track carries the first-release year, not the store album date', async () => {
-  // Recorded from musicbrainz.org: Montrose "Bad Motor Scooter" is banked with its first release
-  // (1973), and Deezer lists it on the 2009 remaster album, which was the year served.
+  // Montrose "Bad Motor Scooter" is banked with its first release (1973, recorded from
+  // musicbrainz.org), and Deezer lists it on the 2009 remaster album, the year served before.
   const itunes = {
     lookup: async () => [],
     search: async () => [],
