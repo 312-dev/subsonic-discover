@@ -237,7 +237,7 @@ lists only artists you have played at least 10 times, so a `minListens` below 10
 list for good, so the artist also needs `recentListens` listens in the last `recentDays` days.
 Those are counted from your own listen history by the history walk (`SD_HISTORY_WALK`), which
 keeps each listen of the window by artist: no extra request, any window, every artist. Songs
-of the library playlists named in `SD_TASTE_EXCLUDE_PLAYLISTS` (background music, say) are
+of the library playlists named in `SD_TASTE_EXCLUDE_PLAYLISTS` (a background playlist, say) are
 not counted. A
 release credited to several artists qualifies through any of them, matched by MusicBrainz
 artist id, or by name (the full credit or its lead artist) for listens ListenBrainz could not
@@ -316,7 +316,7 @@ resets with the others.
     { "from": 1990, "max": 0.15 }
   ],
   "seeded": {
-    "artists": ["Elvis Presley", "Buddy Holly", "Led Zeppelin", "B.B. King"],
+    "artists": ["Muddy Waters", "Chuck Berry", "Howlin' Wolf", "Little Richard"],
     "library": true,
     "startedBy": 2000,
     "styleCap": 0.5

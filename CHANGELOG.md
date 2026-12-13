@@ -59,7 +59,7 @@ All notable changes are listed here. The format follows
   the week's, by recent listens then newest. Before the fresh releases feed's 90 days they come
   from MusicBrainz, cached so a weekly run does not ask again. The feed is now read for its
   full 90 days.
-- `SD_TASTE_EXCLUDE_PLAYLISTS`: playlists on your library server (background music, say)
+- `SD_TASTE_EXCLUDE_PLAYLISTS`: playlists on your library server (a background playlist, say)
   whose songs do not count as recent listens of their artists; they stay heard. Upgrading
   counts the recent-listens window once more (about 30 seconds of ListenBrainz paging for a
   heavy listener), because each counted listen now records its song.

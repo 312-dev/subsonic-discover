@@ -1,6 +1,6 @@
 /**
  * Playlists left out of taste (SD_TASTE_EXCLUDE_PLAYLISTS): the songs of a playlist on the
- * library server, such as background music, do not count as recent listens of
+ * library server, such as a background playlist, do not count as recent listens of
  * their artists, so they do not qualify an artist for Release Radar; they still count as
  * heard. A listen and a playlist song match by recording MBID when both have one, else by
  * artist and title.
@@ -74,8 +74,14 @@ test('a background playlist does not qualify its artist for Release Radar, and i
     try {
       await app.refresh.start('first');
       const radar = app.catalog.playlist('pl-radar')?.trackIds ?? [];
-      assert.ok(radar.includes(`tr-${trackId(8, 1)}`), 'artist 8 is played outside background');
-      assert.ok(!radar.includes(`tr-${trackId(7, 1)}`), 'artist 7 is only played at background');
+      assert.ok(
+        radar.includes(`tr-${trackId(8, 1)}`),
+        'artist 8 is played outside the background playlist',
+      );
+      assert.ok(
+        !radar.includes(`tr-${trackId(7, 1)}`),
+        'artist 7 is only played from the background playlist',
+      );
       // Still heard: the background songs are never offered as previews.
       assert.ok(loadHeard(app.db).has(`t:${matchKey(artistName(7), 'Interlude 7-0')}`));
     } finally {

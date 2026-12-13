@@ -37,8 +37,8 @@ starring one can add it to a wishlist through a webhook.
 - **Genre playlists** named `Discover: <Genre>` for your top genres, or for a list you choose,
   with an optional era mix; `SD_DEEZER_LANE` also widens a short one with Deezer radio of your
   top artists in that genre.
-- **Seeded playlists** steered by a list of seed artists instead of your taste (say, a "Family
-  Room" of older rock and blues for someone else), kept apart from your taste both ways; see
+- **Seeded playlists** steered by a list of seed artists instead of your taste (say, a "Roots"
+  list of older rock and blues), kept apart from your taste both ways; see
   [docs/PLAYLISTS.md](docs/PLAYLISTS.md#seeded-playlists).
 - **Weekly Exploration** mirrored from ListenBrainz, and **Earlier picks**: last week's tracks
   you did not play.
@@ -168,11 +168,11 @@ has more than one, and logs a warning when none has a track to spare.
   server count as heard too. Set `SD_HISTORY_WALK=false` to use only recent listens; the New
   Releases playlist then picks by all-time listens alone, as it cannot count recent ones.
 - **Leaving a playlist out of your taste.** `SD_TASTE_EXCLUDE_PLAYLISTS` names playlists on your
-  library server, such as background music. Their songs do not count as recent listens of
+  library server, such as a background playlist you leave running. Their songs do not count as recent listens of
   their artists, so they do not qualify an artist for New Releases, seed the Deezer lanes or
   shape the AI scout's taste profile; they still count as heard and are never offered. A
   listen and a playlist song are matched by recording MBID when both have one, else by artist
-  and title, and a song is left out whenever it was played, not only at background. The list is
+  and title, and a song is left out whenever it was played, not only from that playlist. The list is
   read at each refresh and applied when the counts are read, so a change to the playlist takes
   effect at the next refresh. ListenBrainz's own recommendations, generated playlists and
   similar listeners are computed on its servers from all your listens and cannot be filtered.

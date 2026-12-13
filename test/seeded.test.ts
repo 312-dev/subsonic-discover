@@ -52,7 +52,7 @@ setLogSink(() => undefined);
 
 const defaults = { size: 20, minTracks: 15 };
 
-export const FAMILY_ROOM = {
+export const ROOTS = {
   name: 'Roots',
   id: 'pl-roots',
   size: 20,
@@ -62,27 +62,27 @@ export const FAMILY_ROOM = {
     { from: 1990, max: 0.15 },
   ],
   seeded: {
-    artists: ['Elvis Presley', 'Led Zeppelin', 'B.B. King'],
+    artists: ['Muddy Waters', 'Chuck Berry', 'Little Richard'],
     library: true,
     startedBy: 2000,
     styleCap: 0.5,
   },
-  brief: 'one listener: older rock, blues and rock and roll; deep cuts over staples',
+  brief: 'older rock, blues and rock and roll; deep cuts over staples',
 };
 
 test('a seeded entry is read from the config and checked', () => {
   const vocabulary = defaultVocabulary();
-  const [spec] = parsePlaylists([FAMILY_ROOM], defaults, vocabulary);
+  const [spec] = parsePlaylists([ROOTS], defaults, vocabulary);
   assert.equal(spec?.kind, 'genre');
   assert.deepEqual(spec?.kind === 'genre' ? spec.seeded : null, {
-    artists: ['Elvis Presley', 'Led Zeppelin', 'B.B. King'],
+    artists: ['Muddy Waters', 'Chuck Berry', 'Little Richard'],
     library: true,
     startedBy: 2000,
     styleCap: 0.5,
   });
   assert.equal(spec?.name, 'Roots');
   const bad = (seeded: unknown) => () =>
-    parsePlaylists([{ ...FAMILY_ROOM, seeded }], defaults, vocabulary);
+    parsePlaylists([{ ...ROOTS, seeded }], defaults, vocabulary);
   assert.throws(bad({ artists: [] }), /"seeded.artists" must list/);
   assert.throws(bad({ artists: ['X'], styleCap: 2 }), /"seeded.styleCap"/);
   assert.throws(bad({ artists: ['X'], startedBy: 'old' }), /"seeded.startedBy"/);
@@ -154,7 +154,7 @@ test('a Roots play or star is kept but reaches neither taste nor ListenBrainz', 
   const dir = mkdtempSync(path.join(tmpdir(), 'sd-seeded-'));
   writeFileSync(
     path.join(dir, 'config.json'),
-    JSON.stringify({ playlists: [FAMILY_ROOM, { genre: 'Blues' }] }),
+    JSON.stringify({ playlists: [ROOTS, { genre: 'Blues' }] }),
   );
   const app = createApp(
     loadConfig({
@@ -834,16 +834,16 @@ test('a seeded playlist needs the bank and cannot be shared', () => {
       writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ playlists: [entry] }));
       return loadConfig({ SD_DATA_DIR: dir, SD_LOG_LEVEL: 'error', ...env });
     };
-    assert.throws(() => load(FAMILY_ROOM, { SD_BANK: 'off' }), /needs the bank \(SD_BANK\)/);
-    assert.throws(() => load({ ...FAMILY_ROOM, shared: true }), /cannot be "shared"/);
-    assert.equal(load(FAMILY_ROOM).genrePlaylists.length, 1);
+    assert.throws(() => load(ROOTS, { SD_BANK: 'off' }), /needs the bank \(SD_BANK\)/);
+    assert.throws(() => load({ ...ROOTS, shared: true }), /cannot be "shared"/);
+    assert.equal(load(ROOTS).genrePlaylists.length, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
 test('check-config describes a seeded playlist', () => {
-  const [spec] = parsePlaylists([FAMILY_ROOM], defaults, defaultVocabulary());
+  const [spec] = parsePlaylists([ROOTS], defaults, defaultVocabulary());
   assert.match(
     describePlaylists(spec ? [spec] : []),
     /Roots \(Classic Rock \+ .*; seeded: 3 artists and library artists, careers started by 2000, style cap 50%\)/,
