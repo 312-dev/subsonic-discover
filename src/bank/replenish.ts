@@ -266,7 +266,8 @@ export interface ReplenishStats {
   lastfmFunnel?: Record<string, LastfmFunnel>;
   /**
    * Songs dated by their first release across the artist's recordings (first-release.ts):
-   * new finds and banked songs caught up, and how many of them moved to an earlier year.
+   * new finds and banked songs caught up, and how many of them moved to an earlier year (or
+   * gained one, having none).
    */
   firstRelease: { dated: number; moved: number };
   /** Requests per Deezer endpoint and per Last.fm method over the run. */

@@ -462,7 +462,8 @@ went; and for the Last.fm lane, per step kind (`track`, `artist`, `tag`), where 
 Last.fm returned stopped (an artist you know, too many plays, a song already banked or heard,
 a limit, not on Deezer, no MusicBrainz recording, outside every playlist) and how many of
 those banked landed in the bucket that asked (`lastfmFunnel`); and how many songs were dated
-by their first release and how many of them moved to an earlier year (`firstRelease`).
+by their first release and how many of them moved to an earlier year or gained one
+(`firstRelease`).
 
 **Scores at intake.** With `SD_AI_REVIEW` on, the replenisher sends the banked candidates that
 have no fit score for the playlist their genre resolves to, at most 300 a run, in one review
