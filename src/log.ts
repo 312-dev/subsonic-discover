@@ -73,7 +73,7 @@ export function logger(scope: string): Logger {
 }
 
 /** Query parameters whose values are credentials and must never reach a log line. */
-const SECRET_PARAMS = new Set(['u', 'p', 't', 's', 'apikey', 'token', 'password']);
+const SECRET_PARAMS = new Set(['u', 'p', 't', 's', 'apikey', 'api_key', 'token', 'password']);
 
 /**
  * A request path with every credential-bearing query value replaced by `***`.

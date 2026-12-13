@@ -156,6 +156,17 @@ export interface Config {
     /** Whether a refresh replenishes first when a bucket is under its target. */
     beforeRefresh: boolean;
   };
+  /**
+   * Last.fm (see sources/lastfm.ts): with a key, the bank's first lane (`lastfm`) and the
+   * genre tags of every bank find. The key is read from the environment only.
+   */
+  lastfm: {
+    apiKey: string | null;
+    /** Leave out artists the listener knows (heard or counted). */
+    skipKnown: boolean;
+    /** Leave out songs Last.fm counts more plays for than this; 0 keeps every song. */
+    maxPlaycount: number;
+  };
   /** The AI artist proposer, the bank's last-resort lane (see ai-propose.ts). */
   aiPropose: {
     enabled: boolean;
@@ -215,6 +226,7 @@ export interface Config {
     musicbrainz: string;
     itunes: string;
     deezer: string;
+    lastfm: string;
   };
 }
 
@@ -259,6 +271,9 @@ export const ENV_VARS = [
   'SD_BANK_BEFORE_REFRESH',
   'SD_AI_PROPOSE',
   'SD_AI_PROPOSE_ARTISTS',
+  'SD_LASTFM_API_KEY',
+  'SD_LASTFM_SKIP_KNOWN',
+  'SD_LASTFM_MAX_PLAYCOUNT',
   'SD_RECOMMENDATIONS',
   'SD_PEERS',
   'SD_PEER_TRACKS',
@@ -291,9 +306,13 @@ export const ENV_VARS = [
   'SD_MUSICBRAINZ_API',
   'SD_ITUNES_API',
   'SD_DEEZER_API',
+  'SD_LASTFM_API',
 ] as const;
 
 type EnvName = (typeof ENV_VARS)[number];
+
+/** Credentials that must not sit in the config file. */
+const ENV_ONLY = new Set<string>(['SD_LASTFM_API_KEY']);
 type Source = Partial<Record<EnvName, string>>;
 
 const FILE_KEYS = new Set([
@@ -695,6 +714,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (!(ENV_VARS as readonly string[]).includes(key)) {
       throw new ConfigError(`config file settings key "${key}" is not a known SD_ setting`);
     }
+    if (ENV_ONLY.has(key)) {
+      throw new ConfigError(`${key} is read from the environment only, not the config file`);
+    }
     if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
       throw new ConfigError(`config file settings.${key} must be a string, number or boolean`);
     }
@@ -877,6 +899,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       hour: read.optionalInt('SD_BANK_HOUR', 0, 23),
       beforeRefresh: read.bool('SD_BANK_BEFORE_REFRESH', true),
     },
+    lastfm: {
+      // Env only: a key in the config file is refused above.
+      apiKey: fromEnv.SD_LASTFM_API_KEY?.trim() || null,
+      skipKnown: read.bool('SD_LASTFM_SKIP_KNOWN', true),
+      maxPlaycount: read.int('SD_LASTFM_MAX_PLAYCOUNT', 5_000_000, 0, 1_000_000_000),
+    },
     aiPropose: {
       enabled: read.bool('SD_AI_PROPOSE', false),
       artists: read.int('SD_AI_PROPOSE_ARTISTS', 15, 1, 50),
@@ -933,6 +961,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       musicbrainz: read.url('SD_MUSICBRAINZ_API', 'https://musicbrainz.org') as string,
       itunes: read.url('SD_ITUNES_API', 'https://itunes.apple.com') as string,
       deezer: read.url('SD_DEEZER_API', 'https://api.deezer.com') as string,
+      lastfm: read.url('SD_LASTFM_API', 'https://ws.audioscrobbler.com/2.0') as string,
     },
   };
 }

@@ -101,6 +101,7 @@ import {
   syncListenIndex,
   type WalkOptions,
 } from './sources/listen-index.ts';
+import { LastfmClient } from './sources/lastfm.ts';
 import { ListenBrainzClient } from './sources/listenbrainz.ts';
 import type { LbArtistStat, LbFreshRelease } from './sources/listenbrainz-types.ts';
 import { MusicBrainzClient, type MbReleaseTrack } from './sources/musicbrainz.ts';
@@ -204,6 +205,8 @@ export interface Services {
   itunes: ItunesClient;
   deezer: DeezerClient;
   resolver: PreviewResolver;
+  /** Set when SD_LASTFM_API_KEY is: the bank's `lastfm` lane and genre tags. */
+  lastfm?: LastfmClient | null;
 }
 
 export function createServices(db: Db, config: Config): Services {
@@ -224,7 +227,10 @@ export function createServices(db: Db, config: Config): Services {
     hitTtlDays: config.previewCacheDays,
     missTtlDays: config.previewMissDays,
   });
-  return { lb, mb, itunes, deezer, resolver };
+  const lastfm = config.lastfm.apiKey
+    ? new LastfmClient({ api: config.endpoints.lastfm, key: config.lastfm.apiKey })
+    : null;
+  return { lb, mb, itunes, deezer, resolver, lastfm };
 }
 
 export interface RefreshDeps {

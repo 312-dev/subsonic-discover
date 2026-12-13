@@ -345,3 +345,16 @@ test('a newReleases entry takes its defaults, a custom name and id, and refuses 
     assert.match(error({ SD_CONFIG_FILE: file }), message);
   }
 });
+
+test('the Last.fm key is read from the environment only', () => {
+  assert.equal(loadConfig(base).lastfm.apiKey, null);
+  assert.equal(loadConfig({ ...base, SD_LASTFM_API_KEY: 'abc' }).lastfm.apiKey, 'abc');
+  assert.equal(loadConfig(base).lastfm.maxPlaycount, 5_000_000);
+  assert.equal(loadConfig(base).lastfm.skipKnown, true);
+  const file = path.join(dir, 'lastfm.json');
+  writeFileSync(file, JSON.stringify({ settings: { SD_LASTFM_API_KEY: 'abc' } }));
+  assert.match(
+    error({ SD_CONFIG_FILE: file }),
+    /SD_LASTFM_API_KEY is read from the environment only/,
+  );
+});
