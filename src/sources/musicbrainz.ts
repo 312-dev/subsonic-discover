@@ -111,6 +111,23 @@ export interface MbGroupRelease {
   artistMbids: string[];
 }
 
+/** An artist's start as MusicBrainz knows it (see `artistCareer`). */
+export interface MbArtistCareer {
+  begin: number | null;
+  earliestGroup: number | null;
+  groupsComplete: boolean;
+}
+
+/** One artist search result. */
+export interface MbArtistMatch {
+  mbid: string;
+  name: string;
+  score: number;
+}
+
+/** Release groups an artist lookup with `inc=release-groups` lists at most. */
+const ARTIST_GROUPS = 25;
+
 /** Release groups per browse page; the most MusicBrainz allows. */
 const BROWSE_LIMIT = 100;
 /** Pages read per artist at most: an artist with more groups than this is cut short. */
@@ -191,6 +208,49 @@ export class MusicBrainzClient {
       }
       throw error;
     }
+  }
+
+  /**
+   * When an artist began, for the career rule (bank/career.ts): the year of its life-span's
+   * begin date, and the earliest first-release year among the release groups the lookup lists
+   * (at most `ARTIST_GROUPS`; `groupsComplete` is false when the list may be cut short). Null
+   * when MusicBrainz has no such artist.
+   */
+  async artistCareer(mbid: string): Promise<MbArtistCareer | null> {
+    try {
+      const body = await this.getJson<{
+        'life-span'?: { begin?: string | null };
+        'release-groups'?: Array<{ 'first-release-date'?: string }>;
+      }>(`/artist/${mbid}?inc=release-groups&fmt=json`);
+      const groups = body['release-groups'] ?? [];
+      const years = groups
+        .map((group) => Number(group['first-release-date']?.slice(0, 4)))
+        .filter((year) => Number.isInteger(year) && year > 1000);
+      return {
+        begin: Number(body['life-span']?.begin?.slice(0, 4)) || null,
+        earliestGroup: years.length > 0 ? Math.min(...years) : null,
+        groupsComplete: groups.length < ARTIST_GROUPS,
+      };
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 404) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /** Artists whose name matches `name`, with the search's score (100 is the best match). */
+  async searchArtists(name: string): Promise<MbArtistMatch[]> {
+    const phrase = name.replace(/[\\"]/g, ' ').trim();
+    const query = encodeURIComponent(`artist:"${phrase}"`);
+    const body = await this.getJson<{
+      artists?: Array<{ id: string; name?: string; score?: number }>;
+    }>(`/artist/?query=${query}&limit=10&fmt=json`);
+    return (body.artists ?? []).map((artist) => ({
+      mbid: artist.id,
+      name: artist.name ?? '',
+      score: artist.score ?? 0,
+    }));
   }
 
   private async relations(mbid: string): Promise<MbRelation[]> {

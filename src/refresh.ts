@@ -1431,7 +1431,7 @@ export class RefreshJob {
         careerRule:
           startedBy === null
             ? 'off'
-            : `${careerExcludedCount(db, spec?.id ?? '')} artists left out of the bank so far (first release after ${startedBy})`,
+            : `${careerExcludedCount(db, spec?.id ?? '')} artists left out of the bank so far (career started after ${startedBy})`,
       });
     }
     for (const [name, stock] of depthByPlaylist) {

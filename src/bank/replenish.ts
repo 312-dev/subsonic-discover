@@ -63,13 +63,13 @@
  * count only candidates aimed at it, and the other playlists' buckets do not count those, so
  * neither steers the other. Its buckets are worked only by lanes that start from its seeds
  * (`seeded.artists`, and with `seeded.library` the library artists in its genres the last
- * refresh found whose careers pass the rule below), one seed a step: `lastfm` (top tracks of the seed's Last.fm similar
- * artists, the listener's known artists not skipped), `one-step-out` from the seed,
- * `genre-radio` (the seed's Deezer radio) and `deep-cuts` (the seed's own songs past its
- * `DEEP_CUT_RANK` most played on Deezer, the only way a seed's songs are banked). Nothing is
- * read from the listener's taste. An artist whose first release is after `seeded.startedBy`
- * is not banked for it, nor used as a library seed (career.ts, Deezer albums; only the named
- * `seeded.artists` are exempt).
+ * refresh found whose careers pass the rule below), one seed a step: `lastfm` (top tracks of
+ * the seed's Last.fm similar artists, the listener's known artists not skipped),
+ * `one-step-out` from the seed, `genre-radio` (the seed's Deezer radio) and `deep-cuts` (the
+ * seed's own songs past its `DEEP_CUT_RANK` most played on Deezer, the only way a seed's songs
+ * are banked). Nothing is read from the listener's taste. An artist whose career started after
+ * `seeded.startedBy` is not banked for it, nor used as a library seed (career.ts: Deezer's
+ * earliest album, confirmed by MusicBrainz; only the named `seeded.artists` are exempt).
  *
  * Resumable: a lane step that ran is remembered in `mb_cache` for `LANE_DAYS` days and not
  * repeated, and what it found is banked as it goes, so a run cut short continues where it
@@ -126,7 +126,12 @@ import {
 import type { LastfmClient, LastfmTag, LastfmTrack } from '../sources/lastfm.ts';
 import { countedArtistNames, isHeard, loadHeard, seededSongKeys } from '../sources/listen-index.ts';
 import type { MbArtistRecording, MbIsrcRecording } from '../sources/musicbrainz.ts';
-import { firstReleaseYear, recordCareerExcluded } from './career.ts';
+import {
+  clearOldExclusions,
+  firstReleaseYear,
+  musicBrainzStart,
+  recordCareerExcluded,
+} from './career.ts';
 import {
   bankAdd,
   bankEntries,
@@ -472,6 +477,8 @@ export async function replenish(
     scored: 0,
     firstRelease: { dated: 0, moved: 0 },
   };
+  // Exclusions recorded under the Deezer-only rule are judged again (career.ts).
+  clearOldExclusions(db);
   const before = bankStock(db, config);
   const heard = loadHeard(db);
   const isKnown = knownArtists(heard, countedArtistNames(db), null, seededSongKeys(db));
@@ -1042,8 +1049,7 @@ export async function replenish(
    * A seeded playlist's seeds: its `seeded.artists`, then, with `seeded.library`, the library
    * artists in its genres the last refresh found (see refresh.ts) whose career passes the
    * rule (`seeded.startedBy`): settled by a library song from that year or before, else by
-   * the artist's Deezer albums (career.ts), the answer kept for good. A library artist left
-   * out is logged with the year found. Worked out once a run.
+   * `startedTooLate` (Deezer, confirmed by MusicBrainz). Worked out once a run.
    */
   const seedLists = new Map<string, Promise<string[]>>();
   const seedsFor = (spec: GenreSpec): Promise<string[]> => {
@@ -1063,15 +1069,9 @@ export async function replenish(
           kept.push(seed.name);
           continue;
         }
-        const year = await artistFirstRelease(seed.name);
-        if (year !== null && year > startedBy) {
-          log.info('career rule: library artist not used as a seed', {
-            playlist: spec.name,
-            artist: seed.name,
-            firstRelease: year,
-            startedBy,
-          });
-          recordCareerExcluded(db, spec.id, seed.name, year, now());
+        if (
+          await startedTooLate(spec, startedBy, { name: seed.name, mbid: null }, 'library seed')
+        ) {
           continue;
         }
         kept.push(seed.name);
@@ -1184,11 +1184,77 @@ export async function replenish(
   };
 
   /**
-   * Leaves out the artists whose first release is after the seeded playlist's
-   * `seeded.startedBy` (career.ts), the named seeds (`seeded.artists`) exempt. An artist with a song found from that year
-   * or before needs no lookup; for the rest Deezer's albums are read once, for good, and an
-   * artist left out is logged with the year found. An artist whose albums cannot be read is
-   * kept.
+   * Whether the career rule leaves an artist out (career.ts): Deezer's earliest album is after
+   * `startedBy`, and MusicBrainz confirms the start is after it too. When MusicBrainz cannot
+   * place the artist (no match, namesakes, no dates) or cannot be read, the artist is kept; a
+   * failed read is not remembered, so a later run asks again. Logs every artist left out, and
+   * every one MusicBrainz kept against Deezer's year.
+   */
+  const startedTooLate = async (
+    spec: GenreSpec,
+    startedBy: number,
+    artist: { name: string; mbid: string | null },
+    what: 'artist' | 'library seed',
+    deezerId?: number,
+  ): Promise<boolean> => {
+    const deezer = await artistFirstRelease(artist.name, deezerId);
+    if (deezer === null || deezer <= startedBy) {
+      return false;
+    }
+    let musicbrainz: number | null;
+    try {
+      musicbrainz = await timed('musicbrainz', () =>
+        musicBrainzStart(db, services.mb, artist, now()),
+      );
+    } catch (error) {
+      log.warn("MusicBrainz could not confirm an artist's start; the artist is kept", {
+        artist: artist.name,
+        error,
+      });
+      return false;
+    }
+    if (musicbrainz === null || musicbrainz <= startedBy) {
+      log.info('career rule: MusicBrainz dates the artist earlier than Deezer; kept', {
+        playlist: spec.name,
+        artist: artist.name,
+        deezer,
+        musicbrainz: musicbrainz ?? 'unknown',
+        startedBy,
+      });
+      return false;
+    }
+    log.info(
+      what === 'artist'
+        ? 'career rule: artist left out of a seeded playlist'
+        : 'career rule: library artist not used as a seed',
+      { playlist: spec.name, artist: artist.name, deezer, musicbrainz, startedBy },
+    );
+    recordCareerExcluded(db, spec.id, artist.name, { deezer, musicbrainz }, now());
+    return true;
+  };
+
+  /**
+   * The MusicBrainz artist of a lane's songs by one artist: from the recording each was
+   * matched to by its ISRC, when that recording credits a single artist; null otherwise.
+   */
+  const artistMbidOf = (candidates: Candidate[]): string | null => {
+    for (const candidate of candidates) {
+      for (const isrc of candidate.isrcs) {
+        const recording = isrcSeen
+          .get(isrc)
+          ?.find((entry) => entry.mbid === candidate.recordingMbid);
+        if (recording?.artistMbids?.length === 1) {
+          return recording.artistMbids[0] as string;
+        }
+      }
+    }
+    return null;
+  };
+
+  /**
+   * Leaves out the artists whose career started after the seeded playlist's
+   * `seeded.startedBy`, the named seeds (`seeded.artists`) exempt. An artist with a song found
+   * from that year or before needs no lookup; the rest go to `startedTooLate`.
    */
   const careerRule = async (
     spec: GenreSpec,
@@ -1221,15 +1287,8 @@ export async function replenish(
         out.push(...candidates);
         continue;
       }
-      const year = await artistFirstRelease(name, ids.get(key));
-      if (year !== null && year > startedBy) {
-        log.info('career rule: artist left out of a seeded playlist', {
-          playlist: spec.name,
-          artist: name,
-          firstRelease: year,
-          startedBy,
-        });
-        recordCareerExcluded(db, spec.id, name, year, now());
+      const artist = { name, mbid: artistMbidOf(candidates) };
+      if (await startedTooLate(spec, startedBy, artist, 'artist', ids.get(key))) {
         continue;
       }
       out.push(...candidates);

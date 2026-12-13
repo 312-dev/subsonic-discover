@@ -11,6 +11,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { replenish } from '../src/bank/replenish.ts';
+import { careerExcludedCount, musicBrainzStart } from '../src/bank/career.ts';
 import { bankAdd, bankEntries } from '../src/bank/store.ts';
 import { createApp } from '../src/app.ts';
 import { upsertTrack } from '../src/catalog/store.ts';
@@ -450,7 +451,17 @@ interface WorldSong {
  */
 function seededWorld(
   songs: WorldSong[],
-  artists: Record<string, { id: number; related?: string[]; radio?: number[]; albums?: number[] }>,
+  artists: Record<
+    string,
+    {
+      id: number;
+      related?: string[];
+      radio?: number[];
+      albums?: number[];
+      /** MusicBrainz's begin year for the artist; 'fail' answers 503. */
+      begins?: number | 'fail';
+    }
+  >,
 ) {
   const calls: string[] = [];
   const count = { deezer: 0, mb: 0, lb: 0 };
@@ -529,6 +540,23 @@ function seededWorld(
     mb: {
       get requestCount() {
         return count.mb;
+      },
+      artistCareer: async (mbid: string) => {
+        count.mb += 1;
+        const name = mbid.replace(/^artist-/, '');
+        calls.push(`mbArtist ${name}`);
+        const begins = artists[name]?.begins;
+        if (begins === 'fail') {
+          throw new Error('HTTP 503 from musicbrainz');
+        }
+        return begins === undefined
+          ? null
+          : { begin: begins, earliestGroup: null, groupsComplete: true };
+      },
+      searchArtists: async (name: string) => {
+        count.mb += 1;
+        calls.push(`mbSearch ${name}`);
+        return artists[name] ? [{ mbid: `artist-${name}`, name, score: 100 }] : [];
       },
       recordingsByIsrc: async (isrcs: string[]) => {
         count.mb += Math.ceil(isrcs.length / 40);
@@ -655,9 +683,9 @@ const SEED_ARTISTS = {
   Seed: { id: 1000, related: ['Near'], radio: [1, 51, 52, 61] },
   Near: { id: 2000, related: ['Far Old', 'Far New', 'Seed'] },
   'Far Old': { id: 3000, albums: [1969, 1973] },
-  'Far New': { id: 4000, albums: [2005, 2012] },
+  'Far New': { id: 4000, albums: [2005, 2012], begins: 2004 },
   'Radio Old': { id: 5000, albums: [1968, 2015] },
-  'Radio New': { id: 6000, albums: [2008] },
+  'Radio New': { id: 6000, albums: [2008], begins: 2007 },
   'Listener Fav': { id: 7000 },
 };
 
@@ -783,7 +811,13 @@ test('a library artist is a seed only when its career passes the rule', async ()
     ];
     const { services, calls } = seededWorld(songs, {
       ...SEED_ARTISTS,
-      'Modern Band': { id: 9100, related: ['Modern Friend'], radio: [121], albums: [2008] },
+      'Modern Band': {
+        id: 9100,
+        related: ['Modern Friend'],
+        radio: [121],
+        albums: [2008],
+        begins: 2007,
+      },
       'Modern Friend': { id: 9200, related: [], albums: [2012] },
       'Old Lib': { id: 9300, related: [], radio: [151], albums: [1965] },
       'Old Friend': { id: 9400 },
@@ -804,7 +838,12 @@ test('a library artist is a seed only when its career passes the rule', async ()
     // no lane asks after it, and none of its songs or its circle's are banked.
     assert.deepEqual(
       calls.filter((line) => line.endsWith(' Modern Band')),
-      ['searchArtist Modern Band', 'artistAlbums Modern Band'],
+      [
+        'searchArtist Modern Band',
+        'artistAlbums Modern Band',
+        'mbSearch Modern Band',
+        'mbArtist Modern Band',
+      ],
     );
     assert.ok(!artists.has('Modern Band'));
     assert.ok(!artists.has('Modern Friend'));
@@ -1012,4 +1051,138 @@ test('a refresh serves the seeded songs, registers them, and keeps them out of E
     rmSync(dataDir, { recursive: true, force: true });
     await world.close();
   }
+});
+
+// The career rule's MusicBrainz check ------------------------------------------------------
+
+/** A seed whose radio holds one later recording by `artist`, dated `year`. */
+function careerWorld(
+  artist: string,
+  year: number,
+  entry: { albums: number[]; begins?: number | 'fail' },
+) {
+  const songs: WorldSong[] = [
+    ...Array.from({ length: 12 }, (_, n) => ({
+      id: n + 1,
+      artist: 'Seed',
+      year: 1960 + n,
+      tag: 'classic rock',
+    })),
+    { id: 201, artist, year, tag: 'blues' },
+  ];
+  return seededWorld(songs, {
+    Seed: { id: 1000, radio: [201] },
+    [artist]: { id: 2000, ...entry },
+  });
+}
+
+test('an old artist Deezer lists only by later albums is kept when MusicBrainz dates it early', async () => {
+  const { dir, config, db } = seededSetup({ artists: ['Seed'], startedBy: 2000 });
+  try {
+    // Deezer's earliest album is a 2004 reissue; MusicBrainz has the artist begin in 1951.
+    const { services, calls } = careerWorld('Old Star', 2004, { albums: [2004], begins: 1951 });
+    await replenish({ db, config, services }, { budget: 10_000 });
+    assert.ok(bankEntries(db).some((entry) => entry.candidate.artist === 'Old Star'));
+    assert.equal(careerExcludedCount(db, 'pl-roots'), 0);
+    // Matched by the MBID its recording carries: no name search.
+    assert.ok(calls.includes('mbArtist Old Star'));
+    assert.ok(!calls.includes('mbSearch Old Star'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an artist both Deezer and MusicBrainz start after the year is left out', async () => {
+  const logs: string[] = [];
+  setLogSink((line) => logs.push(line));
+  const { dir, config, db } = seededSetup({ artists: ['Seed'], startedBy: 2000 });
+  try {
+    const { services } = careerWorld('New Act', 2012, { albums: [2011], begins: 2010 });
+    await replenish({ db, config, services }, { budget: 10_000 });
+    assert.ok(!bankEntries(db).some((entry) => entry.candidate.artist === 'New Act'));
+    assert.equal(careerExcludedCount(db, 'pl-roots'), 1);
+    assert.ok(
+      logs.some(
+        (line) => line.includes('New Act') && line.includes('2011') && line.includes('2010'),
+      ),
+    );
+  } finally {
+    setLogSink(() => undefined);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('when MusicBrainz cannot be read the artist is kept and asked about again', async () => {
+  const { dir, config, db } = seededSetup({ artists: ['Seed'], startedBy: 2000 });
+  try {
+    const { services, calls } = careerWorld('Unsure', 2004, { albums: [2004], begins: 'fail' });
+    await replenish({ db, config, services }, { budget: 10_000 });
+    assert.ok(bankEntries(db).some((entry) => entry.candidate.artist === 'Unsure'));
+    assert.equal(careerExcludedCount(db, 'pl-roots'), 0);
+    const remembered = db
+      .prepare("SELECT key FROM mb_cache WHERE key LIKE 'musicbrainz-career-start:%'")
+      .all();
+    assert.deepEqual(remembered, [], 'nothing remembered from a failed lookup');
+    calls.length = 0;
+    db.exec("DELETE FROM mb_cache WHERE key LIKE 'bank-lane:%'");
+    db.exec('DELETE FROM candidate_bank');
+    await replenish({ db, config, services }, { budget: 10_000 });
+    assert.ok(calls.includes('mbArtist Unsure'), 'asked again');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an exclusion stored under the Deezer-only rule is judged again', async () => {
+  const { dir, config, db } = seededSetup({ artists: ['Seed'], startedBy: 2000 });
+  try {
+    // What the Deezer-only rule left in mb_cache for an old artist it got wrong.
+    const put = db.prepare('INSERT INTO mb_cache (key, value, checked_at) VALUES (?, ?, 0)');
+    put.run(
+      'career-excluded:pl-roots:old star',
+      JSON.stringify({ artist: 'Old Star', year: 2004 }),
+    );
+    put.run('deezer-first-release:2000', '2004');
+    put.run('deezer-first-release-by-name:old star', '2004');
+    assert.equal(careerExcludedCount(db, 'pl-roots'), 0, 'the old record is not counted');
+    const { services, calls } = careerWorld('Old Star', 2004, { albums: [2004], begins: 1951 });
+    await replenish({ db, config, services }, { budget: 10_000 });
+    assert.ok(calls.includes('mbArtist Old Star'), 'MusicBrainz is asked');
+    assert.ok(bankEntries(db).some((entry) => entry.candidate.artist === 'Old Star'));
+    const old = db
+      .prepare("SELECT key FROM mb_cache WHERE key = 'career-excluded:pl-roots:old star'")
+      .all();
+    assert.deepEqual(old, [], 'the old record is cleared');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a name search settles an artist only when one result has its name and scores best', async () => {
+  const db = openDb(':memory:');
+  const looked: string[] = [];
+  const mb = (results: Array<{ mbid: string; name: string; score: number }>) => ({
+    searchArtists: async () => results,
+    artistCareer: async (mbid: string) => {
+      looked.push(mbid);
+      return { begin: mbid === 'old' ? 1955 : 2012, earliestGroup: null, groupsComplete: true };
+    },
+  });
+  // Namesakes: neither the old act nor the young one decides.
+  const both = mb([
+    { mbid: 'young', name: 'The Echoes', score: 100 },
+    { mbid: 'old', name: 'Echoes', score: 98 },
+  ]);
+  assert.equal(await musicBrainzStart(db, both, { name: 'The Echoes', mbid: null }, 0), null);
+  assert.deepEqual(looked, []);
+  // A best match under another name does not count either.
+  const other = mb([{ mbid: 'old', name: 'Echo Valley', score: 100 }]);
+  assert.equal(await musicBrainzStart(db, other, { name: 'Echo', mbid: null }, 0), null);
+  // One exact match, best scored: its begin year.
+  const one = mb([
+    { mbid: 'old', name: 'Night Riders', score: 100 },
+    { mbid: 'x', name: 'Night Riders Tribute', score: 80 },
+  ]);
+  assert.equal(await musicBrainzStart(db, one, { name: 'Night Riders', mbid: null }, 0), 1955);
+  db.close();
 });

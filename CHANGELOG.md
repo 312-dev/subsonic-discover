@@ -24,7 +24,17 @@ All notable changes are listed here. The format follows
   plays. With the key, bank finds take genre tags from MusicBrainz and Last.fm, not
   ListenBrainz.
 - `replenish` reports requests per lane and service, per Deezer endpoint and Last.fm method,
-  and wall time spent on MusicBrainz, ListenBrainz and previews.
+  and wall time spent on MusicBrainz, ListenBrainz and previews, and for the Last.fm lane where
+  the songs it returned stopped (`lastfmFunnel`).
+- Seeded playlists: a genre entry with `seeded` (`artists`, `library`, `startedBy`,
+  `styleCap`) is steered by seed artists instead of your taste. Its bank lanes start only from
+  its seeds, a seed's own songs come only as deep cuts, an artist whose career started after
+  `startedBy` is left out (Deezer's earliest album, confirmed by MusicBrainz), and it is built
+  from its own banked songs, shuffled by the week, one per artist, under a style cap. Its
+  plays and stars stay out of your taste and send no ListenBrainz love. See
+  docs/PLAYLISTS.md, "Seeded playlists".
+- The `subsonicDiscover` OpenSubsonic extension (version 1), so a client can tell a
+  preview-only discovery source from a library; see docs/CLIENTS.md.
 
 - Era mixes for genre playlists (`eras`): each era's share of places is filled from its best
   candidates first, the rest from any year, with an optional `max` per era. Years are the
@@ -81,6 +91,17 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- The seeded playlists' career rule left out old artists Deezer lists only by reissues or
+  later albums (an artist active since the 1950s dated 2004). Deezer's year now leaves an
+  artist out only when MusicBrainz confirms the start is after `startedBy`; an artist
+  MusicBrainz cannot place or read is kept. Exclusions recorded under the Deezer-only rule are
+  dropped and judged again.
+- A served song shows its first-release year, not the date of the store album its preview
+  comes from, and a banked song is dated by its first release across the artist's recordings,
+  so a remaster or compilation no longer gives it the reissue's year. A song whose dating
+  lookup failed is tried again.
+- The rest bucket of a genre playlist with eras counts only the years no era or other
+  playlist owns, and a review move into a full playlist keeps each era's share.
 - A new releases list whose sources fail keeps the copy served before instead of
   disappearing from a full refresh.
 - Candidates hydrated from ListenBrainz metadata keep the first-release year it reports, so the

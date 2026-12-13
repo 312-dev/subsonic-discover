@@ -329,7 +329,7 @@ resets with the others.
 | ------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `seeded.artists`   | required | The seed artists, as names.                                                                                                              |
 | `seeded.library`   | `false`  | Also seed from the library artists whose genre tag is in its genres, most songs owned first, 20 at most; each must pass the career rule. |
-| `seeded.startedBy` | none     | Leave out artists whose first release is after this year; only the named `artists` are exempt.                                           |
+| `seeded.startedBy` | none     | Leave out artists whose career started after this year; only the named `artists` are exempt.                                             |
 | `seeded.styleCap`  | none     | The most of the list one style area may take (0 to 1); the list is published short rather than pass it.                                  |
 
 **Where its songs come from.** Only from the [bank](#candidate-bank), and only from songs the
@@ -352,17 +352,26 @@ before 1970 (whatever their genre); Classic Rock and Rock; Hard Rock and Metal; 
 other genre on its own. When the cap leaves the list short, it is published short (down to
 `minTracks`). Everything else is left to chance, so the mix changes from week to week.
 
-**The career rule.** With `startedBy`, an artist whose first release is after that year is not
-banked for it. An artist with a song found from that year or before needs no lookup; for the
-rest the artist's Deezer albums, singles and compilations are read once and the earliest
-release date kept for good. Each artist left out is logged (`career rule: artist left out of a
-seeded playlist`, with the year found), so a wrong call shows: Deezer dates some old artists
-only by later reissues. An artist whose albums cannot be read is kept. Only the named
-`artists` are exempt. A library seed must pass too before it is used as a seed: a song of it in
-your library from `startedBy` or before settles it with no lookup (the library's year is the
-album's, so a reissue there only sends it to the lookup); otherwise the same Deezer lookup
-decides, its answer kept for good, and a library artist left out is logged (`career rule:
-library artist not used as a seed`, with the year found). An old artist's late recording is allowed; the `eras` keep those rare.
+**The career rule.** With `startedBy`, an artist whose career started after that year is not
+banked for it. An artist with a song found from that year or before needs no lookup. For the
+rest, Deezer is asked first: the artist's albums, singles and compilations are read once and
+the earliest release date kept for good. Deezer lists only reissues or later albums for some
+old artists (an artist active since the 1950s can show 2004), so when Deezer's year is after
+`startedBy`, MusicBrainz is asked to confirm before the artist is left out: the artist's begin
+year, or where that is missing the earliest first release among its release groups (one
+lookup, kept for good). The artist is left out only when MusicBrainz also puts the start after
+`startedBy`. The MusicBrainz artist is the one credited on the recording the song was matched
+to by its ISRC; without one, a name search is taken only when its best match has the artist's
+name and no other result shares that name, so a younger namesake can neither condemn an old
+artist nor an older one vouch for a young one. An artist MusicBrainz cannot place is kept, and
+one it cannot answer for (busy, down) is kept and asked about again next run. Each artist left
+out is logged (`career rule: artist left out of a seeded playlist`, with both years), as is
+each one MusicBrainz kept against Deezer's year. Only the named `artists` are exempt. A
+library seed must pass too before it is used as a seed: a song of it in your library from
+`startedBy` or before settles it with no lookup (the library's year is the album's, so a
+reissue there only sends it to the lookups); otherwise the same two lookups decide, and a
+library artist left out is logged (`career rule: library artist not used as a seed`). An old
+artist's late recording is allowed; the `eras` keep those rare.
 
 **Kept apart from the other playlists.** A song banked for it counts only for it, and songs
 banked for the other playlists never count for it, so neither steers the other. It never takes
@@ -405,7 +414,9 @@ first-release dating (one search a new song), and a Deezer track read for a song
 that carries no ISRC. The career rule adds one Deezer request per artist with no song from
 `startedBy` or before, once ever, and two (the artist search and its albums) per library seed
 with no library song from `startedBy` or before, once ever: at most 40 on a first fill with
-20 library seeds, none after. Each lane step is remembered for 28 days, like the others.
+20 library seeds, none after. MusicBrainz is asked only about an artist Deezer would leave
+out: one lookup when the song's recording names the artist, two (a search, then the lookup)
+for a library seed, once ever. Each lane step is remembered for 28 days, like the others.
 
 ### Reset days
 
