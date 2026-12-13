@@ -175,6 +175,23 @@ export function bankSetPreview(db: Db, key: string, found: boolean, now = Date.n
   );
 }
 
+/**
+ * The first-release year of the banked song under `key`, once the replenisher has dated it by
+ * the artist's earliest recording (first-release.ts, marked `first-release-dated:` in
+ * `mb_cache`); null when the song is not banked or not yet dated, as its year is then only
+ * that of the recording its ISRC names.
+ */
+export function bankFirstReleaseYear(db: Db, key: string): number | null {
+  const row = db
+    .prepare(
+      `SELECT json_extract(b.candidate, '$.firstReleaseYear') AS year FROM candidate_bank b
+       JOIN mb_cache m ON m.key = 'first-release-dated:' || b.key
+       WHERE b.key = ? AND m.value = 'true'`,
+    )
+    .get(key) as { year: number | null } | undefined;
+  return row?.year ?? null;
+}
+
 /** Sets a banked candidate's first-release year and year (see first-release.ts). */
 export function bankSetFirstRelease(
   db: Db,

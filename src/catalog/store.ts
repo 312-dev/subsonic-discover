@@ -6,6 +6,7 @@
  * step, so a client never sees half a refresh. The catalog also notices cycles committed by
  * another process (the CLI) by checking the newest cycle id at most every few seconds.
  */
+import { bankFirstReleaseYear } from '../bank/store.ts';
 import type { Db } from '../db.ts';
 import type { Cycle, Playlist, RefreshStats, Track } from './types.ts';
 
@@ -78,8 +79,13 @@ export function rowToTrack(row: TrackRow): Track {
   };
 }
 
-/** Inserts or updates a track. `created_at` keeps its first value. */
+/**
+ * Inserts or updates a track. `created_at` keeps its first value. The year is the song's
+ * first-release year when the bank has dated it (`bankFirstReleaseYear`), whatever source
+ * the track came through, so a row written or reused by any playlist takes it.
+ */
 export function upsertTrack(db: Db, track: Track): void {
+  const year = bankFirstReleaseYear(db, track.matchKey) ?? track.year;
   db.prepare(
     `INSERT INTO tracks (id, provider, provider_track_id, title, artist, album, album_id, artist_id, year, genre,
        track_number, disc_number, isrc, recording_mbid, apple_url, preview_url, artwork_url, storefront, match_key,
@@ -100,7 +106,7 @@ export function upsertTrack(db: Db, track: Track): void {
     track.album,
     track.albumId,
     track.artistId,
-    track.year,
+    year,
     track.genre,
     track.trackNumber,
     track.discNumber,
