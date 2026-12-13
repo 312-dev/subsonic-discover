@@ -63,12 +63,13 @@
  * count only candidates aimed at it, and the other playlists' buckets do not count those, so
  * neither steers the other. Its buckets are worked only by lanes that start from its seeds
  * (`seeded.artists`, and with `seeded.library` the library artists in its genres the last
- * refresh found), one seed a step: `lastfm` (top tracks of the seed's Last.fm similar
+ * refresh found whose careers pass the rule below), one seed a step: `lastfm` (top tracks of the seed's Last.fm similar
  * artists, the listener's known artists not skipped), `one-step-out` from the seed,
  * `genre-radio` (the seed's Deezer radio) and `deep-cuts` (the seed's own songs past its
  * `DEEP_CUT_RANK` most played on Deezer, the only way a seed's songs are banked). Nothing is
  * read from the listener's taste. An artist whose first release is after `seeded.startedBy`
- * is not banked for it (career.ts, Deezer albums, seeds exempt).
+ * is not banked for it, nor used as a library seed (career.ts, Deezer albums; only the named
+ * `seeded.artists` are exempt).
  *
  * Resumable: a lane step that ran is remembered in `mb_cache` for `LANE_DAYS` days and not
  * repeated, and what it found is banked as it goes, so a run cut short continues where it
@@ -184,6 +185,12 @@ const DEEP_CUT_RANK = 10;
 const DEEP_CUT_DEPTH = 50;
 /** Library seeds of a seeded playlist (see refresh.ts), the artists with most songs first. */
 export const LIBRARY_SEEDS = 20;
+
+/** A library seed as the refresh leaves it: the earliest year among its songs there. */
+export interface LibrarySeed {
+  name: string;
+  earliestYear: number | null;
+}
 
 /** Last.fm lane: song seeds, artist seeds and tags per bucket, and what each step reads. */
 const LASTFM_SONG_SEEDS = 25;
@@ -1031,16 +1038,76 @@ export async function replenish(
 
   /**
    * A seeded playlist's seeds: its `seeded.artists`, then, with `seeded.library`, the library
-   * artists in its genres the last refresh found (see refresh.ts).
+   * artists in its genres the last refresh found (see refresh.ts) whose career passes the
+   * rule (`seeded.startedBy`): settled by a library song from that year or before, else by
+   * the artist's Deezer albums (career.ts), the answer kept for good. A library artist left
+   * out is logged with the year found. Worked out once a run.
    */
-  const seedsFor = (spec: GenreSpec): string[] => [
-    ...new Set([
-      ...(spec.seeded?.artists ?? []),
-      ...(spec.seeded?.library
-        ? (readCache<string[]>(db, `seeded-library:${spec.id}`, Infinity, now()) ?? [])
-        : []),
-    ]),
-  ];
+  const seedLists = new Map<string, Promise<string[]>>();
+  const seedsFor = (spec: GenreSpec): Promise<string[]> => {
+    const known = seedLists.get(spec.id);
+    if (known) {
+      return known;
+    }
+    const list = (async () => {
+      const named = spec.seeded?.artists ?? [];
+      const library = spec.seeded?.library
+        ? (readCache<LibrarySeed[]>(db, `seeded-library:${spec.id}`, Infinity, now()) ?? [])
+        : [];
+      const startedBy = spec.seeded?.startedBy ?? null;
+      const kept: string[] = [];
+      for (const seed of library) {
+        if (startedBy === null || (seed.earliestYear !== null && seed.earliestYear <= startedBy)) {
+          kept.push(seed.name);
+          continue;
+        }
+        const year = await artistFirstRelease(seed.name);
+        if (year !== null && year > startedBy) {
+          log.info('career rule: library artist not used as a seed', {
+            playlist: spec.name,
+            artist: seed.name,
+            firstRelease: year,
+            startedBy,
+          });
+          recordCareerExcluded(db, spec.id, seed.name, year, now());
+          continue;
+        }
+        kept.push(seed.name);
+      }
+      return [...new Set([...named, ...kept])];
+    })();
+    seedLists.set(spec.id, list);
+    return list;
+  };
+
+  /**
+   * An artist's first release by name (career.ts), the Deezer artist found by exact name; null
+   * when Deezer has no such artist, no dated album, or cannot be read. The answer by name is
+   * kept for good, so the artist search is not repeated either.
+   */
+  const artistFirstRelease = async (name: string, artistId?: number): Promise<number | null> => {
+    const key = `deezer-first-release-by-name:${normalizeName(name)}`;
+    const cached = readCache<number | null>(db, key, Infinity, now());
+    if (cached !== undefined) {
+      return cached;
+    }
+    try {
+      const id =
+        artistId ??
+        (await services.deezer.searchArtist(name)).find(
+          (entry) => normalizeName(entry.name) === normalizeName(name),
+        )?.id;
+      const year = id === undefined ? null : await firstReleaseYear(db, services.deezer, id, now());
+      writeCache(db, key, year, now());
+      return year;
+    } catch (error) {
+      log.warn("an artist's first release could not be read; the artist is kept", {
+        artist: name,
+        error,
+      });
+      return null;
+    }
+  };
 
   /**
    * One step of a seeded playlist's lane, for one seed at a time; nothing is read from the
@@ -1054,9 +1121,11 @@ export async function replenish(
    *   deep-cuts     the seed's own songs past its most played
    */
   const seededStep = async (spec: GenreSpec, lane: Lane): Promise<boolean> => {
-    const seeds = seedsFor(spec);
+    const seeds = await seedsFor(spec);
     const seedNames = new Set(seeds.map(normalizeName));
     const isSeed = (name: string) => seedNames.has(normalizeName(name));
+    const named = new Set((spec.seeded?.artists ?? []).map(normalizeName));
+    const isNamedSeed = (name: string) => named.has(normalizeName(name));
     for (const seed of seeds) {
       const stepKey = `seeded:${spec.id}:${lane}:${normalizeName(seed)}`;
       if (done(stepKey)) {
@@ -1106,7 +1175,7 @@ export async function replenish(
         tracks = tracks.filter((track) => !isSeed(track.artist?.name ?? ''));
       }
       const found = await enrichDeezerTracks(dedupe(tracks), enrichNow(), `bank-${lane}`);
-      await intake(await careerRule(spec, found, tracks, isSeed), lane, spec.id);
+      await intake(await careerRule(spec, found, tracks, isNamedSeed), lane, spec.id);
       return true;
     }
     return false;
@@ -1114,7 +1183,7 @@ export async function replenish(
 
   /**
    * Leaves out the artists whose first release is after the seeded playlist's
-   * `seeded.startedBy` (career.ts), seeds exempt. An artist with a song found from that year
+   * `seeded.startedBy` (career.ts), the named seeds (`seeded.artists`) exempt. An artist with a song found from that year
    * or before needs no lookup; for the rest Deezer's albums are read once, for good, and an
    * artist left out is logged with the year found. An artist whose albums cannot be read is
    * kept.
@@ -1123,7 +1192,7 @@ export async function replenish(
     spec: GenreSpec,
     found: Candidate[],
     tracks: DeezerTrack[],
-    isSeed: (name: string) => boolean,
+    exempt: (name: string) => boolean,
   ): Promise<Candidate[]> => {
     const startedBy = spec.seeded?.startedBy ?? null;
     if (startedBy === null) {
@@ -1146,24 +1215,11 @@ export async function replenish(
         const year = yearOf(candidate);
         return year !== null && year <= startedBy;
       });
-      if (isSeed(name) || early) {
+      if (exempt(name) || early) {
         out.push(...candidates);
         continue;
       }
-      let year: number | null = null;
-      try {
-        const id =
-          ids.get(key) ??
-          (await services.deezer.searchArtist(name)).find(
-            (entry) => normalizeName(entry.name) === key,
-          )?.id;
-        year = id === undefined ? null : await firstReleaseYear(db, services.deezer, id, now());
-      } catch (error) {
-        log.warn("an artist's first release could not be read; the artist is kept", {
-          artist: name,
-          error,
-        });
-      }
+      const year = await artistFirstRelease(name, ids.get(key));
       if (year !== null && year > startedBy) {
         log.info('career rule: artist left out of a seeded playlist', {
           playlist: spec.name,

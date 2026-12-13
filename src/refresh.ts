@@ -118,7 +118,7 @@ import { MusicBrainzClient, type MbReleaseTrack } from './sources/musicbrainz.ts
 import { SubsonicClient } from './sources/subsonic-client.ts';
 import { careerExcludedCount } from './bank/career.ts';
 import { bankAdd, bankEntries, bankExpire, bankRemove } from './bank/store.ts';
-import { bankShort, LIBRARY_SEEDS, replenish } from './bank/replenish.ts';
+import { bankShort, LIBRARY_SEEDS, replenish, type LibrarySeed } from './bank/replenish.ts';
 
 const log = logger('refresh');
 
@@ -450,14 +450,15 @@ export function knownArtists(
 
 /**
  * A seeded playlist's library seeds (`seeded.library`): the library artists whose genre tag
- * falls in its genres, most songs owned first, `LIBRARY_SEEDS` at most. By membership alone:
- * how often he plays them is not read.
+ * falls in its genres, most songs owned first, `LIBRARY_SEEDS` at most, each with the earliest
+ * year among its songs in the library, from which the replenisher decides the career rule
+ * (see `seedsFor` in replenish.ts). By membership alone: how often he plays them is not read.
  */
 export function librarySeeds(
   spec: { genres: string[] },
   artists: LibraryArtist[],
   vocabulary: Vocabulary,
-): string[] {
+): LibrarySeed[] {
   return artists
     .filter((artist) => {
       const bucket = artist.genre ? primaryBucket(undefined, artist.genre, null, vocabulary) : null;
@@ -465,7 +466,7 @@ export function librarySeeds(
     })
     .sort((a, b) => b.tracks - a.tracks)
     .slice(0, LIBRARY_SEEDS)
-    .map((artist) => artist.name);
+    .map((artist) => ({ name: artist.name, earliestYear: artist.earliestYear }));
 }
 
 /** The ids of the seeded playlists (see `SeededSettings`). */

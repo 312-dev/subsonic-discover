@@ -32,7 +32,12 @@ export interface LibraryArtist {
   name: string;
   genre: string | null;
   tracks: number;
+  /** The earliest year among its songs, or null when none has one. */
+  earliestYear: number | null;
 }
+
+/** What the index counts per lead artist while reading the library. */
+type ArtistTally = LibraryArtist & { plays: number };
 
 export interface LibraryIndex {
   recordingMbids: Set<string>;
@@ -81,7 +86,7 @@ export function isOwned(index: LibraryIndex, item: OwnershipQuery): boolean {
 export function addSong(
   index: LibraryIndex,
   song: SubsonicSong,
-  perArtist: Map<string, { name: string; genre: string | null; plays: number; tracks: number }>,
+  perArtist: Map<string, ArtistTally>,
 ): void {
   index.songCount += 1;
   if (song.musicBrainzId) {
@@ -120,17 +125,19 @@ export function addSong(
       genre: song.genre ?? null,
       plays: 0,
       tracks: 0,
+      earliestYear: null,
     };
     entry.tracks += 1;
+    if (song.year && song.year > 1000) {
+      entry.earliestYear = Math.min(entry.earliestYear ?? song.year, song.year);
+    }
     entry.plays += song.playCount ?? 0;
     entry.genre ??= song.genre ?? null;
     perArtist.set(key, entry);
   }
 }
 
-export function neglectedFrom(
-  perArtist: Map<string, { name: string; genre: string | null; plays: number; tracks: number }>,
-): NeglectedArtist[] {
+export function neglectedFrom(perArtist: Map<string, ArtistTally>): NeglectedArtist[] {
   return [...perArtist.values()]
     .filter((artist) => artist.tracks >= NEGLECTED_MIN_TRACKS)
     .filter((artist) => artist.plays / artist.tracks <= NEGLECTED_MAX_PLAYS_PER_TRACK)
@@ -140,10 +147,7 @@ export function neglectedFrom(
 
 export async function buildLibraryIndex(client: SubsonicClient): Promise<LibraryIndex> {
   const index = emptyLibrary();
-  const perArtist = new Map<
-    string,
-    { name: string; genre: string | null; plays: number; tracks: number }
-  >();
+  const perArtist = new Map<string, ArtistTally>();
   let query = '';
   let first = await client.songPage(0, PAGE_SIZE, query);
   if (first.length === 0) {
@@ -174,10 +178,11 @@ export async function buildLibraryIndex(client: SubsonicClient): Promise<Library
     page = await client.songPage(offset, PAGE_SIZE, query);
   }
   index.neglectedArtists = neglectedFrom(perArtist);
-  index.artists = [...perArtist.values()].map(({ name, genre, tracks }) => ({
+  index.artists = [...perArtist.values()].map(({ name, genre, tracks, earliestYear }) => ({
     name,
     genre,
     tracks,
+    earliestYear,
   }));
   log.info('library indexed', {
     songs: index.songCount,

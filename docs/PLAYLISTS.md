@@ -325,12 +325,12 @@ resets with the others.
 }
 ```
 
-| Key                | Default  | Meaning                                                                                                  |
-| ------------------ | -------- | -------------------------------------------------------------------------------------------------------- |
-| `seeded.artists`   | required | The seed artists, as names.                                                                              |
-| `seeded.library`   | `false`  | Also seed from the library artists whose genre tag is in its genres, most songs owned first, 20 at most. |
-| `seeded.startedBy` | none     | Leave out artists whose first release is after this year; the seeds are exempt.                          |
-| `seeded.styleCap`  | none     | The most of the list one style area may take (0 to 1); the list is published short rather than pass it.  |
+| Key                | Default  | Meaning                                                                                                                                  |
+| ------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `seeded.artists`   | required | The seed artists, as names.                                                                                                              |
+| `seeded.library`   | `false`  | Also seed from the library artists whose genre tag is in its genres, most songs owned first, 20 at most; each must pass the career rule. |
+| `seeded.startedBy` | none     | Leave out artists whose first release is after this year; only the named `artists` are exempt.                                           |
+| `seeded.styleCap`  | none     | The most of the list one style area may take (0 to 1); the list is published short rather than pass it.                                  |
 
 **Where its songs come from.** Only from the [bank](#candidate-bank), and only from songs the
 replenisher banked for it from its seeds, one seed a lane step: the top tracks of artists
@@ -340,7 +340,8 @@ seed's own deep cuts. A seed's own songs come only as deep cuts: songs past its 
 on Deezer, three at a time. Your listening is never read for it: not your top artists, songs
 or genres, not `SD_LASTFM_SKIP_KNOWN` (an artist you know may be in it), not the AI scout,
 not the AI proposals and not the era playlists lane. The library seeds come from your library
-by membership alone, never from play counts. Each week the songs it has banked are shuffled
+by membership alone, never from play counts, and only those whose careers pass the rule below
+are used. Each week the songs it has banked are shuffled
 afresh (the same order for a second refresh in that week), then the eras and the guard rails
 below pick the list; with the AI review on, the review picks the best fits from a draft three
 times its size, judging by the `brief`.
@@ -356,8 +357,12 @@ banked for it. An artist with a song found from that year or before needs no loo
 rest the artist's Deezer albums, singles and compilations are read once and the earliest
 release date kept for good. Each artist left out is logged (`career rule: artist left out of a
 seeded playlist`, with the year found), so a wrong call shows: Deezer dates some old artists
-only by later reissues. An artist whose albums cannot be read is kept. Seeds and library seeds
-are exempt. An old artist's late recording is allowed; the `eras` keep those rare.
+only by later reissues. An artist whose albums cannot be read is kept. Only the named
+`artists` are exempt. A library seed must pass too before it is used as a seed: a song of it in
+your library from `startedBy` or before settles it with no lookup (the library's year is the
+album's, so a reissue there only sends it to the lookup); otherwise the same Deezer lookup
+decides, its answer kept for good, and a library artist left out is logged (`career rule:
+library artist not used as a seed`, with the year found). An old artist's late recording is allowed; the `eras` keep those rare.
 
 **Kept apart from the other playlists.** A song banked for it counts only for it, and songs
 banked for the other playlists never count for it, so neither steers the other. It never takes
@@ -398,7 +403,9 @@ top-tracks calls, then one Deezer search a song; one step out about six Deezer c
 radio two; the deep cuts two; then the usual MusicBrainz ISRC search (one per 40 songs) and
 first-release dating (one search a new song), and a Deezer track read for a song from a list
 that carries no ISRC. The career rule adds one Deezer request per artist with no song from
-`startedBy` or before, once ever. Each lane step is remembered for 28 days, like the others.
+`startedBy` or before, once ever, and two (the artist search and its albums) per library seed
+with no library song from `startedBy` or before, once ever: at most 40 on a first fill with
+20 library seeds, none after. Each lane step is remembered for 28 days, like the others.
 
 ### Reset days
 

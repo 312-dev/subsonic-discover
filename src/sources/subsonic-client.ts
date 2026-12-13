@@ -16,6 +16,8 @@ export interface SubsonicSong {
   albumArtist?: string;
   displayAlbumArtist?: string;
   genre?: string;
+  /** The album's year as the server has it: a reissue's when the copy is a reissue. */
+  year?: number;
   playCount?: number;
   musicBrainzId?: string;
   /** OpenSubsonic: a list of ISRCs. Some servers send a single string. */

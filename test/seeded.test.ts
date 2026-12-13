@@ -743,15 +743,88 @@ test('library seeds are the library artists in its genres, by songs owned, not b
   const seeds = librarySeeds(
     spec,
     [
-      { name: 'Owned Blues', genre: 'Blues', tracks: 30 },
-      { name: 'Owned Rock', genre: 'Classic Rock', tracks: 50 },
-      { name: 'Owned Pop', genre: 'Pop', tracks: 90 },
-      { name: 'Few Songs', genre: 'Hard Rock', tracks: 2 },
-      { name: 'No Genre', genre: null, tracks: 80 },
+      { name: 'Owned Blues', genre: 'Blues', tracks: 30, earliestYear: 1966 },
+      { name: 'Owned Rock', genre: 'Classic Rock', tracks: 50, earliestYear: 1971 },
+      { name: 'Owned Pop', genre: 'Pop', tracks: 90, earliestYear: 1980 },
+      { name: 'Few Songs', genre: 'Hard Rock', tracks: 2, earliestYear: null },
+      { name: 'No Genre', genre: null, tracks: 80, earliestYear: 1975 },
     ],
     defaultVocabulary(),
   );
-  assert.deepEqual(seeds, ['Owned Rock', 'Owned Blues', 'Few Songs']);
+  // Each with the earliest year of its songs in the library, for the career rule.
+  assert.deepEqual(seeds, [
+    { name: 'Owned Rock', earliestYear: 1971 },
+    { name: 'Owned Blues', earliestYear: 1966 },
+    { name: 'Few Songs', earliestYear: null },
+  ]);
+});
+
+test('a library artist is a seed only when its career passes the rule', async () => {
+  const logs: string[] = [];
+  setLogSink((line) => logs.push(line));
+  const { dir, config, db } = seededSetup({ artists: ['Seed'], library: true, startedBy: 2000 });
+  try {
+    const songs: WorldSong[] = [
+      ...SEED_SONGS,
+      ...Array.from({ length: 12 }, (_, n) => ({
+        id: 101 + n,
+        artist: 'Modern Band',
+        year: 2009 + n,
+        tag: 'blues',
+      })),
+      { id: 121, artist: 'Modern Friend', year: 2014, tag: 'blues' },
+      ...Array.from({ length: 12 }, (_, n) => ({
+        id: 131 + n,
+        artist: 'Old Lib',
+        year: 1966 + n,
+        tag: 'blues',
+      })),
+      { id: 151, artist: 'Old Friend', year: 1974, tag: 'blues' },
+    ];
+    const { services, calls } = seededWorld(songs, {
+      ...SEED_ARTISTS,
+      'Modern Band': { id: 9100, related: ['Modern Friend'], radio: [121], albums: [2008] },
+      'Modern Friend': { id: 9200, related: [], albums: [2012] },
+      'Old Lib': { id: 9300, related: [], radio: [151], albums: [1965] },
+      'Old Friend': { id: 9400 },
+    });
+    // What the last refresh found in the library: Modern Band only with songs from 2009 on
+    // (the library's own years cannot settle it), Old Lib with one from 1966.
+    db.prepare('INSERT INTO mb_cache (key, value, checked_at) VALUES (?, ?, ?)').run(
+      'seeded-library:pl-roots',
+      JSON.stringify([
+        { name: 'Modern Band', earliestYear: 2009 },
+        { name: 'Old Lib', earliestYear: 1966 },
+      ]),
+      Date.now(),
+    );
+    await replenish({ db, config, services }, { budget: 10_000 });
+    const artists = new Set(bankEntries(db).map((entry) => entry.candidate.artist));
+    // Not used as a seed: only its career is looked up (the artist search and its albums);
+    // no lane asks after it, and none of its songs or its circle's are banked.
+    assert.deepEqual(
+      calls.filter((line) => line.endsWith(' Modern Band')),
+      ['searchArtist Modern Band', 'artistAlbums Modern Band'],
+    );
+    assert.ok(!artists.has('Modern Band'));
+    assert.ok(!artists.has('Modern Friend'));
+    assert.ok(logs.some((line) => line.includes('Modern Band') && line.includes('2008')));
+    // An old library artist is a seed, settled by the library's year with no lookup.
+    assert.ok(artists.has('Old Friend'));
+    assert.ok(artists.has('Old Lib'), 'its deep cuts');
+    assert.ok(!calls.includes('artistAlbums Old Lib'));
+    // The album lookup is kept for good: a second run asks nothing again.
+    calls.length = 0;
+    db.exec("DELETE FROM mb_cache WHERE key LIKE 'bank-lane:%'");
+    await replenish({ db, config, services }, { budget: 10_000 });
+    assert.deepEqual(
+      calls.filter((line) => line.endsWith(' Modern Band')),
+      [],
+    );
+  } finally {
+    setLogSink(() => undefined);
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('a seeded playlist needs the bank and cannot be shared', () => {

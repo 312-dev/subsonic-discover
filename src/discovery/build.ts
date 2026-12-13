@@ -106,10 +106,11 @@ export type GenrePlaylistSpec = (
 
 /**
  * A seeded playlist's settings ("seeded" in the config): its bank lanes start from `artists`
- * (and, with `library`, the library's artists in its genres) instead of the listener's
- * taste; it is filled only from what those lanes banked for it, shuffled by the week instead
- * of ranked by taste; an artist whose first release is after `startedBy` is not banked for it
- * (the seeds exempt); and no style area takes more than `styleCap` of a build.
+ * (and, with `library`, the library's artists in its genres whose careers pass the rule
+ * below) instead of the listener's taste; it is filled only from what those lanes banked for
+ * it, shuffled by the week instead of ranked by taste; an artist whose first release is after
+ * `startedBy` is not banked for it (the named `artists` exempt); and no style area takes more
+ * than `styleCap` of a build.
  */
 export interface SeededSettings {
   artists: string[];
