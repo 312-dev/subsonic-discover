@@ -10,11 +10,16 @@
  * found missing; its target is `DEPTH_TARGET` (3) artists per place. The library is not read
  * here, so an owned candidate counts until the next refresh removes it.
  *
- * The emptiest bucket against its target is worked first, one lane step at a time, until
- * every bucket meets its target, the request budget (SD_BANK_BUDGET, counted over Deezer,
- * MusicBrainz, ListenBrainz and iTunes) is spent, or no lane has anything left for the
- * buckets still short. The budget is checked between lane steps and between preview lookups,
- * so a run can pass it by the requests of one step. Lanes, in the order a bucket tries them:
+ * The run goes in rounds: each round gives every bucket under its target one lane step, the
+ * emptiest against its target first, so one bucket cannot spend the budget while others wait,
+ * and a bucket at its target draws no more steps. It ends when every bucket meets its target,
+ * the request budget (SD_BANK_BUDGET, counted over Deezer, MusicBrainz, ListenBrainz and
+ * iTunes) is spent, or no lane has anything left for the buckets still short. The budget is
+ * checked between lane steps and between preview lookups, so a run can pass it by the
+ * requests of one step. A lane step banks whatever fits any playlist, so a step for one bucket
+ * can fill others; a lane whose last `STALL_STEPS` steps for a bucket banked songs and none of
+ * them for that bucket is set aside for it until the next run, and the bucket tries its next
+ * lane. Lanes, in the order a bucket tries them:
  *
  *   era-playlists  Deezer playlists titled for a decade and the genre ("70s hard rock"),
  *                  read for each decade the era covers: the lane that aims at an era.
@@ -104,9 +109,43 @@ const SCORE_BATCH = 300;
 const LOCK = 'refresh';
 const LOCK_TTL_MS = 2 * 60 * 1000;
 
+/** Lane steps in a row that add nothing to the bucket before that lane is set aside for it. */
+export const STALL_STEPS = 3;
+
 type GenreSpec = Extract<GenrePlaylistSpec, { kind: 'genre' }>;
 export type Lane = 'era-playlists' | 'one-step-out' | 'genre-radio' | 'ai-propose';
 const LANES: Lane[] = ['era-playlists', 'one-step-out', 'genre-radio', 'ai-propose'];
+
+/** The lanes a bucket tries, in order. */
+function lanesFor(config: Config): Lane[] {
+  void config;
+  return LANES;
+}
+
+const SERVICES = ['deezer', 'musicbrainz', 'listenbrainz', 'itunes'] as const;
+type Service = (typeof SERVICES)[number];
+
+/** One lane's totals over a run. */
+export interface LaneStats {
+  steps: number;
+  tracks: number;
+  banked: number;
+  /** Outside requests, all services together, and per service. */
+  requests: number;
+  byService: Record<Service, number>;
+  ms: number;
+}
+
+function emptyLaneStats(): LaneStats {
+  return {
+    steps: 0,
+    tracks: 0,
+    banked: 0,
+    requests: 0,
+    byService: { deezer: 0, musicbrainz: 0, listenbrainz: 0, itunes: 0 },
+    ms: 0,
+  };
+}
 
 /** One bucket's stock, for status and the cycle stats. */
 export interface BankBucket extends BucketStock {
@@ -123,10 +162,7 @@ export interface ReplenishStats {
   stoppedBy: 'targets met' | 'budget' | 'lanes spent';
   buckets: Array<{ playlist: string; era: string; target: number; before: number; after: number }>;
   /** Per lane: steps run, tracks found, candidates banked, outside requests and time. */
-  lanes: Record<
-    string,
-    { steps: number; tracks: number; banked: number; requests: number; ms: number }
-  >;
+  lanes: Record<string, LaneStats>;
   previews: { found: number; missed: number };
   scored: number;
   /** The AI proposer: artists proposed, and those that a lane could verify and bank. */
@@ -482,58 +518,89 @@ export async function replenish(
     return out;
   };
 
-  // Work the emptiest bucket first, one lane step at a time.
-  const spent = new Set<string>();
-  for (;;) {
-    options.signal?.throwIfAborted();
-    if (used() >= options.budget) {
-      stats.stoppedBy = 'budget';
-      break;
-    }
-    const stock = bankStock(db, config);
-    const short = stock
+  // Rounds: each round gives every bucket under target one lane step, the emptiest against
+  // its target first, so no bucket can spend the whole budget while others wait. A lane whose
+  // last `STALL_STEPS` steps for a bucket each banked songs and none of them raised that
+  // bucket's stock (they all landed in other buckets) is set aside for it until the next run,
+  // and the bucket moves on to its next lane. A step that found nothing does not count: the
+  // lane's next step (another decade, another seed) may still find something.
+  const setAside = new Map<string, Set<Lane>>();
+  const stalls = new Map<string, number>();
+  const keyOf = (row: Pick<BankBucket, 'playlistId' | 'era'>) => `${row.playlistId}|${row.era}`;
+  const stockOf = (key: string) =>
+    bankStock(db, config).find((row) => keyOf(row) === key)?.artists ?? 0;
+  const lanes = lanesFor(config);
+  rounds: for (;;) {
+    const round = bankStock(db, config)
       .filter(
         (row) =>
-          row.target > 0 && row.artists < row.target && !spent.has(`${row.playlistId}|${row.era}`),
+          row.target > 0 &&
+          row.artists < row.target &&
+          (setAside.get(keyOf(row))?.size ?? 0) < lanes.length,
       )
       .sort((a, b) => a.artists / a.target - b.artists / b.target);
-    const next = short[0];
-    if (!next) {
-      stats.stoppedBy = stock.some((row) => row.artists < row.target)
+    if (round.length === 0) {
+      stats.stoppedBy = bankStock(db, config).some((row) => row.artists < row.target)
         ? 'lanes spent'
         : 'targets met';
       break;
     }
-    const spec = specs.find((entry) => entry.id === next.playlistId) as GenreSpec;
-    const era =
-      (spec.eras ?? []).find((entry) => eraLabel(entry) === next.era) ??
-      (next.era === 'rest' || next.era === 'all' ? null : null);
-    const bucket: Bucket = { spec, era, label: next.era };
-    let ran = false;
-    for (const lane of LANES) {
-      const t0 = now();
-      const r0 = used();
-      const sizeBefore = bankEntries(db).length;
-      const tracksBefore = stats.previews.found + stats.previews.missed;
-      if (await step(bucket, lane)) {
-        const entry = (stats.lanes[lane] ??= {
-          steps: 0,
-          tracks: 0,
-          banked: 0,
-          requests: 0,
-          ms: 0,
-        });
+    for (const next of round) {
+      options.signal?.throwIfAborted();
+      if (used() >= options.budget) {
+        stats.stoppedBy = 'budget';
+        break rounds;
+      }
+      const key = keyOf(next);
+      const stockBefore = stockOf(key);
+      if (stockBefore >= next.target) {
+        continue;
+      }
+      const spec = specs.find((entry) => entry.id === next.playlistId) as GenreSpec;
+      const era = (spec.eras ?? []).find((entry) => eraLabel(entry) === next.era) ?? null;
+      const bucket: Bucket = { spec, era, label: next.era };
+      const aside = setAside.get(key) ?? new Set<Lane>();
+      setAside.set(key, aside);
+      for (const lane of lanes) {
+        if (aside.has(lane)) {
+          continue;
+        }
+        const t0 = now();
+        const r0 = counters();
+        const sizeBefore = bankEntries(db).length;
+        const tracksBefore = stats.previews.found + stats.previews.missed;
+        if (!(await step(bucket, lane))) {
+          aside.add(lane);
+          continue;
+        }
+        const entry = (stats.lanes[lane] ??= emptyLaneStats());
+        const banked = bankEntries(db).length - sizeBefore;
         entry.steps += 1;
-        entry.banked += bankEntries(db).length - sizeBefore;
+        entry.banked += banked;
         entry.tracks += stats.previews.found + stats.previews.missed - tracksBefore;
-        entry.requests += used() - r0;
+        const r1 = counters();
+        for (const service of SERVICES) {
+          entry.byService[service] += r1[service] - r0[service];
+          entry.requests += r1[service] - r0[service];
+        }
         entry.ms += now() - t0;
-        ran = true;
+        const stall = `${key}|${lane}`;
+        if (stockOf(key) > stockBefore) {
+          stalls.delete(stall);
+        } else if (banked > 0) {
+          const count = (stalls.get(stall) ?? 0) + 1;
+          stalls.set(stall, count);
+          if (count >= STALL_STEPS) {
+            aside.add(lane);
+            log.info('lane set aside for a bucket: steps added nothing to it', {
+              bucket: `${spec.name} ${next.era}`,
+              lane,
+              steps: count,
+            });
+          }
+        }
         break;
       }
-    }
-    if (!ran) {
-      spent.add(`${next.playlistId}|${next.era}`);
     }
   }
 

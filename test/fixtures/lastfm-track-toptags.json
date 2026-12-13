@@ -1,0 +1,42 @@
+{
+  "toptags": {
+    "tag": [
+      {
+        "name": "indie rock",
+        "count": 100
+      },
+      {
+        "name": "folk rock",
+        "count": 64
+      },
+      {
+        "name": "Alt-country",
+        "count": 3
+      },
+      {
+        "name": "rock",
+        "count": 3
+      },
+      {
+        "name": "genius",
+        "count": 1
+      },
+      {
+        "name": "americana",
+        "count": 1
+      },
+      {
+        "name": "indie",
+        "count": 1
+      },
+      {
+        "name": "noise rock",
+        "count": 1
+      }
+    ],
+    "@attr": {
+      "artist": "Big Thief",
+      "track": "Not"
+    }
+  }
+}

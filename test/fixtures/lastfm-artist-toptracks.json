@@ -1,0 +1,57 @@
+{
+  "toptracks": {
+    "track": [
+      {
+        "name": "Velvet Ring - 2023 Remaster",
+        "playcount": "9996148",
+        "listeners": "781582",
+        "mbid": "184f97c1-a1f1-4fc5-bbca-74bb9e30cde5",
+        "url": "https://www.last.fm/music/Big+Thief/_/Velvet+Ring+-+2023+Remaster",
+        "artist": {
+          "name": "Big Thief",
+          "mbid": "9f81247f-7f57-42f3-a8ba-75bef554e591"
+        }
+      },
+      {
+        "name": "Vampire Empire",
+        "playcount": "12388112",
+        "listeners": "763254",
+        "mbid": "247a67ea-1b26-46b6-b9f3-f9a9d9170e5f",
+        "url": "https://www.last.fm/music/Big+Thief/_/Vampire+Empire",
+        "artist": {
+          "name": "Big Thief",
+          "mbid": "9f81247f-7f57-42f3-a8ba-75bef554e591"
+        }
+      },
+      {
+        "name": "Simulation Swarm",
+        "playcount": "12342026",
+        "listeners": "715462",
+        "mbid": "092ac058-b97f-4a2e-8833-c5b8b24879df",
+        "url": "https://www.last.fm/music/Big+Thief/_/Simulation+Swarm",
+        "artist": {
+          "name": "Big Thief",
+          "mbid": "9f81247f-7f57-42f3-a8ba-75bef554e591"
+        }
+      },
+      {
+        "name": "Paul",
+        "playcount": "6100708",
+        "listeners": "514637",
+        "mbid": "16bf2ea3-012c-4c73-a04d-ef3cf0ac4009",
+        "url": "https://www.last.fm/music/Big+Thief/_/Paul",
+        "artist": {
+          "name": "Big Thief",
+          "mbid": "9f81247f-7f57-42f3-a8ba-75bef554e591"
+        }
+      }
+    ],
+    "@attr": {
+      "artist": "Big Thief",
+      "page": "1",
+      "perPage": "4",
+      "totalPages": "912",
+      "total": "3645"
+    }
+  }
+}

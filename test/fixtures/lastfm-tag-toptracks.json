@@ -1,0 +1,53 @@
+{
+  "tracks": {
+    "track": [
+      {
+        "name": "500 Miles",
+        "duration": "162",
+        "mbid": "061a8f78-5e63-353c-8c61-12b7f97a64bf",
+        "url": "https://www.last.fm/music/Peter,+Paul+&+Mary/_/500+Miles",
+        "artist": {
+          "name": "Peter, Paul & Mary",
+          "mbid": null
+        }
+      },
+      {
+        "name": "Fourth of July",
+        "duration": "279",
+        "mbid": "009e85c7-8dfb-405e-b852-061ca4612104",
+        "url": "https://www.last.fm/music/Sufjan+Stevens/_/Fourth+of+July",
+        "artist": {
+          "name": "Sufjan Stevens",
+          "mbid": "01d3c51b-9b98-418a-8d8e-37f6fab59d8c"
+        }
+      },
+      {
+        "name": "Riptide",
+        "duration": "204",
+        "mbid": "003196a1-f6ab-4fe8-9683-b970d163cfa4",
+        "url": "https://www.last.fm/music/Vance+Joy/_/Riptide",
+        "artist": {
+          "name": "Vance Joy",
+          "mbid": "df36f6db-5987-46ed-9d02-0cf36ed4e060"
+        }
+      },
+      {
+        "name": "In the Aeroplane Over the Sea",
+        "duration": "206",
+        "mbid": "010fb1b0-3f64-4023-8674-ca82cff48ce8",
+        "url": "https://www.last.fm/music/Neutral+Milk+Hotel/_/In+the+Aeroplane+Over+the+Sea",
+        "artist": {
+          "name": "Neutral Milk Hotel",
+          "mbid": "a506f761-2c22-4b2f-8a94-bd748c2c8f75"
+        }
+      }
+    ],
+    "@attr": {
+      "tag": "folk",
+      "page": "1",
+      "perPage": "4",
+      "totalPages": "85",
+      "total": "337"
+    }
+  }
+}

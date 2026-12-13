@@ -1,0 +1,39 @@
+{
+  "similarartists": {
+    "artist": [
+      {
+        "name": "Billy Bragg & Wilco",
+        "mbid": null,
+        "match": "1",
+        "url": "https://www.last.fm/music/Billy+Bragg+&+Wilco"
+      },
+      {
+        "name": "Jeff Tweedy",
+        "mbid": "63287966-6021-474a-ba76-edc37a5f1b7c",
+        "match": "0.905225",
+        "url": "https://www.last.fm/music/Jeff+Tweedy"
+      },
+      {
+        "name": "Uncle Tupelo",
+        "mbid": "95c043f1-0bdd-403a-b714-663908d7e4fc",
+        "match": "0.682949",
+        "url": "https://www.last.fm/music/Uncle+Tupelo"
+      },
+      {
+        "name": "Loose Fur",
+        "mbid": "09d717db-5428-472b-ac6e-3c0600c8c753",
+        "match": "0.585837",
+        "url": "https://www.last.fm/music/Loose+Fur"
+      },
+      {
+        "name": "Golden Smog",
+        "mbid": "974b1bfe-dc7a-419a-94f4-f387a193e273",
+        "match": "0.537768",
+        "url": "https://www.last.fm/music/Golden+Smog"
+      }
+    ],
+    "@attr": {
+      "artist": "Wilco"
+    }
+  }
+}

@@ -33,7 +33,12 @@ interface Song {
   tag: string;
 }
 
-function world(songs: Song[], playlists: Record<string, number[]>, artists: string[] = []) {
+function world(
+  songs: Song[],
+  playlists: Record<string, number[]>,
+  artists: string[] = [],
+  related: Record<number, number[]> = {},
+) {
   const calls: string[] = [];
   const count = { deezer: 0, mb: 0, lb: 0, itunes: 0 };
   const dz = (song: Song): DeezerTrack => ({
@@ -73,9 +78,13 @@ function world(songs: Song[], playlists: Record<string, number[]>, artists: stri
         return songs.filter((song) => song.id * 10 === id).map(dz);
       },
       artistRadio: async () => [],
-      relatedArtists: async () => {
+      relatedArtists: async (id: number) => {
         count.deezer += 1;
-        return [];
+        return (related[id / 10] ?? []).map((song) => ({
+          id: song * 10,
+          name: (byId.get(song) as Song).artist,
+          nb_fan: 1,
+        }));
       },
     },
     mb: {
@@ -295,6 +304,110 @@ test('AI proposals are banked only when the catalogues confirm them, and the hit
     );
     assert.equal(stats.proposed?.verified, 1);
     assert.ok((stats.proposed?.artists ?? 0) >= 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/**
+ * A bucket whose lane never runs dry but never adds to its own stock: the Pop 2000-2019 era's
+ * one-step-out seeds on the artists banked for Pop in those years, and every artist it finds
+ * is a 2012 hard rock act (banked for the Hard Rock playlist, aimed at Pop), so each step
+ * leaves a fresh seed and the era stays empty.
+ */
+function stuckWorld(extraEnv: Record<string, string> = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'sd-replenish-'));
+  writeFileSync(
+    path.join(dir, 'config.json'),
+    JSON.stringify({
+      playlists: [
+        {
+          genre: 'Pop',
+          size: 2,
+          years: { from: 2000 },
+          eras: [
+            { from: 2000, to: 2019, share: 0.5 },
+            { from: 2020, share: 0.5 },
+          ],
+        },
+        { genre: 'Hard Rock', size: 2, years: { from: 2010 } },
+        { genre: 'Folk', size: 2 },
+      ],
+    }),
+  );
+  const config = loadConfig({
+    SD_DATA_DIR: dir,
+    SD_LISTENBRAINZ_USER: 'tester',
+    SD_LOG_LEVEL: 'error',
+    ...extraEnv,
+  });
+  const chain = Array.from({ length: 400 }, (_, index) => ({
+    id: 100 + index,
+    artist: `Chain ${index}`,
+    year: 2012,
+    tag: 'hard rock',
+  }));
+  const folk = [1, 2, 3].map((id) => ({ id, artist: `Folk ${id}`, year: 2022, tag: 'folk' }));
+  const related = Object.fromEntries(chain.map((song) => [song.id, [song.id + 1]]));
+  const { services } = world(
+    [...chain, ...folk],
+    { '2000s pop': [100], '2020s folk': [1, 2, 3] },
+    chain.map((song) => song.artist),
+    related,
+  );
+  return { dir, config, db: openDb(':memory:'), services };
+}
+
+test('a bucket that never fills does not keep the others from their turn', async () => {
+  const { dir, config, db, services } = stuckWorld();
+  try {
+    await replenish({ db, config, services }, { budget: 400 });
+    const folk = bankStock(db, config).find((row) => row.playlist === 'Discover: Folk');
+    assert.ok((folk?.artists ?? 0) > 0, 'the Folk playlist was never worked');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a lane that runs without filling its bucket gives way to the next, up to the proposer', async () => {
+  const { dir, config, db, services } = stuckWorld({
+    SD_AI_PROPOSE: 'on',
+    SD_AI_WEB_SEARCH: 'off',
+  });
+  try {
+    const asked: string[] = [];
+    const client: ReviewClient = {
+      messages: {
+        stream: (params) => {
+          asked.push(String(params.messages[0]?.content));
+          return {
+            finalMessage: async () =>
+              ({
+                id: 'msg',
+                type: 'message',
+                role: 'assistant',
+                model: 'claude-opus-5-5',
+                stop_reason: 'tool_use',
+                stop_sequence: null,
+                usage: { input_tokens: 1, output_tokens: 1 },
+                content: [
+                  {
+                    type: 'tool_use',
+                    id: 'toolu_1',
+                    name: 'submit_artists',
+                    input: { artists: [] },
+                  },
+                ],
+              }) as unknown as Anthropic.Message,
+          };
+        },
+      },
+    };
+    const stats = await replenish({ db, config, services, reviewClient: client }, { budget: 400 });
+    assert.ok(
+      asked.some((text) => text.includes('first released 2000-2019')),
+      `the proposer was never asked; lanes run: ${Object.keys(stats.lanes).join(', ')}`,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

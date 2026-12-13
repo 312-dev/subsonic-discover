@@ -1,0 +1,82 @@
+{
+  "similartracks": {
+    "track": [
+      {
+        "name": "Ashes of American Flags",
+        "playcount": 1992557,
+        "mbid": "90aba779-2007-3d8f-aaae-9ebdbfd8173e",
+        "match": 1.0,
+        "duration": 325,
+        "url": "https://www.last.fm/music/Wilco/_/Ashes+of+American+Flags",
+        "artist": {
+          "name": "Wilco",
+          "mbid": "9e53f84d-ef44-4c16-9677-5fd4d78cbd7d"
+        }
+      },
+      {
+        "name": "Kamera",
+        "playcount": 2510626,
+        "mbid": "71551106-3834-3f47-8953-2df03fef2a77",
+        "match": 0.979596,
+        "duration": 210,
+        "url": "https://www.last.fm/music/Wilco/_/Kamera",
+        "artist": {
+          "name": "Wilco",
+          "mbid": "9e53f84d-ef44-4c16-9677-5fd4d78cbd7d"
+        }
+      },
+      {
+        "name": "Random Rules",
+        "playcount": 2366270,
+        "mbid": "113201b8-1a0a-3aac-b676-c92f8fa34bbc",
+        "match": 0.278039,
+        "duration": 245,
+        "url": "https://www.last.fm/music/Silver+Jews/_/Random+Rules",
+        "artist": {
+          "name": "Silver Jews",
+          "mbid": "1bc2d696-c0e2-480d-87ed-17b2a82d7983"
+        }
+      },
+      {
+        "name": "Farewell Transmission",
+        "playcount": 2658446,
+        "mbid": "797ab302-7e38-3cff-b235-e913011560e6",
+        "match": 0.211564,
+        "duration": 421,
+        "url": "https://www.last.fm/music/Songs:+Ohia/_/Farewell+Transmission",
+        "artist": {
+          "name": "Songs: Ohia",
+          "mbid": "1305bd7e-27ef-4236-ae87-0a7d435234ca"
+        }
+      },
+      {
+        "name": "Carry the Zero",
+        "playcount": 3992573,
+        "mbid": "801474bb-feef-46ab-9fc3-64566e46d5d8",
+        "match": 0.20176,
+        "duration": 350,
+        "url": "https://www.last.fm/music/Built+to+Spill/_/Carry+the+Zero",
+        "artist": {
+          "name": "Built to Spill",
+          "mbid": "3ac482b8-1494-4071-a0e9-f192f9d2c2b0"
+        }
+      },
+      {
+        "name": "Range Life",
+        "playcount": 2944704,
+        "mbid": "2cf93d5c-5e41-48de-a415-b972cc42ad69",
+        "match": 0.192923,
+        "duration": 291,
+        "url": "https://www.last.fm/music/Pavement/_/Range+Life",
+        "artist": {
+          "name": "Pavement",
+          "mbid": "36bfa85f-737b-41db-a8fc-b8825850ffc3"
+        }
+      }
+    ],
+    "@attr": {
+      "artist": "Wilco",
+      "track": "Jesus, Etc."
+    }
+  }
+}

@@ -394,10 +394,15 @@ also runs each day at `SD_BANK_HOUR` when set, and at the start of a refresh tha
 genre playlists while a bucket is under target (`SD_BANK_BEFORE_REFRESH`). It takes the
 refresh lock, so it never runs beside a refresh, and is safe while the server serves.
 
-It works the bucket with the lowest stock against its target first, one lane step at a
-time, until every bucket meets its target, `SD_BANK_BUDGET` (1,500) outside requests are spent
-(a step that started finishes, so a run can pass the budget by one step), or the lanes have
-nothing left for the buckets still short. The lanes, in the order a bucket tries them:
+It works in rounds: each round gives every bucket under its target one lane step, the bucket
+with the lowest stock against its target first, so one bucket cannot spend the budget while
+the others wait, and a bucket that reaches its target draws no more steps. It stops when every
+bucket meets its target, `SD_BANK_BUDGET` (1,500) outside requests are spent (a step that
+started finishes, so a run can pass the budget by one step), or the lanes have nothing left
+for the buckets still short. A step banks whatever fits any playlist, so a step for one
+bucket can fill another; when a lane's last three steps for a bucket banked songs and none of
+them landed in that bucket, the lane is set aside for that bucket until the next run and the
+bucket tries its next lane. The lanes, in the order a bucket tries them:
 
 1. **Era playlists:** Deezer playlists titled for a decade the era covers and the genre ("70s
    hard rock", "2020s pop"): the lane that aims at an era.

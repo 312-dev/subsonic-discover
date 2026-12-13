@@ -1,0 +1,41 @@
+{
+  "toptags": {
+    "tag": [
+      {
+        "name": "indie rock",
+        "count": 100
+      },
+      {
+        "name": "indie folk",
+        "count": 74
+      },
+      {
+        "name": "folk",
+        "count": 43
+      },
+      {
+        "name": "folk rock",
+        "count": 37
+      },
+      {
+        "name": "indie",
+        "count": 15
+      },
+      {
+        "name": "americana",
+        "count": 10
+      },
+      {
+        "name": "acoustic",
+        "count": 8
+      },
+      {
+        "name": "female vocalists",
+        "count": 2
+      }
+    ],
+    "@attr": {
+      "artist": "Big Thief"
+    }
+  }
+}
