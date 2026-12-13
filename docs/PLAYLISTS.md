@@ -404,22 +404,34 @@ bucket can fill another; when a lane's last three steps for a bucket banked song
 them landed in that bucket, the lane is set aside for that bucket until the next run and the
 bucket tries its next lane. The lanes, in the order a bucket tries them:
 
-1. **Era playlists:** Deezer playlists titled for a decade the era covers and the genre ("70s
+1. **Last.fm** (with `SD_LASTFM_API_KEY`): tracks Last.fm finds similar to your most played
+   songs in the bucket's genres (in the era's years, for an era), then the top tracks of
+   artists similar to your top artists there, then of the top artists of the genres' tags
+   (your most common fine genres there, then the definition's plain tags), a page at a time.
+   Artists you have listened to (`SD_LASTFM_SKIP_KNOWN`) and songs with more than
+   `SD_LASTFM_MAX_PLAYCOUNT` (5,000,000) Last.fm plays are left out before anything is looked
+   up, so the lane leans to lesser-known music; each song left is found on Deezer with one
+   search, whose answer carries the ISRC. No Last.fm account or username is used. It costs
+   the fewest requests per banked song, so it runs first.
+2. **Era playlists:** Deezer playlists titled for a decade the era covers and the genre ("70s
    hard rock", "2020s pop"): the lane that aims at an era.
-2. **One step out:** artists Deezer relates to the artists related to the bucket's own
+3. **One step out:** artists Deezer relates to the artists related to the bucket's own
    (banked ones first, else your top artists in the genre), least-followed first, so the stock
    reaches past the genre's best-known names.
-3. **Genre radio:** Deezer radio of your top artists in the genre and their related artists
+4. **Genre radio:** Deezer radio of your top artists in the genre and their related artists
    new to you (the lane described under [Short weeks](#defining-playlists)).
-4. **AI proposals** (`SD_AI_PROPOSE`, off by default): Claude proposes artists for the bucket
+5. **AI proposals** (`SD_AI_PROPOSE`, off by default): Claude proposes artists for the bucket
    from the playlist's genres, era and brief, your taste profile (the AI scout's) and an
    exclusion list of artists already banked. A proposal is only a name: it is looked up on
    Deezer by exact name and its top tracks go through the same checks as every lane, so an
    invented artist or song is never banked. The run reports how many proposals it verified.
 
 Every track a lane finds is matched by its ISRC to a MusicBrainz recording credited to the
-same artist; that recording's ListenBrainz metadata gives the genre tags and first-release
-year. A track that cannot be matched, or that lands in no genre playlist's genres and years,
+same artist, which gives its first-release year. Its genre tags come from that recording's
+ListenBrainz metadata; with a Last.fm key they come instead from the recording's own
+MusicBrainz tags (returned by the same search) and the artist's Last.fm tags, counted only
+when they name a MusicBrainz genre (`genres/musicbrainz-genres.txt`), and ListenBrainz is not
+asked. On 24 songs from four genres the two gave the same genre for 22. A track that cannot be matched, or that lands in no genre playlist's genres and years,
 or is heard, blocked or offered before, is not banked. Before any lookup, a track Deezer
 lists is dropped when its title names a version ("Live", "Remastered") or the song is already
 banked, heard, blocked or offered; one-step-out also skips

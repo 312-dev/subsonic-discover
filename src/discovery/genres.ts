@@ -62,6 +62,41 @@ export interface UserGenres {
   fineTags: Map<string, string[]>;
   /** Per bucket: the user's most played recordings in it, by MBID, most played first. */
   recordingSeeds?: Map<string, string[]>;
+  /** The same recordings by artist, title and first-release year (null when unknown). */
+  songSeeds?: Map<string, SongSeed[]>;
+}
+
+/** One of the user's most played songs. */
+export interface SongSeed {
+  artist: string;
+  title: string;
+  year: number | null;
+}
+
+/** The user's top recordings grouped by bucket as songs, most played first. */
+export function songSeedsByGenre(
+  stats: LbRecordingStat[],
+  metadata: LbRecordingMetadata,
+  vocabulary?: Vocabulary,
+): Map<string, SongSeed[]> {
+  const out = new Map<string, SongSeed[]>();
+  for (const stat of [...stats].sort((a, b) => b.listen_count - a.listen_count)) {
+    const candidate = stat.recording_mbid
+      ? fromMetadata(stat.recording_mbid, metadata, 'seed')
+      : null;
+    const bucket = candidate ? candidateBucket(candidate, vocabulary) : null;
+    if (candidate && bucket) {
+      out.set(bucket, [
+        ...(out.get(bucket) ?? []),
+        {
+          artist: candidate.artist,
+          title: candidate.title,
+          year: candidate.firstReleaseYear ?? candidate.year,
+        },
+      ]);
+    }
+  }
+  return out;
 }
 
 /** The user's top recordings grouped by bucket, most played first. */
@@ -149,18 +184,17 @@ export async function userGenres(
       .join(', '),
   });
   let recordingSeeds = new Map<string, string[]>();
+  let songSeeds = new Map<string, SongSeed[]>();
   try {
     const stats = await ctx.lb.topRecordings(ctx.user, 'all_time', SEED_RECORDING_COUNT);
     const mbids = stats.map((stat) => stat.recording_mbid).filter((mbid): mbid is string => !!mbid);
-    recordingSeeds = recordingSeedsByGenre(
-      stats,
-      await ctx.lb.recordingMetadata(mbids),
-      ctx.vocabulary,
-    );
+    const metadata = await ctx.lb.recordingMetadata(mbids);
+    recordingSeeds = recordingSeedsByGenre(stats, metadata, ctx.vocabulary);
+    songSeeds = songSeedsByGenre(stats, metadata, ctx.vocabulary);
   } catch (error) {
     log.warn('top recordings for genre seeds failed', { error });
   }
-  return { ranked, seeds, fineTags, recordingSeeds };
+  return { ranked, seeds, fineTags, recordingSeeds, songSeeds };
 }
 
 /** Candidates for one bucket beyond what the merged sources hold. */

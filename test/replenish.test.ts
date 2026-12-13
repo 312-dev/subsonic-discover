@@ -14,6 +14,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { ReviewClient } from '../src/ai-review.ts';
 import { bankStock, decades, replenish, runReplenish } from '../src/bank/replenish.ts';
 import { bankAdd, bankEntries } from '../src/bank/store.ts';
+import { addLocalPlay } from '../src/sources/listen-index.ts';
 import type { Track } from '../src/catalog/types.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb, tryLock } from '../src/db.ts';
@@ -78,6 +79,14 @@ function world(
       track: async (id: string) => {
         call('track');
         return { ...dz(byId.get(Number(id)) as Song), isrc: `ISRC${id}` };
+      },
+      search: async (artist: string, title: string) => {
+        call('search');
+        const song = songs.find(
+          (entry) => entry.artist === artist && (entry.title ?? `song ${entry.id}`) === title,
+        );
+        // Deezer's search results carry the ISRC.
+        return song ? [{ ...dz(song), isrc: `ISRC${song.id}` }] : [];
       },
       searchArtist: async (name: string) => {
         call('searchArtist');
@@ -530,6 +539,80 @@ test('songs for a bucket already at its target are banked without a preview look
     assert.equal(bankEntries(db).length, 12);
     assert.equal(count.previews, 6);
     assert.equal(bankEntries(db).filter((entry) => entry.preview === null).length, 6);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the lastfm lane runs first, keeps unknown and lesser-known songs, and skips ListenBrainz', async () => {
+  const { dir, config: base, db } = setup();
+  try {
+    const config = {
+      ...base,
+      lastfm: { apiKey: 'test', skipKnown: true, maxPlaycount: 5_000_000 },
+    };
+    const seed: Song = { id: 50, artist: 'Loved', year: 2022, tag: 'pop', title: 'favourite' };
+    const songs: Song[] = [
+      seed,
+      { id: 51, artist: 'Loved', year: 2023, tag: 'pop', title: 'another' },
+      { id: 52, artist: 'Hitmaker', year: 2022, tag: 'pop', title: 'smash' },
+      { id: 53, artist: 'Small A', year: 2022, tag: 'pop', title: 'quiet one' },
+      { id: 54, artist: 'Small B', year: 2022, tag: 'pop', title: 'quiet two (Live)' },
+      { id: 55, artist: 'Small C', year: 2021, tag: 'pop', title: 'quiet three' },
+    ];
+    addLocalPlay(db, 'Loved', 'favourite');
+    const { services, count } = world(songs, {});
+    const lastfmCalls: string[] = [];
+    const lb = services.lb as unknown as Record<string, unknown>;
+    lb.topRecordings = async () => [
+      {
+        artist_name: 'Loved',
+        track_name: 'favourite',
+        recording_mbid: 'mbid-50',
+        release_name: null,
+        release_mbid: null,
+        caa_id: null,
+        caa_release_mbid: null,
+        listen_count: 40,
+      },
+    ];
+    const track = (song: Song, playcount: number | null) => ({
+      name: song.title as string,
+      artist: song.artist,
+      playcount,
+      listeners: null,
+      durationMs: null,
+    });
+    (services as { lastfm: unknown }).lastfm = {
+      requestCount: 0,
+      similarTracks: async (artist: string, title: string) => {
+        lastfmCalls.push(`similar ${artist} - ${title}`);
+        return [
+          track(songs[1] as Song, 1000),
+          track(songs[2] as Song, 9_000_000),
+          track(songs[3] as Song, 120_000),
+          track(songs[4] as Song, 50_000),
+          track(songs[5] as Song, null),
+        ];
+      },
+      similarArtists: async () => [],
+      tagTopArtists: async () => [],
+      artistTopTracks: async () => [],
+      artistTopTags: async () => [{ name: 'pop', count: 100 }],
+    };
+    const lbBefore = () => count.lb;
+    const stats = await replenish({ db, config, services }, { budget: 10_000 });
+    assert.equal(Object.keys(stats.lanes)[0], 'lastfm');
+    assert.equal(lastfmCalls[0], 'similar Loved - favourite');
+    assert.deepEqual(
+      bankEntries(db)
+        .map((entry) => entry.candidate.artist)
+        .sort(),
+      ['Small A', 'Small C'],
+    );
+    assert.equal(stats.lanes.lastfm?.banked, 2);
+    // ListenBrainz was asked once, for the listener's own top songs, never for the finds.
+    assert.equal(lbBefore(), 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

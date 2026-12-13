@@ -9,8 +9,9 @@
  * ISRC is read from Deezer, matched to a MusicBrainz recording of the same artist (one search
  * per 40 ISRCs; see `enrichDeezerTracks`), and
  * the recording's ListenBrainz metadata gives its genre tags and first-release year, like any
- * other candidate. A track whose ISRC finds no recording is left out: its genre and year
- * cannot be told.
+ * other candidate (the bank, with a Last.fm key, takes them from the MusicBrainz search and
+ * Last.fm instead: see `artistTags`). A track whose ISRC finds no recording is left out: its
+ * genre and year cannot be told.
  *
  * Measured on 2026-12-12 with public stand-in seeds (three artists per genre, seven genres):
  * 89 percent of the tracks' ISRCs found a recording; of the artist radio tracks 46 to 95
@@ -23,20 +24,20 @@ import type { LbRecordingMetadata } from '../sources/listenbrainz-types.ts';
 import type { DeezerClient, DeezerTrack } from '../preview/deezer.ts';
 import { fromMetadata, type Candidate } from './candidates.ts';
 import type { MbIsrcRecording } from '../sources/musicbrainz.ts';
+import { lastfmTagScopes } from './lastfm-tags.ts';
 import { matchKey, normalizeName } from './normalize.ts';
+import type { LastfmTag } from '../sources/lastfm.ts';
 
 export const GENRE_SEEDS = 5;
 export const RADIO_TRACKS = 20;
 export const RELATED_ARTISTS = 8;
 export const TRACKS_PER_RELATED = 3;
 
-export interface DeezerGenreInput {
+export interface DeezerGenreInput extends DeezerEnrichment {
   deezer: Pick<
     DeezerClient,
     'searchArtist' | 'artistRadio' | 'relatedArtists' | 'artistTop' | 'track'
   >;
-  recordingsByIsrc: (isrcs: string[]) => Promise<Map<string, MbIsrcRecording[]>>;
-  recordingMetadata: (mbids: string[]) => Promise<LbRecordingMetadata>;
   /** The user's top artists in the genre, most played first. */
   seeds: string[];
   /** Whether the user knows an artist (has listens, owns it). */
@@ -81,6 +82,13 @@ export interface DeezerEnrichment {
    * title): a track it rejects costs no request. Without it every track is looked up.
    */
   worth?: (track: DeezerTrack) => boolean;
+  /**
+   * An artist's Last.fm tags. With it, ListenBrainz is not asked: a candidate is built from
+   * the MusicBrainz search that matched its ISRC (title, credit, first-release date, length
+   * and the recording's own tags) and genre-tagged from those recording tags and these artist
+   * tags (lastfm-tags.ts).
+   */
+  artistTags?: (artist: string) => Promise<LastfmTag[]>;
 }
 
 /**
@@ -108,6 +116,7 @@ export async function enrichDeezerTracks(
   const found = await input.recordingsByIsrc([...new Set(isrcs.values())]);
   const lead = (name: string) => matchKey(name, '').split('|')[0] ?? '';
   const chosen = new Map<number, string>();
+  const records = new Map<number, MbIsrcRecording>();
   for (const track of tracks) {
     const isrc = isrcs.get(track.id);
     const recording = (isrc ? (found.get(isrc) ?? []) : []).find(
@@ -115,7 +124,11 @@ export async function enrichDeezerTracks(
     );
     if (recording) {
       chosen.set(track.id, recording.mbid);
+      records.set(track.id, recording);
     }
+  }
+  if (input.artistTags) {
+    return fromSearch(tracks, records, isrcs, input.artistTags, source);
   }
   const wanted = [...new Set(chosen.values())];
   const metadata = wanted.length > 0 ? await input.recordingMetadata(wanted) : {};
@@ -134,6 +147,44 @@ export async function enrichDeezerTracks(
         ],
       });
     }
+  }
+  return out;
+}
+
+/** Candidates from the MusicBrainz ISRC search and Last.fm artist tags (see `artistTags`). */
+async function fromSearch(
+  tracks: DeezerTrack[],
+  records: Map<number, MbIsrcRecording>,
+  isrcs: Map<number, string>,
+  artistTags: (artist: string) => Promise<LastfmTag[]>,
+  source: string,
+): Promise<Candidate[]> {
+  const out: Candidate[] = [];
+  for (const track of tracks) {
+    const recording = records.get(track.id);
+    if (!recording) {
+      continue;
+    }
+    const first = Number(recording.firstReleaseDate.slice(0, 4)) || null;
+    const artist = recording.credit || (track.artist?.name ?? '');
+    const tags = lastfmTagScopes(
+      (recording.tags ?? []).map((tag) => ({ name: tag.name, count: tag.count })),
+      await artistTags(track.artist?.name ?? artist),
+    );
+    out.push({
+      artist,
+      title: recording.title ?? track.title,
+      album: track.album?.title ?? null,
+      recordingMbid: recording.mbid,
+      isrcs: [...new Set([isrcs.get(track.id) as string, ...(recording.isrcs ?? [])])],
+      // The Deezer link lets the preview be found exactly when the Deezer fallback is on.
+      urlRels: [{ type: 'deezer', url: track.link ?? `https://www.deezer.com/track/${track.id}` }],
+      tags,
+      year: first,
+      firstReleaseYear: first,
+      lengthMs: recording.lengthMs ?? null,
+      source,
+    });
   }
   return out;
 }

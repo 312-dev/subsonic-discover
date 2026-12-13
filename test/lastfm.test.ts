@@ -9,6 +9,8 @@ import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 
 import { redactUrl, setLogSink } from '../src/log.ts';
+import { candidateBucket } from '../src/discovery/candidates.ts';
+import { lastfmTagScopes } from '../src/discovery/lastfm-tags.ts';
 import { LastfmClient, LastfmError, redactKey } from '../src/sources/lastfm.ts';
 
 const KEY = 'k3y0000000000000000000000000test';
@@ -153,4 +155,18 @@ test('redaction removes an api_key value from URLs and text', () => {
   );
   assert.equal(redactKey(`key is ${KEY}`, KEY), 'key is ***');
   assert.equal(redactUrl(`/2.0/?api_key=${KEY}&method=x`), '/2.0/?api_key=***&method=x');
+});
+
+test('only tags that name a MusicBrainz genre become genre tags', () => {
+  const trackTags = JSON.parse(fixture('lastfm-track-toptags.json')).toptags.tag;
+  const artistTags = JSON.parse(fixture('lastfm-artist-toptags.json')).toptags.tag;
+  const scopes = lastfmTagScopes(trackTags, artistTags);
+  // "genius", "indie" and "female vocalists" are free text, and MusicBrainz names
+  // "Alt-country" "alternative country", so it does not count either.
+  assert.deepEqual(
+    scopes.recording?.map((tag) => tag.tag),
+    ['indie rock', 'folk rock', 'rock', 'americana', 'noise rock'],
+  );
+  assert.ok(!scopes.artist?.some((tag) => tag.tag === 'female vocalists'));
+  assert.equal(candidateBucket({ tags: scopes, year: 2022 }), 'Indie');
 });

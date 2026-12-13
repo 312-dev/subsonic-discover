@@ -54,11 +54,19 @@ export interface MbReleaseTrack {
   workMbids?: string[];
 }
 
-/** A recording found by ISRC: its first release date (may be empty) and artist credit. */
+/**
+ * A recording found by ISRC: its first release date (may be empty) and artist credit, and
+ * what the search also returns: its title, length, ISRCs and its own tags (free-form tags
+ * with vote counts; MusicBrainz genres are among them).
+ */
 export interface MbIsrcRecording {
   mbid: string;
   firstReleaseDate: string;
   credit: string;
+  title?: string;
+  lengthMs?: number | null;
+  isrcs?: string[];
+  tags?: Array<{ name: string; count: number }>;
 }
 
 /** A recording of a work, from a browse by work. */
@@ -333,7 +341,10 @@ export class MusicBrainzClient {
       let body: {
         recordings?: Array<{
           id: string;
+          title?: string;
+          length?: number | null;
           isrcs?: string[];
+          tags?: Array<{ name: string; count: number }>;
           'first-release-date'?: string;
           'artist-credit'?: Array<{ name: string; joinphrase?: string }>;
         }>;
@@ -354,6 +365,10 @@ export class MusicBrainzClient {
           credit: (recording['artist-credit'] ?? [])
             .map((part) => `${part.name}${part.joinphrase ?? ''}`)
             .join(''),
+          ...(recording.title ? { title: recording.title } : {}),
+          lengthMs: recording.length ?? null,
+          isrcs: recording.isrcs ?? [],
+          tags: recording.tags ?? [],
         };
         for (const isrc of recording.isrcs ?? []) {
           if (batch.includes(isrc)) {

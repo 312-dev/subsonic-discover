@@ -13,14 +13,21 @@
  * The run goes in rounds: each round gives every bucket under its target one lane step, the
  * emptiest against its target first, so one bucket cannot spend the budget while others wait,
  * and a bucket at its target draws no more steps. It ends when every bucket meets its target,
- * the request budget (SD_BANK_BUDGET, counted over Deezer, MusicBrainz, ListenBrainz and
- * iTunes) is spent, or no lane has anything left for the buckets still short. The budget is
+ * the request budget (SD_BANK_BUDGET, counted over Deezer, MusicBrainz, ListenBrainz, iTunes
+ * and Last.fm) is spent, or no lane has anything left for the buckets still short. The budget is
  * checked between lane steps and between preview lookups, so a run can pass it by the
  * requests of one step. A lane step banks whatever fits any playlist, so a step for one bucket
  * can fill others; a lane whose last `STALL_STEPS` steps for a bucket banked songs and none of
  * them for that bucket is set aside for it until the next run, and the bucket tries its next
  * lane. Lanes, in the order a bucket tries them:
  *
+ *   lastfm         with SD_LASTFM_API_KEY: Last.fm's similar tracks of the listener's top
+ *                  songs in the bucket's genres (and years, for an era), then the top tracks
+ *                  of artists similar to his top artists there, then of the top artists of
+ *                  the genres' tags. Artists he knows (SD_LASTFM_SKIP_KNOWN) and songs over
+ *                  SD_LASTFM_MAX_PLAYCOUNT plays are left out before anything is looked up;
+ *                  each song left is found on Deezer by one search, whose answer carries the
+ *                  ISRC. The cheapest lane per banked song, so it runs first.
  *   era-playlists  Deezer playlists titled for a decade and the genre ("70s hard rock"),
  *                  read for each decade the era covers: the lane that aims at an era.
  *   one-step-out   artists Deezer relates to the artists Deezer relates to the bucket's
@@ -32,15 +39,18 @@
  *                  (ai-propose.ts), each checked as the others are.
  *
  * Every track a lane finds goes through `enrichDeezerTracks`: an ISRC matched to a
- * MusicBrainz recording of the same artist gives its genre tags and first-release year, so
- * the genre rules can place it; a track that cannot be matched is never banked. Tracks that
- * cannot add stock (a version, a song already banked, heard, blocked or offered) are dropped
- * before any lookup. A candidate in the genres of any genre playlist is
- * banked (aimed at the bucket that asked), then its preview is looked up once, while a bucket
- * it lands in is under its target; past that it is banked without one. With SD_AI_REVIEW on, banked candidates without a fit for the
- * playlist their genre resolves to are scored in one review request (ai-review.ts), so the
- * build can pick by fit with no request of its own; with SD_AI_ENERGY_ORDER on, their energy
- * is rated too.
+ * MusicBrainz recording of the same artist gives its identity, first-release year and genre
+ * tags, so the genre rules can place it; a track that cannot be matched is never banked.
+ * Without Last.fm the tags come from ListenBrainz's recording metadata; with it they come
+ * from the recording's own MusicBrainz tags (in the same search) and the artist's Last.fm
+ * tags (remembered for `LANE_DAYS` days), and ListenBrainz is not asked. Tracks that cannot
+ * add stock (a version, a song already banked, heard, blocked or offered) are dropped before
+ * any lookup. A candidate in the genres of any genre playlist is banked (aimed at the bucket
+ * that asked), then its preview is looked up once, while a bucket it lands in is under its
+ * target; past that it is banked without one. With SD_AI_REVIEW on, banked candidates without
+ * a fit for the playlist their genre resolves to are scored in one review request
+ * (ai-review.ts), so the build can pick by fit with no request of its own; with
+ * SD_AI_ENERGY_ORDER on, their energy is rated too.
  *
  * Resumable: a lane step that ran is remembered in `mb_cache` for `LANE_DAYS` days and not
  * repeated, and what it found is banked as it goes, so a run cut short continues where it
@@ -91,6 +101,7 @@ import {
   tasteProfile,
   type Services,
 } from '../refresh.ts';
+import type { LastfmClient, LastfmTag, LastfmTrack } from '../sources/lastfm.ts';
 import { countedArtistNames, isHeard, loadHeard } from '../sources/listen-index.ts';
 import { bankAdd, bankEntries, bankSetPreview, type BankEntry } from './store.ts';
 
@@ -116,17 +127,30 @@ const LOCK_TTL_MS = 2 * 60 * 1000;
 export const STALL_STEPS = 3;
 
 type GenreSpec = Extract<GenrePlaylistSpec, { kind: 'genre' }>;
-export type Lane = 'era-playlists' | 'one-step-out' | 'genre-radio' | 'ai-propose';
-const LANES: Lane[] = ['era-playlists', 'one-step-out', 'genre-radio', 'ai-propose'];
+export type Lane = 'lastfm' | 'era-playlists' | 'one-step-out' | 'genre-radio' | 'ai-propose';
+const LANES: Lane[] = ['lastfm', 'era-playlists', 'one-step-out', 'genre-radio', 'ai-propose'];
 
-/** The lanes a bucket tries, in order. */
-function lanesFor(config: Config): Lane[] {
-  void config;
-  return LANES;
+/** The lanes a bucket tries, in order: `lastfm` only with a Last.fm key. */
+function lanesFor(services: Services): Lane[] {
+  return services.lastfm ? LANES : LANES.filter((lane) => lane !== 'lastfm');
 }
 
-const SERVICES = ['deezer', 'musicbrainz', 'listenbrainz', 'itunes'] as const;
-type Service = (typeof SERVICES)[number];
+/** Last.fm lane: song seeds, artist seeds and tags per bucket, and what each step reads. */
+const LASTFM_SONG_SEEDS = 25;
+const LASTFM_ARTIST_SEEDS = 15;
+const LASTFM_TAGS = 6;
+const LASTFM_TAG_PAGES = 3;
+const LASTFM_SIMILAR_TRACKS = 50;
+const LASTFM_SIMILAR_ARTISTS = 30;
+/** Artists followed from one similar-artists or tag answer, and top tracks read for each. */
+const LASTFM_ARTISTS_FOLLOWED = 8;
+const LASTFM_TOP_TRACKS = 4;
+/** Songs one step looks up on Deezer at most, and per artist. */
+const LASTFM_STEP_SONGS = 40;
+const LASTFM_PER_ARTIST = 2;
+
+const SERVICES = ['deezer', 'musicbrainz', 'listenbrainz', 'itunes', 'lastfm'] as const;
+export type Service = (typeof SERVICES)[number];
 
 /** One lane's totals over a run. */
 export interface LaneStats {
@@ -145,7 +169,7 @@ function emptyLaneStats(): LaneStats {
     tracks: 0,
     banked: 0,
     requests: 0,
-    byService: { deezer: 0, musicbrainz: 0, listenbrainz: 0, itunes: 0 },
+    byService: { deezer: 0, musicbrainz: 0, listenbrainz: 0, itunes: 0, lastfm: 0 },
     ms: 0,
   };
 }
@@ -160,7 +184,7 @@ export interface ReplenishStats {
   startedAt: number;
   durationMs: number;
   budget: number;
-  requests: { deezer: number; musicbrainz: number; listenbrainz: number; itunes: number };
+  requests: Record<Service, number>;
   /** Why it stopped: every bucket at target, the budget spent, or the lanes spent. */
   stoppedBy: 'targets met' | 'budget' | 'lanes spent';
   buckets: Array<{ playlist: string; era: string; target: number; before: number; after: number }>;
@@ -280,32 +304,24 @@ export async function replenish(
   const { db, config, services } = deps;
   const now = options.now ?? (() => Date.now());
   const startedAt = now();
-  const counters = () => ({
+  const counters = (): Record<Service, number> => ({
     deezer: services.deezer.requestCount,
     musicbrainz: services.mb.requestCount,
     listenbrainz: services.lb.requestCount,
     itunes: services.itunes.requestCount,
+    lastfm: services.lastfm?.requestCount ?? 0,
   });
   const start = counters();
   const used = () => {
     const current = counters();
-    return (
-      current.deezer -
-      start.deezer +
-      current.musicbrainz -
-      start.musicbrainz +
-      current.listenbrainz -
-      start.listenbrainz +
-      current.itunes -
-      start.itunes
-    );
+    return SERVICES.reduce((sum, service) => sum + current[service] - start[service], 0);
   };
   const specs = genreSpecs(config);
   const stats: ReplenishStats = {
     startedAt,
     durationMs: 0,
     budget: options.budget,
-    requests: { deezer: 0, musicbrainz: 0, listenbrainz: 0, itunes: 0 },
+    requests: { deezer: 0, musicbrainz: 0, listenbrainz: 0, itunes: 0, lastfm: 0 },
     stoppedBy: 'targets met',
     buckets: [],
     lanes: {},
@@ -338,6 +354,11 @@ export async function replenish(
     }
     return (genres?.seeds.get(genre) ?? []).map((seed) => seed.name);
   };
+  /** The listener's genres, read once a run (see `seedsOf`). */
+  const listenerGenres = async (genre: string): Promise<UserGenres | null> => {
+    await seedsOf(genre);
+    return genres;
+  };
   /**
    * Whether a track Deezer listed is worth a lookup: not a song already banked, heard, blocked
    * or offered before, and not a version ("Live", "Remastered") the playlists leave out.
@@ -359,12 +380,33 @@ export async function replenish(
       );
     };
   };
-  /** The enrichment for a lane step, its checks read as the bank stands now. */
+  /** An artist's Last.fm tags, remembered for `LANE_DAYS` days. */
+  const artistTags = async (name: string): Promise<LastfmTag[]> => {
+    const key = `lastfm-artist-tags:${normalizeName(name)}`;
+    const cached = readCache<LastfmTag[]>(db, key, LANE_DAYS, now());
+    if (cached) {
+      return cached;
+    }
+    try {
+      const tags = (await services.lastfm?.artistTopTags(name)) ?? [];
+      writeCache(db, key, tags, now());
+      return tags;
+    } catch (error) {
+      log.warn('Last.fm artist tags failed', { artist: name, error });
+      return [];
+    }
+  };
+  /**
+   * The enrichment for a lane step, its checks read as the bank stands now. With Last.fm,
+   * genre tags come from the MusicBrainz ISRC search and Last.fm artist tags, and ListenBrainz
+   * is not asked (deezer-genre.ts).
+   */
   const enrichNow = () => ({
     deezer: services.deezer,
     recordingsByIsrc: (isrcs: string[]) => services.mb.recordingsByIsrc(isrcs),
     recordingMetadata: (mbids: string[]) => services.lb.recordingMetadata(mbids),
     worth: worthNow(),
+    ...(services.lastfm ? { artistTags } : {}),
   });
   const done = (key: string) =>
     readCache<boolean>(db, `bank-lane:${key}`, LANE_DAYS, now()) === true;
@@ -436,6 +478,27 @@ export async function replenish(
     let tracks: DeezerTrack[] = [];
     let ran = false;
     let stepKey = '';
+    if (lane === 'lastfm') {
+      if (!services.lastfm) {
+        return false;
+      }
+      for (const item of await lastfmPlan(bucket, from, to)) {
+        if (done(item.key)) {
+          continue;
+        }
+        let found: LastfmTrack[] = [];
+        try {
+          found = await item.run();
+        } catch (error) {
+          log.warn('Last.fm lane step failed', { step: item.key, error });
+        }
+        mark(item.key);
+        const listed = await onDeezer(pickLastfm(found));
+        await intake(await enrichDeezerTracks(listed, enrichNow(), 'bank-lastfm'), lane, spec.id);
+        return true;
+      }
+      return false;
+    }
     if (lane === 'era-playlists') {
       for (const decade of decades(from, to)) {
         stepKey = `era-playlists:${decade} ${genreWords(genre)}`;
@@ -549,6 +612,126 @@ export async function replenish(
     return true;
   };
 
+  /**
+   * The Last.fm lane's steps for a bucket, in order, each remembered once it ran: similar
+   * tracks of the listener's top songs in the bucket's genres (in its years, for an era),
+   * then the top tracks of artists similar to his top artists in those genres, then of the
+   * top artists of the genres' tags (his most common fine genres there, then the genre
+   * definition's plain tags), a page at a time.
+   */
+  const lastfmPlan = async (
+    bucket: Bucket,
+    from: number | null,
+    to: number | null,
+  ): Promise<Array<{ key: string; run: () => Promise<LastfmTrack[]> }>> => {
+    const lastfm = services.lastfm as LastfmClient;
+    const { spec } = bucket;
+    const listener = await listenerGenres(spec.genres[0] as string);
+    const aimed = bucket.era !== null;
+    const songs = spec.genres
+      .flatMap((genre) => listener?.songSeeds?.get(genre) ?? [])
+      .filter((song) => !aimed || inEra(song.year, { from, to }))
+      .slice(0, LASTFM_SONG_SEEDS);
+    const artists = spec.genres
+      .flatMap((genre) => listener?.seeds.get(genre) ?? [])
+      .map((seed) => seed.name)
+      .slice(0, LASTFM_ARTIST_SEEDS);
+    const tags = [
+      ...new Set(
+        spec.genres.flatMap((genre) => [
+          ...(listener?.fineTags.get(genre) ?? []),
+          ...(config.vocabulary.byName(genre)?.tags ?? []).filter((tag) => !tag.startsWith('/')),
+        ]),
+      ),
+    ].slice(0, LASTFM_TAGS);
+    return [
+      ...songs.map((song) => ({
+        key: `lastfm:track:${matchKey(song.artist, song.title)}`,
+        run: () => lastfm.similarTracks(song.artist, song.title, LASTFM_SIMILAR_TRACKS),
+      })),
+      ...artists.map((name) => ({
+        key: `lastfm:artist:${normalizeName(name)}`,
+        run: async () =>
+          topTracksOf(
+            (await lastfm.similarArtists(name, LASTFM_SIMILAR_ARTISTS)).map((entry) => entry.name),
+          ),
+      })),
+      ...tags.flatMap((tag) =>
+        Array.from({ length: LASTFM_TAG_PAGES }, (_, index) => ({
+          key: `lastfm:tag:${tag}:${index + 1}`,
+          run: async () =>
+            topTracksOf((await lastfm.tagTopArtists(tag, index + 1)).map((entry) => entry.name)),
+        })),
+      ),
+    ];
+  };
+
+  /** Whether the Last.fm lane keeps an artist: not one he knows (SD_LASTFM_SKIP_KNOWN). */
+  const lastfmArtistOk = (name: string) => !config.lastfm.skipKnown || !isKnown(name);
+
+  /** The top tracks of the first artists in `names` the lane keeps and the bank lacks. */
+  const topTracksOf = async (names: string[]): Promise<LastfmTrack[]> => {
+    const banked = new Set(bankEntries(db).map((entry) => normalizeName(entry.candidate.artist)));
+    const follow = names
+      .filter((name) => lastfmArtistOk(name) && !banked.has(normalizeName(name)))
+      .slice(0, LASTFM_ARTISTS_FOLLOWED);
+    const out: LastfmTrack[] = [];
+    for (const name of follow) {
+      out.push(
+        ...(await (services.lastfm as LastfmClient).artistTopTracks(name, LASTFM_TOP_TRACKS)),
+      );
+    }
+    return out;
+  };
+
+  /**
+   * The Last.fm songs worth looking up: by an artist the lane keeps, not over
+   * SD_LASTFM_MAX_PLAYCOUNT plays, not a version, not already banked, heard, blocked or
+   * offered; at most `LASTFM_PER_ARTIST` per artist and `LASTFM_STEP_SONGS` in all.
+   */
+  const pickLastfm = (tracks: LastfmTrack[]): LastfmTrack[] => {
+    const worth = worthNow();
+    const max = config.lastfm.maxPlaycount;
+    const perArtist = new Map<string, number>();
+    const seen = new Set<string>();
+    const out: LastfmTrack[] = [];
+    for (const track of tracks) {
+      const key = matchKey(track.artist, track.name);
+      const artist = normalizeName(track.artist);
+      if (
+        seen.has(key) ||
+        (perArtist.get(artist) ?? 0) >= LASTFM_PER_ARTIST ||
+        !lastfmArtistOk(track.artist) ||
+        (max > 0 && (track.playcount ?? 0) > max) ||
+        !worth({ id: 0, title: track.name, artist: { id: 0, name: track.artist } })
+      ) {
+        continue;
+      }
+      seen.add(key);
+      perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1);
+      out.push(track);
+      if (out.length >= LASTFM_STEP_SONGS) {
+        break;
+      }
+    }
+    return out;
+  };
+
+  /** Each song's Deezer track (one search; the result carries the ISRC), when Deezer has it. */
+  const onDeezer = async (tracks: LastfmTrack[]): Promise<DeezerTrack[]> => {
+    const lead = (name: string) => matchKey(name, '').split('|')[0] ?? '';
+    const out: DeezerTrack[] = [];
+    for (const track of tracks) {
+      const hit = (await services.deezer.search(track.artist, track.name)).find(
+        (entry) => lead(entry.artist?.name ?? '') === lead(track.artist),
+      );
+      if (hit) {
+        out.push(hit);
+      }
+    }
+    return out;
+  };
+
   const oneStepOut = async (
     seed: string,
     known: (name: string) => boolean,
@@ -595,7 +778,7 @@ export async function replenish(
   const keyOf = (row: Pick<BankBucket, 'playlistId' | 'era'>) => `${row.playlistId}|${row.era}`;
   const stockOf = (key: string) =>
     bankStock(db, config).find((row) => keyOf(row) === key)?.artists ?? 0;
-  const lanes = lanesFor(config);
+  const lanes = lanesFor(services);
   rounds: for (;;) {
     const round = bankStock(db, config)
       .filter(
@@ -685,12 +868,9 @@ export async function replenish(
     after: row.artists,
   }));
   const current = counters();
-  stats.requests = {
-    deezer: current.deezer - start.deezer,
-    musicbrainz: current.musicbrainz - start.musicbrainz,
-    listenbrainz: current.listenbrainz - start.listenbrainz,
-    itunes: current.itunes - start.itunes,
-  };
+  for (const service of SERVICES) {
+    stats.requests[service] = current[service] - start[service];
+  }
   stats.durationMs = now() - startedAt;
   log.info('replenished', {
     stoppedBy: stats.stoppedBy,
