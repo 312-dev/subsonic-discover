@@ -438,8 +438,8 @@ Candy", 1973, came back as a recording first out in 2020), so a new song a genre
 take is then dated by its first release across the artist's recordings of the same title: one
 MusicBrainz search a song, remembered for 90 days. Live, demo, remix, instrumental, acoustic
 and session takes do not count, nor a recording whose length is more than 15% off. Songs
-banked before this dating are caught up at the start of each run, 200 at most, those with a
-preview first. A track's genre tags come from its ISRC recording's
+banked before this dating, and songs whose lookup failed (MusicBrainz busy), are caught up
+at the start of each run, 200 at most, those with a preview first. A track's genre tags come from its ISRC recording's
 ListenBrainz metadata; with a Last.fm key they come instead from the recording's own
 MusicBrainz tags (returned by the same search) and the artist's Last.fm tags, counted only
 when they name a MusicBrainz genre (`genres/musicbrainz-genres.txt`), and ListenBrainz is not

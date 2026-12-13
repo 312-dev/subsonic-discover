@@ -26,7 +26,10 @@ export const LENGTH_SLACK = 0.15;
 const OTHER_TAKE =
   /\b(live|demo|remix|re-mix|instrumental|acoustic|rehearsal|outtake|alternate|session|karaoke)\b/i;
 
-/** The lookups `datedByArtist` makes; replenish passes cached, timed ones. */
+/**
+ * The lookups `datedByArtist` makes; replenish passes cached, timed ones. `recordingsByIsrc`
+ * leaves out an ISRC whose search failed, and `artistRecordings` throws when it fails.
+ */
 export interface FirstReleaseLookups {
   recordingsByIsrc(isrcs: string[]): Promise<Map<string, MbIsrcRecording[]>>;
   artistRecordings(artistMbid: string, title: string): Promise<MbArtistRecording[]>;
@@ -79,12 +82,14 @@ function isrcEntry(candidate: Candidate, entries: MbIsrcRecording[]): MbIsrcReco
  * `firstReleaseYear` and `year` move earlier when an earlier recording is found, and a
  * candidate with no first-release year gains its ISRC recording's. The artist is found by the
  * candidate's first ISRC (40 a request); a candidate with none is left as it is. Returns the
- * candidates whose year moved.
+ * candidates whose year moved, and those settled: every lookup they needed was answered (a
+ * candidate with no ISRC, or no recording of its artist, needs none past the ISRC search).
+ * A candidate whose lookup failed is in neither, so a later run can ask again.
  */
 export async function datedByArtist(
   candidates: Candidate[],
   lookups: FirstReleaseLookups,
-): Promise<Candidate[]> {
+): Promise<{ moved: Candidate[]; settled: Candidate[] }> {
   const withIsrc = candidates.filter((candidate) => candidate.isrcs.length > 0);
   const found =
     withIsrc.length > 0
@@ -93,17 +98,30 @@ export async function datedByArtist(
         ])
       : new Map<string, MbIsrcRecording[]>();
   const moved: Candidate[] = [];
+  const settled = candidates.filter((candidate) => candidate.isrcs.length === 0);
   for (const candidate of withIsrc) {
-    const entry = isrcEntry(candidate, found.get(candidate.isrcs[0] as string) ?? []);
-    const artist = entry?.artistMbids?.[0];
-    if (!entry || !artist) {
+    const listed = found.get(candidate.isrcs[0] as string);
+    if (!listed) {
       continue;
     }
+    const entry = isrcEntry(candidate, listed);
+    const artist = entry?.artistMbids?.[0];
+    if (!entry || !artist) {
+      settled.push(candidate);
+      continue;
+    }
+    let recordings: MbArtistRecording[];
+    try {
+      recordings = await lookups.artistRecordings(artist, plainTitle(candidate.title));
+    } catch {
+      continue;
+    }
+    settled.push(candidate);
     const before = candidate.firstReleaseYear ?? null;
     const own = Number(entry.firstReleaseDate.slice(0, 4)) || null;
     const earliest = earliestYear(
       { title: candidate.title, lengthMs: candidate.lengthMs ?? entry.lengthMs ?? null },
-      await lookups.artistRecordings(artist, plainTitle(candidate.title)),
+      recordings,
     );
     const first = [before, own, earliest].filter((year): year is number => year !== null);
     if (first.length === 0) {
@@ -116,5 +134,5 @@ export async function datedByArtist(
       moved.push(candidate);
     }
   }
-  return moved;
+  return { moved, settled };
 }

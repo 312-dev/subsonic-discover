@@ -344,7 +344,8 @@ export class MusicBrainzClient {
    * date and artist credit, earliest first. An ISRC is not always unique on MusicBrainz: a
    * reissue, an edit or a wrongly entered audiobook chapter can carry another recording's
    * code, so the caller checks the credit. The search sheds load with 503 more often than
-   * lookups, so a request is tried up to three times.
+   * lookups, so a request is tried up to three times. An ISRC the search answered with no
+   * recording maps to an empty list; one whose request failed is left out of the map.
    */
   async recordingsByIsrc(isrcs: string[]): Promise<Map<string, MbIsrcRecording[]>> {
     const out = new Map<string, MbIsrcRecording[]>();
@@ -389,6 +390,13 @@ export class MusicBrainzClient {
         for (const isrc of recording.isrcs ?? []) {
           if (batch.includes(isrc)) {
             out.set(isrc, [...(out.get(isrc) ?? []), entry]);
+          }
+        }
+      }
+      if (body) {
+        for (const isrc of batch) {
+          if (!out.has(isrc)) {
+            out.set(isrc, []);
           }
         }
       }

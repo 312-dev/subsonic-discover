@@ -795,32 +795,26 @@ test("a song whose ISRC names a reissue's recording is banked by its first relea
   }
 });
 
-test(
-  'a song whose first-release lookup failed is dated again by a later run',
-  {
-    todo: 'reproduces the S. Carey case (cycle 15): a failed lookup still marks the song dated',
-  },
-  async () => {
-    const { dir, config, db } = setup();
-    try {
-      // As S. Carey's "In the Dirt": the ISRC's recording is the 2020 anniversary edition's,
-      // the artist's earliest recording of it is from 2010. MusicBrainz answers the first
-      // search for it with a 503 (the fill logged twelve such failures).
-      const songs = [{ id: 1, artist: 'Anniversary', year: 2020, tag: 'pop' }];
-      const { services } = world(songs, { '2020s pop': [1] }, [], {}, { 1: 2010 });
-      const mb = services.mb as unknown as {
-        artistRecordings: (artist: string, title: string) => Promise<unknown>;
-      };
-      const answer = mb.artistRecordings;
-      let failures = 1;
-      mb.artistRecordings = (artist, title) =>
-        failures-- > 0 ? Promise.reject(new Error('HTTP 503')) : answer(artist, title);
-      await replenish({ db, config, services }, { budget: 10_000 });
-      assert.equal(bankEntries(db)[0]?.candidate.firstReleaseYear, 2020);
-      await replenish({ db, config, services }, { budget: 10_000 });
-      assert.equal(bankEntries(db)[0]?.candidate.firstReleaseYear, 2010);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  },
-);
+test('a song whose first-release lookup failed is dated again by a later run', async () => {
+  const { dir, config, db } = setup();
+  try {
+    // The ISRC's recording is a 2020 anniversary edition's, the artist's earliest recording
+    // of the song is from 2010. MusicBrainz answers the first search for it with a 503 (a
+    // fill logs a dozen such failures).
+    const songs = [{ id: 1, artist: 'Anniversary', year: 2020, tag: 'pop' }];
+    const { services } = world(songs, { '2020s pop': [1] }, [], {}, { 1: 2010 });
+    const mb = services.mb as unknown as {
+      artistRecordings: (artist: string, title: string) => Promise<unknown>;
+    };
+    const answer = mb.artistRecordings;
+    let failures = 1;
+    mb.artistRecordings = (artist, title) =>
+      failures-- > 0 ? Promise.reject(new Error('HTTP 503')) : answer(artist, title);
+    await replenish({ db, config, services }, { budget: 10_000 });
+    assert.equal(bankEntries(db)[0]?.candidate.firstReleaseYear, 2020);
+    await replenish({ db, config, services }, { budget: 10_000 });
+    assert.equal(bankEntries(db)[0]?.candidate.firstReleaseYear, 2010);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

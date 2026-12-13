@@ -24,12 +24,18 @@ const fixture = JSON.parse(
 let server: Server;
 let api = '';
 const queries: string[] = [];
+/** Searches of this kind ("isrc:" or "arid:") are refused, as a failed request. */
+let refuse = '';
 
 before(async () => {
   // Answers the two searches from the recorded MusicBrainz responses.
   server = createServer((request, response) => {
     const query = new URL(request.url ?? '', 'http://x').searchParams.get('query') ?? '';
     queries.push(query);
+    if (refuse && query.startsWith(refuse)) {
+      response.writeHead(400).end('refused');
+      return;
+    }
     let body: unknown = { recordings: [] };
     const isrcs = /^isrc:\((.*)\)$/.exec(query)?.[1]?.split(' OR ');
     const artist = /^arid:(\S+) AND recording:"(.*)"$/.exec(query);
@@ -99,7 +105,7 @@ test("a song on a reissue's recording is dated by the artist's earliest recordin
   queries.length = 0;
   const mb = new MusicBrainzClient({ api, intervalMs: 1 });
   const candidates = banked();
-  const moved = await datedByArtist(candidates, mb);
+  const { moved, settled } = await datedByArtist(candidates, mb);
   const [rock, dancing, depression] = candidates;
   // The 1973 album recording, not the 2020 compilation's; its 1973 KSAN live take, first out
   // in 2017, and the demo are other takes and do not count.
@@ -113,6 +119,7 @@ test("a song on a reissue's recording is dated by the artist's earliest recordin
     moved.map((candidate) => candidate.artist),
     ['Montrose', 'Martha Reeves & the Vandellas'],
   );
+  assert.equal(settled.length, 3);
   // One ISRC search for all three, then one search per song.
   assert.equal(queries.filter((query) => query.startsWith('isrc:')).length, 1);
   assert.ok(
@@ -153,4 +160,19 @@ test('only the same take of the same song counts toward the first release', () =
   );
   // A length MusicBrainz does not know does not rule a recording out.
   assert.equal(earliestYear(song, [recording('Rock Candy', '1973', null)]), 1973);
+});
+
+test('a song whose lookup failed is not settled, so it can be asked again', async () => {
+  const mb = new MusicBrainzClient({ api, intervalMs: 1 });
+  try {
+    for (const kind of ['isrc:', 'arid:']) {
+      refuse = kind;
+      const candidates = banked();
+      const { moved, settled } = await datedByArtist(candidates, mb);
+      assert.deepEqual([moved.length, settled.length], [0, 0], kind);
+      assert.equal(candidates[0]?.firstReleaseYear, 2020);
+    }
+  } finally {
+    refuse = '';
+  }
 });

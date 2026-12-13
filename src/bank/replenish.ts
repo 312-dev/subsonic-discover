@@ -51,8 +51,8 @@
  * any lookup. A recording MusicBrainz files a reissue under carries the reissue's year, so a
  * new song a genre playlist could take is then dated by its first release across the artist's
  * recordings of it (first-release.ts, one search a song, remembered for
- * `ARTIST_RECORDINGS_DAYS` days); songs banked before that dating are caught up at the start
- * of a run, `REDATE_PER_RUN` at most. A candidate in the genres of any genre playlist is
+ * `ARTIST_RECORDINGS_DAYS` days); songs banked before that dating, and those whose lookup
+ * failed, are caught up at the start of a run, `REDATE_PER_RUN` at most. A candidate in the genres of any genre playlist is
  * banked (aimed at the bucket that asked), then its preview is looked up once, while a bucket
  * it lands in is under its target; past that it is banked without one. With SD_AI_REVIEW on, banked candidates without
  * a fit for the playlist their genre resolves to are scored in one review request
@@ -513,11 +513,17 @@ export async function replenish(
     const missing = [...new Set(isrcs.filter((isrc) => !isrcSeen.has(isrc)))];
     if (missing.length > 0) {
       const found = await timed('musicbrainz', () => services.mb.recordingsByIsrc(missing));
-      for (const isrc of missing) {
-        isrcSeen.set(isrc, found.get(isrc) ?? []);
+      // An ISRC whose search failed is not kept, so a later step asks again.
+      for (const [isrc, recordings] of found) {
+        isrcSeen.set(isrc, recordings);
       }
     }
-    return new Map(isrcs.map((isrc) => [isrc, isrcSeen.get(isrc) ?? []]));
+    return new Map(
+      isrcs.flatMap((isrc) => {
+        const recordings = isrcSeen.get(isrc);
+        return recordings ? [[isrc, recordings] as const] : [];
+      }),
+    );
   };
   /** An artist's recordings of a title, remembered for `ARTIST_RECORDINGS_DAYS` days. */
   const artistRecordings = async (artist: string, title: string) => {
@@ -532,22 +538,24 @@ export async function replenish(
       return found;
     } catch (error) {
       log.warn("an artist's recordings of a song could not be read", { artist, title, error });
-      return [];
+      throw error;
     }
   };
   /**
    * Dates candidates by their song's first release, not the reissue a recording may stand
-   * for (first-release.ts), and remembers that each was dated. Returns those whose year moved.
+   * for (first-release.ts), and remembers each one settled. One whose lookup failed is not
+   * remembered, so the catch-up at the start of a later run asks again. Returns those whose
+   * year moved.
    */
   const dateFirstReleases = async (candidates: Candidate[]): Promise<Candidate[]> => {
-    const moved = await datedByArtist(candidates, {
+    const { moved, settled } = await datedByArtist(candidates, {
       recordingsByIsrc,
       artistRecordings: (artist, title) => artistRecordings(artist, plainTitle(title)),
     });
-    for (const candidate of candidates) {
+    for (const candidate of settled) {
       writeCache(db, `first-release-dated:${candidateKey(candidate)}`, true, now());
     }
-    stats.firstRelease.dated += candidates.length;
+    stats.firstRelease.dated += settled.length;
     stats.firstRelease.moved += moved.length;
     return moved;
   };
@@ -980,8 +988,9 @@ export async function replenish(
     bankStock(db, config).find((row) => keyOf(row) === key)?.artists ?? 0;
   const lanes = lanesFor(services);
 
-  // Banked songs not yet dated by their first release (banked before the dating, or by a
-  // run that stopped first), up to `REDATE_PER_RUN`, those with a preview first.
+  // Banked songs not yet dated by their first release (banked before the dating, by a run
+  // that stopped first, or whose lookup failed), up to `REDATE_PER_RUN`, those with a
+  // preview first.
   const undated = bankEntries(db)
     .filter(
       (entry) =>
