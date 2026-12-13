@@ -27,7 +27,8 @@
  *                  the genres' tags. Artists he knows (SD_LASTFM_SKIP_KNOWN) and songs over
  *                  SD_LASTFM_MAX_PLAYCOUNT plays are left out before anything is looked up;
  *                  each song left is found on Deezer by one search, whose answer carries the
- *                  ISRC. The cheapest lane per banked song, so it runs first.
+ *                  ISRC. It runs first: it reaches past the listener's artists to
+ *                  lesser-known ones.
  *   era-playlists  Deezer playlists titled for a decade and the genre ("70s hard rock"),
  *                  read for each decade the era covers: the lane that aims at an era.
  *   one-step-out   artists Deezer relates to the artists Deezer relates to the bucket's

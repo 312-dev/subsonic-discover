@@ -411,8 +411,7 @@ bucket tries its next lane. The lanes, in the order a bucket tries them:
    Artists you have listened to (`SD_LASTFM_SKIP_KNOWN`) and songs with more than
    `SD_LASTFM_MAX_PLAYCOUNT` (5,000,000) Last.fm plays are left out before anything is looked
    up, so the lane leans to lesser-known music; each song left is found on Deezer with one
-   search, whose answer carries the ISRC. No Last.fm account or username is used. It costs
-   the fewest requests per banked song, so it runs first.
+   search, whose answer carries the ISRC. No Last.fm account or username is used.
 2. **Era playlists:** Deezer playlists titled for a decade the era covers and the genre ("70s
    hard rock", "2020s pop"): the lane that aims at an era.
 3. **One step out:** artists Deezer relates to the artists related to the bucket's own
