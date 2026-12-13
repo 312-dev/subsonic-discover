@@ -551,3 +551,43 @@ test('a refresh applies the review when on and never asks when off', async () =>
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test('a track moved into a full playlist never takes an era below its share', async () => {
+  // Pop, four places: two for 2020 on, two for 1990-2009. The older songs rank last, and two
+  // rock songs from 2022 are moved to Pop by the review.
+  const dated = (artist: string, genre: string, year: number): Candidate => ({
+    ...candidate(artist, 'song', genre),
+    year,
+    firstReleaseYear: year,
+  });
+  const popSpec: GenrePlaylistSpec = {
+    ...(playlist('Pop', 4) as Extract<GenrePlaylistSpec, { kind: 'genre' }>),
+    eras: [
+      { from: 2020, to: null, share: 0.5, max: null },
+      { from: 1990, to: 2009, share: 0.5, max: null },
+    ],
+  };
+  const { lists, result } = await build(
+    [
+      dated('R1', 'rock', 2022),
+      dated('R2', 'rock', 2022),
+      dated('N1', 'pop', 2022),
+      dated('N2', 'pop', 2022),
+      dated('N3', 'pop', 2022),
+      dated('O1', 'pop', 2001),
+      dated('O2', 'pop', 2003),
+    ],
+    [playlist('Rock'), popSpec],
+    {
+      review: reviewFrom({
+        [idOf('R1', 'song')]: { action: 'move', bucket: 'Pop' },
+        [idOf('R2', 'song')]: { action: 'move', bucket: 'Pop' },
+      }),
+    },
+  );
+  const popList = lists.get('pl-discover-pop') ?? [];
+  assert.equal(popList.length, 4);
+  assert.ok(popList.includes(idOf('O1', 'song')) && popList.includes(idOf('O2', 'song')));
+  assert.deepEqual(result.eraShort, {});
+  assert.equal(result.review?.moved, 2);
+});

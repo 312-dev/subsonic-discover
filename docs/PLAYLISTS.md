@@ -482,7 +482,9 @@ it had no verdict for, which rank as 5.5), best fit first and the rules' order b
 as [Eras](#eras) describes, up to its `size` and `SD_MAX_PER_ARTIST`. Then it takes tracks
 moved to one of its genres from other playlists, when `SD_MAX_PER_ARTIST` allows, within its
 `years` and below its eras' `max`. In a playlist already at its `size`, a moved track takes
-the place of the lowest-ranked track the playlist drafted itself. A track moved to a genre
+the place of the lowest-ranked track the playlist drafted itself whose era keeps its share
+without it (a track of the moved track's era, of no era, or of an era holding more than its
+share); when there is none, the move is not taken. A track moved to a genre
 with no playlist (Metal, when you have no Metal playlist) is left out, as is a dropped track.
 A playlist that ends below its `minTracks` is not published. Tracks left out are free for
 Weekly Exploration and Earlier picks.

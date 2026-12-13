@@ -684,7 +684,9 @@ const UNSCORED_FIT = 5.5;
  * first (the rules' order between equals), honouring its eras and the artist cap, up to its
  * size (`selectByEras`). Then it takes tracks the review moved to one of its genres from other
  * playlists, when the artist cap, its `years` and its eras' `max` allow. In a full playlist a
- * moved track takes the place of the lowest-ranked track the playlist drafted itself. A track
+ * moved track takes the place of the lowest-ranked track the playlist drafted itself whose era
+ * keeps its share without it (one of the moved track's era, of no era, or of an era over its
+ * share); with no such track the move is not taken. A track
  * moved to a genre with no playlist is left out, as is a dropped one. A playlist that ends
  * below its `minTracks` is not published. Tracks left out are released for the playlists after.
  */
@@ -792,8 +794,23 @@ async function applyReview(
     ) {
       if (list.length >= target.spec.size) {
         // Full: the review placed this track here by name, which outweighs the rules' lowest
-        // pick. Only a track the playlist drafted itself gives way, never an earlier move.
-        const last = list.findLastIndex((other) => !movedTo.has(other));
+        // pick. Only a track the playlist drafted itself gives way, never an earlier move, and
+        // never one whose era would fall below its share: it must be of the moved track's era,
+        // of no era, or of an era holding more than its share.
+        const eraIndex = (other: string) =>
+          eras.findIndex((entry) => inEra(yearOfId(other), entry));
+        const held = (index: number) => list.filter((other) => eraIndex(other) === index).length;
+        const last = list.findLastIndex((other) => {
+          if (movedTo.has(other)) {
+            return false;
+          }
+          const index = eraIndex(other);
+          return (
+            index < 0 ||
+            index === era ||
+            held(index) > eraPlaces(eras[index] as Era, target.spec.size).target
+          );
+        });
         if (last < 0) {
           continue;
         }
