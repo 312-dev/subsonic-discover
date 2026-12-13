@@ -13,7 +13,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import type { ReviewClient } from '../src/ai-review.ts';
 import { bankStock, decades, replenish, runReplenish } from '../src/bank/replenish.ts';
-import { bankEntries } from '../src/bank/store.ts';
+import { bankAdd, bankEntries } from '../src/bank/store.ts';
 import type { Track } from '../src/catalog/types.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb, tryLock } from '../src/db.ts';
@@ -31,6 +31,7 @@ interface Song {
   artist: string;
   year: number;
   tag: string;
+  title?: string;
 }
 
 function world(
@@ -40,10 +41,16 @@ function world(
   related: Record<number, number[]> = {},
 ) {
   const calls: string[] = [];
-  const count = { deezer: 0, mb: 0, lb: 0, itunes: 0 };
+  const count = { deezer: 0, mb: 0, lb: 0, itunes: 0, previews: 0 };
+  /** Deezer requests per endpoint. */
+  const byCall: Record<string, number> = {};
+  const call = (name: string) => {
+    count.deezer += 1;
+    byCall[name] = (byCall[name] ?? 0) + 1;
+  };
   const dz = (song: Song): DeezerTrack => ({
     id: song.id,
-    title: `song ${song.id}`,
+    title: song.title ?? `song ${song.id}`,
     artist: { id: song.id * 10, name: song.artist },
     preview: 'https://cdn.example.invalid/p.mp3',
     link: `https://www.deezer.com/track/${song.id}`,
@@ -55,31 +62,36 @@ function world(
         return count.deezer;
       },
       searchPlaylists: async (query: string) => {
-        count.deezer += 1;
+        call('searchPlaylists');
         calls.push(`playlists ${query}`);
         return playlists[query] ? [{ id: query.length, title: query, nb_tracks: 40 }] : [];
       },
       playlistTracks: async (id: number) => {
-        count.deezer += 1;
+        call('playlistTracks');
         const query = Object.keys(playlists).find((key) => key.length === id) ?? '';
-        return (playlists[query] ?? []).map((song) => dz(byId.get(song) as Song));
+        // Deezer's playlist items carry the ISRC (artist top tracks do not).
+        return (playlists[query] ?? []).map((song) => ({
+          ...dz(byId.get(song) as Song),
+          isrc: `ISRC${song}`,
+        }));
       },
       track: async (id: string) => {
-        count.deezer += 1;
+        call('track');
         return { ...dz(byId.get(Number(id)) as Song), isrc: `ISRC${id}` };
       },
       searchArtist: async (name: string) => {
-        count.deezer += 1;
+        call('searchArtist');
         const song = songs.find((entry) => entry.artist === name);
         return song && artists.includes(name) ? [{ id: song.id * 10, name }] : [];
       },
       artistTop: async (id: number) => {
-        count.deezer += 1;
-        return songs.filter((song) => song.id * 10 === id).map(dz);
+        call('artistTop');
+        const artist = byId.get(id / 10)?.artist;
+        return songs.filter((song) => song.artist === artist).map(dz);
       },
       artistRadio: async () => [],
       relatedArtists: async (id: number) => {
-        count.deezer += 1;
+        call('relatedArtists');
         return (related[id / 10] ?? []).map((song) => ({
           id: song * 10,
           name: (byId.get(song) as Song).artist,
@@ -92,7 +104,8 @@ function world(
         return count.mb;
       },
       recordingsByIsrc: async (isrcs: string[]) => {
-        count.mb += 1;
+        // As the real client: one search per 40 ISRCs, none for an empty list.
+        count.mb += Math.ceil(isrcs.length / 40);
         return new Map(
           isrcs.map((isrc) => {
             const song = byId.get(Number(isrc.slice(4))) as Song;
@@ -118,7 +131,7 @@ function world(
               {
                 artist: { name: song.artist },
                 recording: {
-                  name: `song ${song.id}`,
+                  name: song.title ?? `song ${song.id}`,
                   first_release_date: `${song.year}-01-01`,
                   length: 200_000,
                 },
@@ -135,32 +148,35 @@ function world(
     itunes: { requestCount: 0 },
     resolver: {
       prefetch: async () => undefined,
-      resolve: async (candidate: Candidate): Promise<Track> => ({
-        id: `tr-${candidate.recordingMbid}`,
-        provider: 'deezer',
-        providerTrackId: '1',
-        title: candidate.title,
-        artist: candidate.artist,
-        album: 'Album',
-        albumId: 'al',
-        artistId: 'ar',
-        year: candidate.year,
-        genre: null,
-        trackNumber: 1,
-        discNumber: 1,
-        isrc: null,
-        recordingMbid: candidate.recordingMbid,
-        appleUrl: null,
-        previewUrl: 'https://cdn.example.invalid/p.mp3',
-        artworkUrl: null,
-        storefront: null,
-        matchKey: matchKey(candidate.artist, candidate.title),
-        source: candidate.source,
-        createdAt: 0,
-      }),
+      resolve: async (candidate: Candidate): Promise<Track> => {
+        count.previews += 1;
+        return {
+          id: `tr-${candidate.recordingMbid}`,
+          provider: 'deezer',
+          providerTrackId: '1',
+          title: candidate.title,
+          artist: candidate.artist,
+          album: 'Album',
+          albumId: 'al',
+          artistId: 'ar',
+          year: candidate.year,
+          genre: null,
+          trackNumber: 1,
+          discNumber: 1,
+          isrc: null,
+          recordingMbid: candidate.recordingMbid,
+          appleUrl: null,
+          previewUrl: 'https://cdn.example.invalid/p.mp3',
+          artworkUrl: null,
+          storefront: null,
+          matchKey: matchKey(candidate.artist, candidate.title),
+          source: candidate.source,
+          createdAt: 0,
+        };
+      },
     },
   } as unknown as Services;
-  return { services, calls, count };
+  return { services, calls, count, byCall };
 }
 
 function setup(extraEnv: Record<string, string> = {}) {
@@ -204,11 +220,12 @@ test('the emptiest bucket is worked first; only what the rules can place is bank
       ],
     );
     const stats = await replenish({ db, config, services }, { budget: 10_000 });
-    // The 2020s are asked first; the rock song is not Pop and is not banked.
+    // The 2020s are asked first; the rock song is not Pop and is not banked. The bucket wants
+    // three artists, so the fourth song is banked without a preview lookup.
     assert.equal(calls[0], 'playlists 2020s pop');
     assert.deepEqual(
       bankEntries(db).map((entry) => [entry.candidate.artist, entry.aim, entry.preview]),
-      NEW.map((song) => [song.artist, 'pl-discover-pop', 'ok']),
+      NEW.map((song, index) => [song.artist, 'pl-discover-pop', index < 3 ? 'ok' : null]),
     );
     const after = bankStock(db, config);
     assert.equal(after.find((row) => row.era === '2020+')?.artists, 4);
@@ -231,9 +248,10 @@ test('the run stops at its request budget', async () => {
     const stats = await replenish({ db, config, services }, { budget: 2 });
     assert.equal(stats.stoppedBy, 'budget');
     // A lane step that started finishes, so the budget can be passed by one step: here one
-    // playlist search and read, four track records, one MusicBrainz and one ListenBrainz call.
+    // playlist search and read (its items carry their ISRCs, so no track record is read), one
+    // MusicBrainz and one ListenBrainz call.
     assert.equal(stats.lanes['era-playlists']?.steps, 1);
-    assert.equal(count.deezer + count.mb + count.lb, 8);
+    assert.equal(count.deezer + count.mb + count.lb, 4);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -408,6 +426,110 @@ test('a lane that runs without filling its bucket gives way to the next, up to t
       asked.some((text) => text.includes('first released 2000-2019')),
       `the proposer was never asked; lanes run: ${Object.keys(stats.lanes).join(', ')}`,
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('one-step-out looks up only songs that pass the cheap checks', async () => {
+  // A 2020s Pop playlist seeds artist 1 (Seed); Deezer relates Seed to four artists, each of
+  // them to two far artists (eight in all), each far artist with three top tracks: a new Pop
+  // song, a live version and a song he blocked. Two far artists are banked already.
+  const { dir, db } = setup();
+  try {
+    writeFileSync(
+      path.join(dir, 'config.json'),
+      JSON.stringify({ playlists: [{ genre: 'Pop', size: 10, years: { from: 2020 } }] }),
+    );
+    const config = loadConfig({
+      SD_DATA_DIR: dir,
+      SD_LISTENBRAINZ_USER: 'tester',
+      SD_LOG_LEVEL: 'error',
+    });
+    const seed: Song = { id: 1, artist: 'Seed', year: 2022, tag: 'pop' };
+    const near = [2, 3, 4, 5].map((id) => ({ id, artist: `Near ${id}`, year: 2022, tag: 'pop' }));
+    const far: Song[] = [];
+    for (let index = 0; index < 8; index += 1) {
+      const id = 10 + index * 3;
+      const artist = `Far ${index}`;
+      far.push(
+        { id, artist, year: 2022, tag: 'pop', title: `new ${index}` },
+        { id: id + 1, artist, year: 2022, tag: 'pop', title: `old ${index} (Live)` },
+        { id: id + 2, artist, year: 2022, tag: 'pop', title: `blocked ${index}` },
+      );
+      db.prepare(
+        "INSERT INTO blocklist (match_key, track_id, reason, created_at) VALUES (?, NULL, 'test', 0)",
+      ).run(matchKey(artist, `blocked ${index}`));
+    }
+    const related: Record<number, number[]> = {
+      1: [2, 3, 4, 5],
+      2: [10, 13],
+      3: [16, 19],
+      4: [22, 25],
+      5: [28, 31],
+    };
+    const artists = [seed, ...near].map((song) => song.artist);
+    const { services, byCall } = world(
+      [seed, ...near, ...far],
+      { '2020s pop': [1] },
+      artists,
+      related,
+    );
+    // Far 6 and Far 7 are banked already: their songs add no artist to the stock.
+    bankAdd(
+      db,
+      [6, 7].map((index) => ({
+        artist: `Far ${index}`,
+        title: 'older hit',
+        album: null,
+        recordingMbid: null,
+        isrcs: [],
+        urlRels: [],
+        tags: { recording: [{ tag: 'pop', count: 5, genre_mbid: 'g' }] },
+        year: 2021,
+        firstReleaseYear: 2021,
+        source: 'test',
+      })),
+      'bank-test',
+      null,
+    );
+    const stats = await replenish({ db, config, services }, { budget: 10_000 });
+    const lane = stats.lanes['one-step-out'];
+    // Six new songs by six new artists; nothing else was worth a track record.
+    assert.equal(lane?.banked, 6);
+    assert.equal(byCall.track ?? 0, 6);
+    assert.equal(byCall.artistTop, 6);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('songs for a bucket already at its target are banked without a preview lookup', async () => {
+  const { dir, db } = setup();
+  try {
+    writeFileSync(
+      path.join(dir, 'config.json'),
+      JSON.stringify({ playlists: [{ genre: 'Hard Rock', size: 2, years: { from: 2010 } }] }),
+    );
+    const config = loadConfig({
+      SD_DATA_DIR: dir,
+      SD_LISTENBRAINZ_USER: 'tester',
+      SD_LOG_LEVEL: 'error',
+    });
+    // One playlist read finds twelve hard rock artists; the bucket wants six.
+    const songs = Array.from({ length: 12 }, (_, index) => ({
+      id: index + 1,
+      artist: `Rock ${index + 1}`,
+      year: 2015,
+      tag: 'hard rock',
+    }));
+    const { services, count } = world(songs, {
+      '2010s hard rock': songs.map((song) => song.id),
+    });
+    await replenish({ db, config, services }, { budget: 10_000 });
+    assert.equal(bankEntries(db).length, 12);
+    assert.equal(count.previews, 6);
+    assert.equal(bankEntries(db).filter((entry) => entry.preview === null).length, 6);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

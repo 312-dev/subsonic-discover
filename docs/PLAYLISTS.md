@@ -420,8 +420,13 @@ bucket tries its next lane. The lanes, in the order a bucket tries them:
 Every track a lane finds is matched by its ISRC to a MusicBrainz recording credited to the
 same artist; that recording's ListenBrainz metadata gives the genre tags and first-release
 year. A track that cannot be matched, or that lands in no genre playlist's genres and years,
-or is heard, blocked or offered before, is not banked. A new candidate's preview is looked up
-once, at intake. A lane step that ran is remembered for 28 days and not repeated, and what it
+or is heard, blocked or offered before, is not banked. Before any lookup, a track Deezer
+lists is dropped when its title names a version ("Live", "Remastered"), its artist is one you
+know, or the song is already banked, heard, blocked or offered; one-step-out also skips
+artists already banked; and an ISRC Deezer gives with the track (playlist items carry it) is
+used without reading the full track record. A new candidate's preview is looked up once, at
+intake, while a bucket it lands in is under its target; past that it is banked without one,
+and a build that takes it looks it up then. A lane step that ran is remembered for 28 days and not repeated, and what it
 found is banked as it goes, so a run cut short continues where it stopped. The bank's stock
 does not see your library; an owned candidate is removed at the next refresh.
 

@@ -33,9 +33,11 @@
  *
  * Every track a lane finds goes through `enrichDeezerTracks`: an ISRC matched to a
  * MusicBrainz recording of the same artist gives its genre tags and first-release year, so
- * the genre rules can place it; a track that cannot be matched is never banked. A candidate
- * in the genres of any genre playlist is banked (aimed at the bucket that asked), then its
- * preview is looked up once. With SD_AI_REVIEW on, banked candidates without a fit for the
+ * the genre rules can place it; a track that cannot be matched is never banked. Tracks that
+ * cannot add stock (a version, a known artist, a song already banked, heard, blocked or
+ * offered) are dropped before any lookup. A candidate in the genres of any genre playlist is
+ * banked (aimed at the bucket that asked), then its preview is looked up once, while a bucket
+ * it lands in is under its target; past that it is banked without one. With SD_AI_REVIEW on, banked candidates without a fit for the
  * playlist their genre resolves to are scored in one review request (ai-review.ts), so the
  * build can pick by fit with no request of its own; with SD_AI_ENERGY_ORDER on, their energy
  * is rated too.
@@ -70,10 +72,11 @@ import { deezerGenreLane, enrichDeezerTracks } from '../discovery/deezer-genre.t
 import { readCache, writeCache } from '../discovery/earlier-releases.ts';
 import { hasExcludedGenre } from '../discovery/genre.ts';
 import { userGenres, type UserGenres } from '../discovery/genres.ts';
-import { normalizeName } from '../discovery/normalize.ts';
+import { matchKey, normalizeName } from '../discovery/normalize.ts';
 import type { GatherContext } from '../discovery/sources.ts';
 import { logger } from '../log.ts';
 import type { DeezerArtist, DeezerTrack } from '../preview/deezer.ts';
+import { versionWords } from '../preview/match.ts';
 import {
   blockedKeys,
   heldLock,
@@ -188,6 +191,18 @@ function yearOf(candidate: Candidate): number | null {
 
 function inYears(year: number | null, years: GenreSpec['years']): boolean {
   return !years || inEra(year, { from: years.from, to: years.to });
+}
+
+/** The buckets (`playlistId|era`) a candidate counts in, as `bankStock` sorts it. */
+function bucketKeysOf(candidate: Candidate, config: Config): string[] {
+  const bucket = candidateBucket(candidate, config.vocabulary);
+  const year = yearOf(candidate);
+  return genreSpecs(config)
+    .filter((spec) => bucket !== null && spec.genres.includes(bucket) && inYears(year, spec.years))
+    .map((spec) => {
+      const era = (spec.eras ?? []).find((entry) => inEra(year, entry));
+      return `${spec.id}|${era ? eraLabel(era) : spec.eras?.length ? 'rest' : 'all'}`;
+    });
 }
 
 /**
@@ -323,15 +338,41 @@ export async function replenish(
     }
     return (genres?.seeds.get(genre) ?? []).map((seed) => seed.name);
   };
-  const enrich = {
+  /**
+   * Whether a track Deezer listed is worth a lookup: not a song already banked, heard, blocked
+   * or offered before, not a version ("Live", "Remastered") the playlists leave out, and not by
+   * an artist the listener knows. Judged on Deezer's artist and title, so a rejected track
+   * costs no request.
+   */
+  const worthNow = (): ((track: DeezerTrack) => boolean) => {
+    const banked = new Set(bankEntries(db).map((entry) => entry.key));
+    const blocked = blockedKeys(db);
+    const offered = offeredKeys(db, config.offerWindowDays, now());
+    return (track) => {
+      const artist = track.artist?.name ?? '';
+      const key = matchKey(artist, track.title);
+      return (
+        versionWords(track.title).length === 0 &&
+        !isKnown(artist) &&
+        !banked.has(key) &&
+        !blocked.has(key) &&
+        !offered.has(key) &&
+        !isHeard(heard, { artist, title: track.title })
+      );
+    };
+  };
+  /** The enrichment for a lane step, its checks read as the bank stands now. */
+  const enrichNow = () => ({
     deezer: services.deezer,
     recordingsByIsrc: (isrcs: string[]) => services.mb.recordingsByIsrc(isrcs),
     recordingMetadata: (mbids: string[]) => services.lb.recordingMetadata(mbids),
-  };
+    worth: worthNow(),
+  });
   const done = (key: string) =>
     readCache<boolean>(db, `bank-lane:${key}`, LANE_DAYS, now()) === true;
   const mark = (key: string) => writeCache(db, `bank-lane:${key}`, true, now());
 
+  const bucketKeys = (candidate: Candidate) => bucketKeysOf(candidate, config);
   /** Banks what a lane found: candidates in some genre playlist's genres and years. */
   const intake = async (found: Candidate[], lane: Lane, aim: string): Promise<number> => {
     const blocked = blockedKeys(db);
@@ -351,17 +392,39 @@ export async function replenish(
       );
     });
     const known = new Set(bankEntries(db).map((entry) => entry.key));
-    const fresh = fit.filter((candidate) => !known.has(candidateKey(candidate)));
+    // A preview is looked up only while a bucket the song lands in is under its target (its
+    // room is read before this intake is banked); the rest are banked without one, and a build
+    // that takes one looks it up then.
+    const room = new Map(
+      bankStock(db, config).map((row) => [
+        `${row.playlistId}|${row.era}`,
+        row.target - row.artists,
+      ]),
+    );
     const added = bankAdd(db, fit, `bank-${lane}`, aim, now());
+    const fresh = fit.filter(
+      (candidate) =>
+        !known.has(candidateKey(candidate)) &&
+        bucketKeys(candidate).some((key) => (room.get(key) ?? 0) > 0),
+    );
     // Apple links (from MusicBrainz) are looked up in batches, one store call for many.
     await services.resolver.prefetch(fresh);
     for (const candidate of fresh) {
       if (used() >= options.budget) {
         break;
       }
+      const keys = bucketKeys(candidate);
+      if (!keys.some((key) => (room.get(key) ?? 0) > 0)) {
+        continue;
+      }
       const track = await services.resolver.resolve(candidate);
       bankSetPreview(db, candidateKey(candidate), track !== null, now());
       stats.previews[track ? 'found' : 'missed'] += 1;
+      if (track) {
+        for (const key of keys) {
+          room.set(key, (room.get(key) ?? 0) - 1);
+        }
+      }
     }
     return added;
   };
@@ -414,7 +477,7 @@ export async function replenish(
       stepKey = `genre-radio:${genre}`;
       if (!done(stepKey)) {
         const found = await deezerGenreLane({
-          ...enrich,
+          ...enrichNow(),
           deezer: services.deezer,
           seeds: (await seedsOf(genre)).slice(0, STEP_SEEDS),
           isKnown,
@@ -463,7 +526,7 @@ export async function replenish(
           continue;
         }
         const top = await services.deezer.artistTop(artist.id, TRACKS_PER_ARTIST);
-        const found = await enrichDeezerTracks(top, enrich, 'bank-ai-propose');
+        const found = await enrichDeezerTracks(top, enrichNow(), 'bank-ai-propose');
         if ((await intake(found, lane, spec.id)) > 0) {
           verified.add(artist.name);
         }
@@ -483,7 +546,7 @@ export async function replenish(
       return false;
     }
     mark(stepKey);
-    const found = await enrichDeezerTracks(dedupe(tracks), enrich, `bank-${lane}`);
+    const found = await enrichDeezerTracks(dedupe(tracks), enrichNow(), `bank-${lane}`);
     await intake(found, lane, spec.id);
     return true;
   };
@@ -508,7 +571,12 @@ export async function replenish(
         }
       }
     }
+    // An artist already banked adds nothing to the stock's artist count: no top tracks for it.
+    const bankedArtists = new Set(
+      bankEntries(db).map((entry) => normalizeName(entry.candidate.artist)),
+    );
     const lesser = [...second.values()]
+      .filter((far) => !bankedArtists.has(normalizeName(far.name)))
       .sort((a, b) => (a.nb_fan ?? 0) - (b.nb_fan ?? 0))
       .slice(0, SECOND_STEP);
     const out: DeezerTrack[] = [];

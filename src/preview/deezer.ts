@@ -58,6 +58,8 @@ export class DeezerClient {
   /** When each request of the current window was sent. */
   private readonly sent: number[] = [];
   requestCount = 0;
+  /** Requests per endpoint ("track", "search", "artistTop" and so on), for the bank's report. */
+  readonly requestsByCall: Record<string, number> = {};
 
   constructor(options: { api: string; rateLimit?: number; windowMs?: number }) {
     this.api = options.api.replace(/\/+$/, '');
@@ -85,11 +87,17 @@ export class DeezerClient {
    * JSON is waited out with `retryTimings.pageBackoffMs` and a quota answer with a rate
    * window; a lookup for a waiting listener gives up at once.
    */
-  private async getJson<T>(path: string, timeoutMs = 15_000, wait = true): Promise<T | null> {
+  private async getJson<T>(
+    call: string,
+    path: string,
+    timeoutMs = 15_000,
+    wait = true,
+  ): Promise<T | null> {
     const url = `${this.api}${path}`;
     for (let pages = 0, quotas = 0; ; pages += 1) {
       await this.slot();
       this.requestCount += 1;
+      this.requestsByCall[call] = (this.requestsByCall[call] ?? 0) + 1;
       try {
         const response = await request(url, { timeoutMs });
         if (!response.ok) {
@@ -115,6 +123,8 @@ export class DeezerClient {
 
   track(id: string, timeoutMs?: number): Promise<DeezerTrack | null> {
     return this.getJson<DeezerTrack>(
+      'track',
+
       `/track/${encodeURIComponent(id)}`,
       timeoutMs,
       timeoutMs === undefined,
@@ -124,6 +134,8 @@ export class DeezerClient {
   async search(artist: string, title: string): Promise<DeezerTrack[]> {
     const q = `artist:"${artist.replace(/"/g, '')}" track:"${title.replace(/"/g, '')}"`;
     const body = await this.getJson<{ data?: DeezerTrack[] }>(
+      'search',
+
       `/search/track?q=${encodeURIComponent(q)}`,
     );
     return body?.data ?? [];
@@ -132,6 +144,8 @@ export class DeezerClient {
   /** Artists whose name matches `name`, Deezer's best match first. */
   async searchArtist(name: string, limit = 5): Promise<DeezerArtist[]> {
     const body = await this.getJson<{ data?: DeezerArtist[] }>(
+      'searchArtist',
+
       `/search/artist?q=${encodeURIComponent(name)}&limit=${limit}`,
     );
     return body?.data ?? [];
@@ -139,13 +153,19 @@ export class DeezerClient {
 
   /** Artists Deezer relates to an artist (it lists up to 20). */
   async relatedArtists(artistId: number): Promise<DeezerArtist[]> {
-    const body = await this.getJson<{ data?: DeezerArtist[] }>(`/artist/${artistId}/related`);
+    const body = await this.getJson<{ data?: DeezerArtist[] }>(
+      'relatedArtists',
+      `/artist/${artistId}/related`,
+    );
     return body?.data ?? [];
   }
 
   /** Tracks of an artist's Deezer radio: the artist and artists like them. */
   async artistRadio(artistId: number): Promise<DeezerTrack[]> {
-    const body = await this.getJson<{ data?: DeezerTrack[] }>(`/artist/${artistId}/radio`);
+    const body = await this.getJson<{ data?: DeezerTrack[] }>(
+      'artistRadio',
+      `/artist/${artistId}/radio`,
+    );
     return body?.data ?? [];
   }
 
@@ -156,13 +176,15 @@ export class DeezerClient {
   ): Promise<Array<{ id: number; title: string; nb_tracks: number }>> {
     const body = await this.getJson<{
       data?: Array<{ id: number; title: string; nb_tracks: number }>;
-    }>(`/search/playlist?q=${encodeURIComponent(query)}&limit=${limit}`);
+    }>('searchPlaylists', `/search/playlist?q=${encodeURIComponent(query)}&limit=${limit}`);
     return body?.data ?? [];
   }
 
   /** A playlist's tracks, in order, at most `limit`. */
   async playlistTracks(id: number, limit = 100): Promise<DeezerTrack[]> {
     const body = await this.getJson<{ data?: DeezerTrack[] }>(
+      'playlistTracks',
+
       `/playlist/${id}/tracks?limit=${limit}`,
     );
     return body?.data ?? [];
@@ -171,6 +193,8 @@ export class DeezerClient {
   /** An artist's most played tracks on Deezer. */
   async artistTop(artistId: number, limit: number): Promise<DeezerTrack[]> {
     const body = await this.getJson<{ data?: DeezerTrack[] }>(
+      'artistTop',
+
       `/artist/${artistId}/top?limit=${limit}`,
     );
     return body?.data ?? [];

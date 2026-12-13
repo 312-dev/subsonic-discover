@@ -76,11 +76,16 @@ export interface DeezerEnrichment {
   deezer: Pick<DeezerClient, 'track'>;
   recordingsByIsrc: (isrcs: string[]) => Promise<Map<string, MbIsrcRecording[]>>;
   recordingMetadata: (mbids: string[]) => Promise<LbRecordingMetadata>;
+  /**
+   * Whether a track is worth looking up at all, judged on what Deezer already gave (artist and
+   * title): a track it rejects costs no request. Without it every track is looked up.
+   */
+  worth?: (track: DeezerTrack) => boolean;
 }
 
 /**
  * Deezer tracks as candidates with MusicBrainz tags and first-release years: each track's
- * ISRC (from its full Deezer record) is matched to the earliest MusicBrainz recording of it
+ * ISRC (from the track as listed, else its full Deezer record) is matched to the earliest MusicBrainz recording of it
  * credited to the same lead artist as on Deezer. An ISRC is not unique on MusicBrainz (an
  * audiobook chapter wrongly carries a Maroon 5 code), so a recording credited to someone else
  * is never taken; with no matching recording the track is left out.
@@ -91,8 +96,11 @@ export async function enrichDeezerTracks(
   source: string,
 ): Promise<Candidate[]> {
   const isrcs = new Map<number, string>();
+  tracks = input.worth ? tracks.filter(input.worth) : tracks;
   for (const track of tracks) {
-    const isrc = (await input.deezer.track(String(track.id)))?.isrc;
+    // Playlist items and search results carry the ISRC; an artist's top tracks and radio do
+    // not, and need the full record.
+    const isrc = track.isrc ?? (await input.deezer.track(String(track.id)))?.isrc;
     if (isrc) {
       isrcs.set(track.id, isrc);
     }
