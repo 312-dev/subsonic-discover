@@ -442,6 +442,12 @@ and a build that takes it looks it up then. A lane step that ran is remembered f
 found is banked as it goes, so a run cut short continues where it stopped. The bank's stock
 does not see your library; an owned candidate is removed at the next refresh.
 
+**The run's report.** `replenish` prints its statistics as JSON and logs them: per lane, the
+steps run, songs banked, outside requests in all and per service, and seconds; requests per
+Deezer endpoint and per Last.fm method (`calls`); and the wall time spent waiting on
+MusicBrainz, ListenBrainz and preview lookups (`waitMs`), so a slow run shows where its time
+went.
+
 **Scores at intake.** With `SD_AI_REVIEW` on, the replenisher sends the banked candidates that
 have no fit score for the playlist their genre resolves to, at most 300 a run, in one review
 request; with `SD_AI_ENERGY_ORDER` on their energy is rated as well. These are the review's own

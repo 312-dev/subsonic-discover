@@ -191,6 +191,14 @@ export interface ReplenishStats {
   /** Per lane: steps run, tracks found, candidates banked, outside requests and time. */
   lanes: Record<string, LaneStats>;
   previews: { found: number; missed: number };
+  /**
+   * Wall time spent waiting on MusicBrainz (ISRC searches, its 1.1 s spacing and retries
+   * included), on ListenBrainz (the listener's genres and recording metadata, bot-check waits
+   * included) and on preview lookups, in milliseconds: their share of `durationMs`.
+   */
+  waitMs: { musicbrainz: number; listenbrainz: number; previews: number };
+  /** Requests per Deezer endpoint and per Last.fm method over the run. */
+  calls: { deezer: Record<string, number>; lastfm: Record<string, number> };
   scored: number;
   /** The AI proposer: artists proposed, and those that a lane could verify and bank. */
   proposed?: { artists: number; verified: number };
@@ -326,6 +334,8 @@ export async function replenish(
     buckets: [],
     lanes: {},
     previews: { found: 0, missed: 0 },
+    waitMs: { musicbrainz: 0, listenbrainz: 0, previews: 0 },
+    calls: { deezer: {}, lastfm: {} },
     scored: 0,
   };
   const before = bankStock(db, config);
@@ -339,13 +349,26 @@ export async function replenish(
     warnings: [],
     vocabulary: config.vocabulary,
   };
+  /** Runs `task`, adding its wall time to `stats.waitMs[what]`. */
+  const timed = async <T>(what: keyof ReplenishStats['waitMs'], task: () => Promise<T>) => {
+    const t0 = now();
+    try {
+      return await task();
+    } finally {
+      stats.waitMs[what] += now() - t0;
+    }
+  };
+  const callsAtStart = {
+    deezer: { ...(services.deezer.requestsByCall ?? {}) },
+    lastfm: { ...(services.lastfm?.requestsByCall ?? {}) },
+  };
   let genres: UserGenres | null = null;
   const seedsOf = async (genre: string): Promise<string[]> => {
     if (!genres && config.listenbrainzUser) {
       try {
-        genres = await userGenres(
-          ctx,
-          await services.lb.topArtists(config.listenbrainzUser, 'all_time', 40),
+        const user = config.listenbrainzUser;
+        genres = await timed('listenbrainz', async () =>
+          userGenres(ctx, await services.lb.topArtists(user, 'all_time', 40)),
         );
       } catch (error) {
         log.warn('the listener genres could not be read; lanes go without his seeds', { error });
@@ -403,8 +426,10 @@ export async function replenish(
    */
   const enrichNow = () => ({
     deezer: services.deezer,
-    recordingsByIsrc: (isrcs: string[]) => services.mb.recordingsByIsrc(isrcs),
-    recordingMetadata: (mbids: string[]) => services.lb.recordingMetadata(mbids),
+    recordingsByIsrc: (isrcs: string[]) =>
+      timed('musicbrainz', () => services.mb.recordingsByIsrc(isrcs)),
+    recordingMetadata: (mbids: string[]) =>
+      timed('listenbrainz', () => services.lb.recordingMetadata(mbids)),
     worth: worthNow(),
     ...(services.lastfm ? { artistTags } : {}),
   });
@@ -448,7 +473,7 @@ export async function replenish(
         bucketKeys(candidate).some((key) => (room.get(key) ?? 0) > 0),
     );
     // Apple links (from MusicBrainz) are looked up in batches, one store call for many.
-    await services.resolver.prefetch(fresh);
+    await timed('previews', () => services.resolver.prefetch(fresh));
     for (const candidate of fresh) {
       if (used() >= options.budget) {
         break;
@@ -457,7 +482,7 @@ export async function replenish(
       if (!keys.some((key) => (room.get(key) ?? 0) > 0)) {
         continue;
       }
-      const track = await services.resolver.resolve(candidate);
+      const track = await timed('previews', () => services.resolver.resolve(candidate));
       bankSetPreview(db, candidateKey(candidate), track !== null, now());
       stats.previews[track ? 'found' : 'missed'] += 1;
       if (track) {
@@ -872,13 +897,31 @@ export async function replenish(
     stats.requests[service] = current[service] - start[service];
   }
   stats.durationMs = now() - startedAt;
+  stats.calls = {
+    deezer: since(services.deezer.requestsByCall ?? {}, callsAtStart.deezer),
+    lastfm: since(services.lastfm?.requestsByCall ?? {}, callsAtStart.lastfm),
+  };
   log.info('replenished', {
     stoppedBy: stats.stoppedBy,
     seconds: Math.round(stats.durationMs / 1000),
     requests: used(),
+    musicbrainzSeconds: Math.round(stats.waitMs.musicbrainz / 1000),
+    listenbrainzSeconds: Math.round(stats.waitMs.listenbrainz / 1000),
+    previewSeconds: Math.round(stats.waitMs.previews / 1000),
     previews: `${stats.previews.found} found, ${stats.previews.missed} missed`,
     scored: stats.scored,
   });
+  for (const [lane, entry] of Object.entries(stats.lanes)) {
+    log.info('bank lane', {
+      lane,
+      steps: entry.steps,
+      banked: entry.banked,
+      requests: entry.requests,
+      perBanked: entry.banked > 0 ? Math.round((entry.requests / entry.banked) * 10) / 10 : null,
+      seconds: Math.round(entry.ms / 1000),
+      ...entry.byService,
+    });
+  }
   for (const row of stats.buckets) {
     log.info('bank bucket', {
       playlist: row.playlist,
@@ -887,6 +930,15 @@ export async function replenish(
     });
   }
   return stats;
+}
+
+/** Counts in `now` less those in `then`, leaving out zeros. */
+function since(now: Record<string, number>, then: Record<string, number>): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(now)
+      .map(([key, value]) => [key, value - (then[key] ?? 0)] as const)
+      .filter(([, value]) => value > 0),
+  );
 }
 
 function dedupe(tracks: DeezerTrack[]): DeezerTrack[] {

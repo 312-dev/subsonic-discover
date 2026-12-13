@@ -62,6 +62,7 @@ function world(
       get requestCount() {
         return count.deezer;
       },
+      requestsByCall: byCall,
       searchPlaylists: async (query: string) => {
         call('searchPlaylists');
         calls.push(`playlists ${query}`);
@@ -613,6 +614,9 @@ test('the lastfm lane runs first, keeps unknown and lesser-known songs, and skip
     assert.equal(stats.lanes.lastfm?.banked, 2);
     // ListenBrainz was asked once, for the listener's own top songs, never for the finds.
     assert.equal(lbBefore(), 1);
+    // The report names each Deezer endpoint the run used: one search per song kept.
+    assert.equal(stats.calls.deezer.search, 2);
+    assert.equal(typeof stats.waitMs.musicbrainz, 'number');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
