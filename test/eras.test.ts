@@ -10,7 +10,9 @@ import { AiReviewer, describeRules, type ReviewClient } from '../src/ai-review.t
 import type { Track } from '../src/catalog/types.ts';
 import { openDb } from '../src/db.ts';
 import {
+  bucketStock,
   buildPlaylists,
+  restYears,
   selectByEras,
   type BuildInput,
   type Era,
@@ -417,4 +419,83 @@ test('the stock a playlist was filled from is counted in distinct artists, per e
   await build(pool.slice(0, 3), popList(2, { eras: [era(2020, null, 0.5)] }), { depth: thin });
   assert.equal(thin.get('Discover: Pop')?.short, true);
   assert.equal(thin.get('Discover: Pop')?.eras[0]?.artists, 0);
+});
+
+test("a playlist's rest is its years less its eras and the years another playlist claims", () => {
+  const vocabulary = defaultVocabulary();
+  // The live setup: eras that cover every year, and an era gap Classic Rock claims.
+  const specs = parsePlaylists(
+    [
+      {
+        genre: 'Classic Rock',
+        years: { from: 1965, to: 1991 },
+        eras: [{ from: 1968, to: 1979, share: 0.7 }],
+      },
+      {
+        genre: 'Hard Rock',
+        years: { from: 1968 },
+        eras: [
+          { from: 2010, share: 0.45 },
+          { from: 1985, to: 2009, share: 0.35 },
+        ],
+      },
+      {
+        genre: 'Pop',
+        eras: [
+          { from: 2020, share: 0.75 },
+          { from: 2000, to: 2019, share: 0.15 },
+          { to: 1999, max: 0.1 },
+        ],
+      },
+      {
+        genre: 'Folk',
+        years: { from: 1960 },
+        eras: [
+          { from: 2010, share: 0.6 },
+          { from: 1960, to: 1979, share: 0.25 },
+        ],
+      },
+    ],
+    { size: 20, minTracks: 15 },
+    vocabulary,
+  );
+  const rest = (genre: string) => {
+    const spec = specs.find((entry) => entry.kind === 'genre' && entry.genres[0] === genre);
+    assert.ok(spec?.kind === 'genre');
+    return restYears(spec, specs, vocabulary);
+  };
+  // Hard Rock before 1985 is Classic Rock's (it claims hard rock before 1990).
+  assert.deepEqual(rest('Hard Rock'), []);
+  assert.deepEqual(rest('Pop'), []);
+  // Rock claims Classic Rock from 1990, but Rock has no playlist here.
+  assert.deepEqual(rest('Classic Rock'), [
+    { from: 1965, to: 1967 },
+    { from: 1980, to: 1991 },
+  ]);
+  assert.deepEqual(rest('Folk'), [{ from: 1980, to: 2009 }]);
+  // With a Rock playlist (the live Alternative), Rock takes Classic Rock from 1990.
+  const withRock = [
+    ...specs,
+    ...parsePlaylists([{ genre: 'Rock' }], { size: 20, minTracks: 15 }, vocabulary),
+  ];
+  const classic = specs.find(
+    (entry) => entry.kind === 'genre' && entry.genres[0] === 'Classic Rock',
+  );
+  assert.ok(classic?.kind === 'genre');
+  assert.deepEqual(restYears(classic, withRock, vocabulary), [
+    { from: 1965, to: 1967 },
+    { from: 1980, to: 1989 },
+  ]);
+  // An empty rest wants no stock of its own.
+  const hardRock = specs.find((entry) => entry.kind === 'genre' && entry.genres[0] === 'Hard Rock');
+  assert.ok(hardRock?.kind === 'genre');
+  const rows = bucketStock(hardRock, [], () => null, rest('Hard Rock'));
+  assert.deepEqual(
+    rows.map((row) => [row.era, row.places, row.target]),
+    [
+      ['2010+', 9, 27],
+      ['1985-2009', 7, 21],
+      ['rest', 4, 0],
+    ],
+  );
 });

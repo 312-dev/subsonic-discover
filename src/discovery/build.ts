@@ -20,7 +20,7 @@ import {
 } from './candidates.ts';
 import { primaryBucket, strongestTagIn, type YearEvidence } from './genre.ts';
 import { AUTO_UNIT, unitOf, unitOfPlaylist } from './schedules.ts';
-import type { Vocabulary } from './vocabulary.ts';
+import { defaultVocabulary, type Vocabulary } from './vocabulary.ts';
 
 export const DISCOVER_WEEKLY = { id: 'pl-discover-weekly', name: 'Discover Weekly' };
 export const EXPLORATION = { id: 'pl-weekly-exploration', name: 'Weekly Exploration' };
@@ -597,23 +597,87 @@ export function isBanked(candidate: Pick<Candidate, 'source'>): boolean {
   return candidate.source.startsWith('bank:');
 }
 
+/** First-release years, inclusive, either end open. */
+export interface YearRange {
+  from: number | null;
+  to: number | null;
+}
+
+/**
+ * The years a genre playlist's "rest" can draw from: its `years` less its named eras, less
+ * the years another genre playlist's definition claims from its genre outright (a claim with
+ * no `whenTagged`, such as Classic Rock taking Hard Rock before 1990): a record of those
+ * years lands in the other playlist, never in this one. Empty when nothing is left, as for a
+ * playlist whose eras cover every year.
+ */
+export function restYears(
+  spec: Pick<GenreEntry, 'id' | 'genres' | 'years' | 'eras'>,
+  genrePlaylists: GenrePlaylistSpec[],
+  vocabulary: Vocabulary = defaultVocabulary(),
+): YearRange[] {
+  const lo = (value: number | null) => value ?? Number.NEGATIVE_INFINITY;
+  const hi = (value: number | null) => value ?? Number.POSITIVE_INFINITY;
+  let ranges: Array<[number, number]> = [
+    [lo(spec.years?.from ?? null), hi(spec.years?.to ?? null)],
+  ];
+  const cut = (from: number, to: number) => {
+    ranges = ranges.flatMap(([a, b]): Array<[number, number]> => {
+      if (to < a || from > b) {
+        return [[a, b]];
+      }
+      return [
+        ...(from > a ? [[a, from - 1] as [number, number]] : []),
+        ...(to < b ? [[to + 1, b] as [number, number]] : []),
+      ];
+    });
+  };
+  for (const era of spec.eras ?? []) {
+    cut(lo(era.from), hi(era.to));
+  }
+  // A claim moves every record of one genre, so it empties the rest only for a single-genre
+  // playlist; a playlist of several genres keeps the years another of its genres may fill.
+  if (spec.genres.length === 1) {
+    const others = genrePlaylists.flatMap((other) =>
+      other.kind === 'genre' && other.id !== spec.id ? other.genres : [],
+    );
+    for (const name of others) {
+      for (const claim of vocabulary.byName(name)?.claims ?? []) {
+        if (claim.whenTagged || claim.from.toLowerCase() !== spec.genres[0]?.toLowerCase()) {
+          continue;
+        }
+        cut(
+          lo(claim.yearFrom ?? null),
+          claim.yearBefore !== undefined ? claim.yearBefore - 1 : hi(null),
+        );
+      }
+    }
+  }
+  return ranges.map(([from, to]) => ({
+    from: Number.isFinite(from) ? from : null,
+    to: Number.isFinite(to) ? to : null,
+  }));
+}
+
 /**
  * The buckets of a genre playlist and their stock among `candidates` (already the ones it
  * wants): per era its places and distinct lead artists, plus "rest" for places no era owns;
- * a playlist without eras is one bucket, "all". An artist counts once per bucket.
+ * a playlist without eras is one bucket, "all". An artist counts once per bucket. With
+ * `rest` (see `restYears`) empty, the rest's places are filled from the eras' surplus at the
+ * build and it wants no stock of its own: its target is 0.
  */
 export function bucketStock(
   spec: Pick<GenreEntry, 'size' | 'eras'>,
   candidates: Candidate[],
   yearOf: (candidate: Candidate) => number | null,
+  rest?: YearRange[],
 ): BucketStock[] {
   const lead = (candidate: Candidate) => candidateKey(candidate).split('|')[0] ?? '';
-  const row = (era: string, places: number, members: Candidate[]): BucketStock => {
+  const row = (era: string, places: number, members: Candidate[], wanted = true): BucketStock => {
     const artists = new Set(members.map(lead)).size;
     return {
       era,
       places,
-      target: places * DEPTH_TARGET,
+      target: wanted ? places * DEPTH_TARGET : 0,
       artists,
       banked: new Set(members.filter(isBanked).map(lead)).size,
       weeks: places > 0 ? Math.round((artists / places) * 10) / 10 : null,
@@ -637,6 +701,7 @@ export function bucketStock(
         'rest',
         spec.size - owned,
         candidates.filter((candidate) => !eras.some((era) => inEra(yearOf(candidate), era))),
+        rest === undefined || rest.length > 0,
       ),
     );
   }
@@ -651,7 +716,12 @@ export function bucketStock(
  */
 function stockOf(spec: GenreEntry, seen: Candidate[], input: BuildInput): PlaylistStock {
   const lead = (candidate: Candidate) => candidateKey(candidate).split('|')[0] ?? '';
-  const rows = bucketStock(spec, seen, (candidate) => yearOf(candidate, input));
+  const rows = bucketStock(
+    spec,
+    seen,
+    (candidate) => yearOf(candidate, input),
+    restYears(spec, input.options.genrePlaylists, input.vocabulary),
+  );
   const target = spec.size * DEPTH_TARGET;
   const artists = new Set(seen.map(lead)).size;
   return {

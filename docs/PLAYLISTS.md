@@ -380,7 +380,12 @@ no outside request for that playlist beyond a preview whose cache entry has laps
 
 A bucket is one era of a genre playlist (or the whole playlist when it has no eras). Its stock
 is the distinct artists it can choose from; its target is three per place (`"share": 0.75` of
-20 places is 15 places, 45 artists). One track per artist per list means artists, not tracks,
+20 places is 15 places, 45 artists). The places no era owns form the "rest" bucket, whose
+years are the playlist's `years` less its eras, less the years another genre playlist's
+definition claims outright (Classic Rock takes hard rock released before 1990, so a Hard Rock
+playlist from 1968 with eras from 1985 has no rest years). A rest with no years left has a
+target of 0: its places are filled from the eras' surplus at the build, and the replenisher
+does not work it. Otherwise the replenisher aims the rest's lanes at its own years. One track per artist per list means artists, not tracks,
 are what runs out. `status` and `/admin/status` show, per bucket, the bank's stock and target
 (`bank`), and for each genre playlist rebuilt, the artists it chose from, how many were
 banked, and weeks of cover (artists divided by places: how many weekly draws the stock lasts)

@@ -635,3 +635,82 @@ test('the lastfm lane runs first, keeps unknown and lesser-known songs, and skip
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the rest bucket aims at the playlist's years no era owns", async () => {
+  // Pop from 2000 with an era from 2020: its rest is 2000-2019, and nothing fills it.
+  const { dir, config, db } = setup({ SD_AI_PROPOSE: 'on', SD_AI_WEB_SEARCH: 'off' });
+  try {
+    const { services } = world(NEW, {});
+    const asked: string[] = [];
+    const client: ReviewClient = {
+      messages: {
+        stream: (params) => {
+          asked.push(String(params.messages[0]?.content));
+          return {
+            finalMessage: async () =>
+              ({
+                id: 'msg',
+                type: 'message',
+                role: 'assistant',
+                model: 'claude-opus-5-5',
+                stop_reason: 'tool_use',
+                stop_sequence: null,
+                usage: { input_tokens: 1, output_tokens: 1 },
+                content: [
+                  {
+                    type: 'tool_use',
+                    id: 'toolu_1',
+                    name: 'submit_artists',
+                    input: { artists: [] },
+                  },
+                ],
+              }) as unknown as Anthropic.Message,
+          };
+        },
+      },
+    };
+    await replenish({ db, config, services, reviewClient: client }, { budget: 10_000 });
+    assert.ok(
+      asked.some((text) => text.includes('first released 2000-2019')),
+      asked.map((text) => text.split('\n')[1]).join('; '),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a rest with no years of its own has no target, so the replenisher leaves it', async () => {
+  const { dir, db } = setup();
+  try {
+    writeFileSync(
+      path.join(dir, 'config.json'),
+      JSON.stringify({
+        playlists: [
+          {
+            genre: 'Pop',
+            size: 4,
+            eras: [
+              { from: 2020, share: 0.5 },
+              { to: 2019, max: 0.5 },
+            ],
+          },
+        ],
+      }),
+    );
+    const config = loadConfig({
+      SD_DATA_DIR: dir,
+      SD_LISTENBRAINZ_USER: 'tester',
+      SD_LOG_LEVEL: 'error',
+    });
+    assert.deepEqual(
+      bankStock(db, config).map((row) => [row.era, row.places, row.target]),
+      [
+        ['2020+', 2, 6],
+        ['-2019', 0, 0],
+        ['rest', 2, 0],
+      ],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

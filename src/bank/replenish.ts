@@ -7,7 +7,9 @@
  * A bucket is a genre playlist's era (or the whole playlist when it has no eras). Its stock is
  * the distinct artists among banked candidates in the playlist's genres and the era's years
  * that are unheard, not blocked, not offered before and not flagged, and whose preview was not
- * found missing; its target is `DEPTH_TARGET` (3) artists per place. The library is not read
+ * found missing; its target is `DEPTH_TARGET` (3) artists per place. The "rest" bucket (the
+ * places no era owns) counts the years `restYears` leaves it (build.ts) and its lanes aim
+ * there; with no years left its target is 0 and it is not worked. The library is not read
  * here, so an owned candidate counts until the next refresh removes it.
  *
  * The run goes in rounds: each round gives every bucket under its target one lane step, the
@@ -68,10 +70,12 @@ import {
   bucketStock,
   eraLabel,
   inEra,
+  restYears,
   type BucketStock,
   type Era,
   type GenrePlaylistSpec,
   type ReviewDraft,
+  type YearRange,
 } from '../discovery/build.ts';
 import {
   candidateBucket,
@@ -296,7 +300,12 @@ export function bankStock(db: Db, config: Config, entries = bankEntries(db)): Ba
           spec.genres.includes(candidateBucket(candidate, config.vocabulary) ?? '') &&
           inYears(yearOf(candidate), spec.years),
       );
-    return bucketStock(spec, members, yearOf).map((row) => ({
+    return bucketStock(
+      spec,
+      members,
+      yearOf,
+      restYears(spec, config.genrePlaylists, config.vocabulary),
+    ).map((row) => ({
       ...row,
       playlist: spec.name,
       playlistId: spec.id,
@@ -343,6 +352,12 @@ interface Bucket {
   spec: GenreSpec;
   era: Era | null;
   label: string;
+  /** The years the bucket's stock counts: the era's, the rest's (`restYears`), or the playlist's. */
+  ranges: YearRange[];
+}
+
+function inRanges(year: number | null, ranges: YearRange[]): boolean {
+  return ranges.some((range) => inEra(year, range));
 }
 
 /** Replenishes the bank. The caller holds the refresh lock (see `runReplenish`). */
@@ -537,10 +552,8 @@ export async function replenish(
 
   /** One step of a lane for a bucket: true when it ran (found something or not). */
   const step = async (bucket: Bucket, lane: Lane): Promise<boolean> => {
-    const { spec, era } = bucket;
+    const { spec, era, ranges } = bucket;
     const genre = spec.genres[0] as string;
-    const from = era?.from ?? spec.years?.from ?? null;
-    const to = era?.to ?? spec.years?.to ?? null;
     let tracks: DeezerTrack[] = [];
     let ran = false;
     let stepKey = '';
@@ -548,7 +561,7 @@ export async function replenish(
       if (!services.lastfm) {
         return false;
       }
-      for (const item of await lastfmPlan(bucket, from, to)) {
+      for (const item of await lastfmPlan(bucket)) {
         if (done(item.key)) {
           continue;
         }
@@ -585,7 +598,8 @@ export async function replenish(
       return false;
     }
     if (lane === 'era-playlists') {
-      for (const decade of decades(from, to)) {
+      const covered = [...new Set(ranges.flatMap((range) => decades(range.from, range.to)))];
+      for (const decade of covered) {
         stepKey = `era-playlists:${decade} ${genreWords(genre)}`;
         if (done(stepKey)) {
           continue;
@@ -606,7 +620,7 @@ export async function replenish(
             entry.aim === spec.id ||
             spec.genres.includes(candidateBucket(entry.candidate, config.vocabulary) ?? ''),
         )
-        .filter((entry) => !era || inEra(yearOf(entry.candidate), era))
+        .filter((entry) => bucket.label === 'all' || inRanges(yearOf(entry.candidate), ranges))
         .reverse()
         .map((entry) => entry.candidate.artist);
       const seeds = [...new Set([...banked, ...(await seedsOf(genre))])];
@@ -653,7 +667,11 @@ export async function replenish(
         {
           playlist: spec.name,
           genres: spec.genres,
-          era: era ? eraLabel(era) : null,
+          era: era
+            ? eraLabel(era)
+            : bucket.label === 'rest'
+              ? ranges.map((range) => eraLabel(range)).join(', ')
+              : null,
           brief: spec.brief ?? null,
           taste: tasteProfile(db, [], []),
           exclude: [...new Set(bankEntries(db).map((entry) => entry.candidate.artist))].slice(
@@ -706,16 +724,14 @@ export async function replenish(
    */
   const lastfmPlan = async (
     bucket: Bucket,
-    from: number | null,
-    to: number | null,
   ): Promise<Array<{ key: string; run: () => Promise<LastfmTrack[]> }>> => {
     const lastfm = services.lastfm as LastfmClient;
     const { spec } = bucket;
     const listener = await listenerGenres(spec.genres[0] as string);
-    const aimed = bucket.era !== null;
+    const aimed = bucket.label !== 'all';
     const songs = spec.genres
       .flatMap((genre) => listener?.songSeeds?.get(genre) ?? [])
-      .filter((song) => !aimed || inEra(song.year, { from, to }))
+      .filter((song) => !aimed || inRanges(song.year, bucket.ranges))
       .slice(0, LASTFM_SONG_SEEDS);
     const artists = spec.genres
       .flatMap((genre) => listener?.seeds.get(genre) ?? [])
@@ -896,7 +912,12 @@ export async function replenish(
       }
       const spec = specs.find((entry) => entry.id === next.playlistId) as GenreSpec;
       const era = (spec.eras ?? []).find((entry) => eraLabel(entry) === next.era) ?? null;
-      const bucket: Bucket = { spec, era, label: next.era };
+      const ranges = era
+        ? [era]
+        : next.era === 'rest'
+          ? restYears(spec, config.genrePlaylists, config.vocabulary)
+          : [spec.years ?? { from: null, to: null }];
+      const bucket: Bucket = { spec, era, label: next.era, ranges };
       const aside = setAside.get(key) ?? new Set<Lane>();
       setAside.set(key, aside);
       for (const lane of lanes) {
