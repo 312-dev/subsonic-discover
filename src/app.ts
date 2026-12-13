@@ -37,7 +37,12 @@ import { removeOwned } from './owned-sweep.ts';
 import { buildLibraryIndex } from './sources/library.ts';
 import { readListenState } from './sources/listen-index.ts';
 import { SubsonicClient } from './sources/subsonic-client.ts';
-import { handlers, PREVIEW_SECONDS, type ApiContext } from './subsonic/api.ts';
+import {
+  handlers,
+  openSubsonicExtensions,
+  PREVIEW_SECONDS,
+  type ApiContext,
+} from './subsonic/api.ts';
 import { authenticate, safeEqual } from './subsonic/auth.ts';
 import { TemplateStore } from './covers/templates.ts';
 import { CoverService } from './subsonic/cover.ts';
@@ -522,10 +527,14 @@ export function createApp(config: Config, options: AppOptions = {}): App {
       s: params.get('s'),
       apiKey: params.get('apiKey'),
     });
+    // The OpenSubsonic spec: "Unlike all other APIs getOpenSubsonicExtensions must be publicly
+    // accessible", so a client can read the extensions before it logs in. Credentials sent
+    // with it, right or wrong, are not checked.
+    const open = method === 'getOpenSubsonicExtensions';
     try {
       // Credentials in the query are checked before any body is read.
       let user =
-        values.has('u') || values.has('apiKey')
+        !open && (values.has('u') || values.has('apiKey'))
           ? authenticate(credentials(new Params(values)), config.users)
           : null;
       if (req.method === 'POST') {
@@ -550,6 +559,11 @@ export function createApp(config: Config, options: AppOptions = {}): App {
       }
       const params = new Params(values);
       format = formatOf(params.get('f'));
+      if (open) {
+        const { body, contentType } = okBody(openSubsonicExtensions(), format);
+        send(res, 200, contentType, body);
+        return;
+      }
       user ??= authenticate(credentials(params), config.users);
       entry.user = user.username;
       catalog.refreshIfStale();

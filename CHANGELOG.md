@@ -91,6 +91,8 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- `getOpenSubsonicExtensions` answers without a login, as the OpenSubsonic spec requires, so a
+  client can read the extensions before it logs in. Every other method still needs one.
 - The seeded playlists' career rule left out old artists Deezer lists only by reissues or
   later albums (an artist active since the 1950s dated 2004). Deezer's year now leaves an
   artist out only when MusicBrainz confirms the start is after `startedBy`; an artist

@@ -28,8 +28,9 @@ albums and artists derived from the current playlists, and the playlists themsel
 
 ## Detecting subsonic-discover
 
-`getOpenSubsonicExtensions` lists `{ "name": "subsonicDiscover", "versions": [1] }`, and
-every response carries `"openSubsonic": true`, `"type": "subsonic-discover"` and
+`getOpenSubsonicExtensions` lists `{ "name": "subsonicDiscover", "versions": [1] }`. It
+answers without a login, as the OpenSubsonic spec requires, so a client can check before it
+asks for credentials. Every response carries `"openSubsonic": true`, `"type": "subsonic-discover"` and
 `serverVersion` (this release's version). A client that sees the extension knows it is
 talking to a preview-only discovery source, not a music library, and should:
 
@@ -96,7 +97,9 @@ an entry per artist.
 | API key  | `apiKey` alone (OpenSubsonic)               |
 
 All comparisons are constant-time. Wrong credentials answer error 40, a missing parameter 10,
-an unknown API key 44, and an API key combined with `u`/`p`/`t` 43.
+an unknown API key 44, and an API key combined with `u`/`p`/`t` 43. Every method needs a login
+except `getOpenSubsonicExtensions`, which the OpenSubsonic spec makes public: it answers
+without credentials, and does not check any that are sent.
 
 ## Error codes
 

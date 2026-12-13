@@ -549,6 +549,11 @@ const EXTENSIONS = [
   { name: 'subsonicDiscover', versions: [1] },
 ];
 
+/** The `getOpenSubsonicExtensions` answer; app.ts serves it without a login. */
+export function openSubsonicExtensions(): Payload {
+  return { openSubsonicExtensions: EXTENSIONS };
+}
+
 export type Handler = (ctx: ApiContext) => Payload;
 
 const readOnly: Handler = () => {
@@ -558,7 +563,7 @@ const readOnly: Handler = () => {
 export const handlers: Record<string, Handler> = {
   ping: () => ({}),
   getLicense: () => ({ license: { valid: true } }),
-  getOpenSubsonicExtensions: () => ({ openSubsonicExtensions: EXTENSIONS }),
+  getOpenSubsonicExtensions: () => openSubsonicExtensions(),
   tokenInfo: (ctx) => ({ tokenInfo: { username: ctx.user.username } }),
   getMusicFolders: () => ({ musicFolders: { musicFolder: [{ id: FOLDER_ID, name: 'Previews' }] } }),
 

@@ -19,6 +19,8 @@ week.
   and `token` query values.
 - Hook header values that use `${VAR}` are expanded at send time and never stored in the
   database.
+- Every Subsonic method needs a login except `getOpenSubsonicExtensions`, which the
+  OpenSubsonic spec makes public; it returns only the fixed list of supported extensions.
 - Admin endpoints are disabled unless `SD_ADMIN_TOKEN` is set.
 - Audio and artwork are fetched only from allowlisted hosts, and redirects are followed only to
   them, so a stored URL cannot make the server fetch from your internal network.

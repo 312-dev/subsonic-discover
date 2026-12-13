@@ -283,6 +283,37 @@ test('auth: token auth and the api key from the config file work; wrong password
   assert.equal(((await posted.json()) as Json)['subsonic-response'].status, 'ok');
 });
 
+test('getOpenSubsonicExtensions answers without a login; every other method still needs one', async () => {
+  const get = async (query: string) =>
+    ((await (await fetch(`${base}/rest/${query}`)).json()) as Json)['subsonic-response'];
+  // The OpenSubsonic spec: it "must be publicly accessible", so a client can read the
+  // extensions before it logs in. Credentials, right or wrong, change nothing.
+  for (const query of [
+    'getOpenSubsonicExtensions.view?f=json',
+    'getOpenSubsonicExtensions?u=alice&p=nope&f=json',
+    `getOpenSubsonicExtensions?${auth}&f=json`,
+  ]) {
+    const response = await get(query);
+    assert.equal(response.status, 'ok', query);
+    assert.ok(
+      response.openSubsonicExtensions.some((entry: Json) => entry.name === 'subsonicDiscover'),
+    );
+  }
+  const posted = await fetch(`${base}/rest/getOpenSubsonicExtensions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'f=json',
+  });
+  assert.equal(((await posted.json()) as Json)['subsonic-response'].status, 'ok');
+  // Every other method keeps its login.
+  for (const method of ['ping', 'getPlaylists']) {
+    const response = await get(`${method}.view?f=json`);
+    assert.equal(response.status, 'failed', method);
+    assert.equal(response.error.code, 10, method);
+    assert.equal((await get(`${method}?u=alice&p=nope&f=json`)).error.code, 40, method);
+  }
+});
+
 test('errors: missing parameter, not found, read-only playlists, unknown method, download', async () => {
   const call = async (query: string) =>
     ((await (await fetch(`${base}/rest/${query}&${auth}&f=json`)).json()) as Json)[
