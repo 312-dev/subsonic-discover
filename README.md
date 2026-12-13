@@ -248,8 +248,11 @@ See [docs/PLAYLISTS.md](docs/PLAYLISTS.md#ai-review) for how verdicts are applie
 
 Genre playlists choose from a bank of candidates kept between runs, refilled by
 `node dist/cli.js replenish` (also daily at `SD_BANK_HOUR`, and before a refresh when a
-bucket is short) by the era and genre that need it most, within `SD_BANK_BUDGET` requests.
-See [docs/PLAYLISTS.md](docs/PLAYLISTS.md#candidate-bank).
+bucket is short), giving every short era and genre a turn each round, neediest first, within
+`SD_BANK_BUDGET` requests. With `SD_LASTFM_API_KEY` set, its first lane follows Last.fm's
+similar tracks and artists from your own top songs and artists, leaving out artists you know
+and very popular songs, and bank finds take their genre tags from MusicBrainz and Last.fm
+instead of ListenBrainz. See [docs/PLAYLISTS.md](docs/PLAYLISTS.md#candidate-bank).
 
 ### AI artist scout
 

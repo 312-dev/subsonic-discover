@@ -18,6 +18,13 @@ All notable changes are listed here. The format follows
   are scored by the AI review at intake.
 - Bank stock, targets and weeks of cover per bucket in `status`, `/admin/status` and the
   refresh stats.
+- A Last.fm bank lane, run first, with `SD_LASTFM_API_KEY` (environment only): similar tracks
+  of your top songs, similar artists of your top artists and the genres' tag artists, leaving
+  out artists you know (`SD_LASTFM_SKIP_KNOWN`) and songs over `SD_LASTFM_MAX_PLAYCOUNT`
+  plays. With the key, bank finds take genre tags from MusicBrainz and Last.fm, not
+  ListenBrainz.
+- `replenish` reports requests per lane and service, per Deezer endpoint and Last.fm method,
+  and wall time spent on MusicBrainz, ListenBrainz and previews.
 
 - Era mixes for genre playlists (`eras`): each era's share of places is filled from its best
   candidates first, the rest from any year, with an optional `max` per era. Years are the
@@ -59,6 +66,11 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
+- The replenisher works in rounds, every short bucket one step each, and sets a lane aside
+  for a bucket when three of its steps in a row banked songs but none for that bucket.
+- Bank lanes skip tracks that cannot add stock before any lookup, reuse the ISRC Deezer lists
+  with a track, skip artists already banked, and look up a preview only while a bucket it
+  lands in is under target.
 - New Releases takes artists you play now: an artist needs `newReleases.recentListens` (5)
   listens in the last `newReleases.recentDays` (365) days, counted from your listen history by
   the history walk, and the playlist is ordered by those listens, the last 90 days counting
