@@ -188,11 +188,12 @@ export interface ExcludedSong {
 /**
  * Replaces the songs left out of taste (SD_TASTE_EXCLUDE_PLAYLISTS). Their listens stay in
  * `artist_listens` and in the heard index, and every count read here skips them, so a change
- * to the playlists takes effect at once and nothing has to be counted again.
+ * to the playlists takes effect at once and nothing has to be counted again. The songs of the
+ * seeded playlists (see `registerSeededSongs`) are kept.
  */
 export function setTasteExcluded(db: Db, songs: ExcludedSong[]): void {
   transaction(db, () => {
-    db.exec('DELETE FROM taste_excluded');
+    db.exec('DELETE FROM taste_excluded WHERE playlist IS NULL');
     const insert = db.prepare('INSERT INTO taste_excluded (song, recording) VALUES (?, ?)');
     for (const song of songs) {
       insert.run(matchKey(song.artist, song.title), song.recordingMbid || null);
@@ -200,9 +201,65 @@ export function setTasteExcluded(db: Db, songs: ExcludedSong[]): void {
   });
 }
 
-/** How many songs are left out of taste. */
+/** How many songs of SD_TASTE_EXCLUDE_PLAYLISTS are left out of taste. */
 export function tasteExcludedCount(db: Db): number {
-  return (db.prepare('SELECT COUNT(*) AS n FROM taste_excluded').get() as { n: number }).n;
+  return (
+    db.prepare('SELECT COUNT(*) AS n FROM taste_excluded WHERE playlist IS NULL').get() as {
+      n: number;
+    }
+  ).n;
+}
+
+/**
+ * Leaves out of taste, for good, every song the latest committed cycle serves in the given
+ * seeded playlists: their listens are not counted (whichever client sent them to ListenBrainz)
+ * and they do not make an artist known (see `seededSongKeys`). Returns how many were added.
+ * Run it in the transaction that commits the cycle.
+ */
+export function registerSeededSongs(db: Db, playlistIds: Set<string>): number {
+  if (playlistIds.size === 0) {
+    return 0;
+  }
+  const ids = [...playlistIds];
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT e.playlist_id AS playlist, t.match_key AS song, t.recording_mbid AS recording
+       FROM playlist_entries e JOIN tracks t ON t.id = e.track_id
+       WHERE e.cycle_id = (SELECT MAX(id) FROM cycles WHERE status = 'committed')
+         AND e.playlist_id IN (${ids.map(() => '?').join(', ')})`,
+    )
+    .all(...ids) as Array<{ playlist: string; song: string; recording: string | null }>;
+  const known = db.prepare(
+    'SELECT 1 FROM taste_excluded WHERE song = ? AND playlist IS NOT NULL LIMIT 1',
+  );
+  const insert = db.prepare(
+    'INSERT INTO taste_excluded (song, recording, playlist) VALUES (?, ?, ?)',
+  );
+  let added = 0;
+  for (const row of rows) {
+    if (!known.get(row.song)) {
+      insert.run(row.song, row.recording, row.playlist);
+      added += 1;
+    }
+  }
+  return added;
+}
+
+/** Whether a seeded playlist has served the song with this match key. */
+export function isSeededSong(db: Db, song: string): boolean {
+  return (
+    db
+      .prepare('SELECT 1 FROM taste_excluded WHERE song = ? AND playlist IS NOT NULL LIMIT 1')
+      .get(song) !== undefined
+  );
+}
+
+/** The match keys of every song a seeded playlist has served. */
+export function seededSongKeys(db: Db): Set<string> {
+  const rows = db
+    .prepare('SELECT DISTINCT song FROM taste_excluded WHERE playlist IS NOT NULL')
+    .all() as Array<{ song: string }>;
+  return new Set(rows.map((row) => row.song));
 }
 
 /** Listens by one artist key: in the whole window, and in its last `RECENT_DAYS` days. */

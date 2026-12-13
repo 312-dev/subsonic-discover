@@ -59,6 +59,17 @@
  * (ai-review.ts), so the build can pick by fit with no request of its own; with
  * SD_AI_ENERGY_ORDER on, their energy is rated too.
  *
+ * A seeded playlist (`seeded` in the config, such as Roots) is stocked apart: its buckets
+ * count only candidates aimed at it, and the other playlists' buckets do not count those, so
+ * neither steers the other. Its buckets are worked only by lanes that start from its seeds
+ * (`seeded.artists`, and with `seeded.library` the library artists in its genres the last
+ * refresh found), one seed a step: `lastfm` (top tracks of the seed's Last.fm similar
+ * artists, the listener's known artists not skipped), `one-step-out` from the seed,
+ * `genre-radio` (the seed's Deezer radio) and `deep-cuts` (the seed's own songs past its
+ * `DEEP_CUT_RANK` most played on Deezer, the only way a seed's songs are banked). Nothing is
+ * read from the listener's taste. An artist whose first release is after `seeded.startedBy`
+ * is not banked for it (career.ts, Deezer albums, seeds exempt).
+ *
  * Resumable: a lane step that ran is remembered in `mb_cache` for `LANE_DAYS` days and not
  * repeated, and what it found is banked as it goes, so a run cut short continues where it
  * stopped.
@@ -112,8 +123,9 @@ import {
   type Services,
 } from '../refresh.ts';
 import type { LastfmClient, LastfmTag, LastfmTrack } from '../sources/lastfm.ts';
-import { countedArtistNames, isHeard, loadHeard } from '../sources/listen-index.ts';
+import { countedArtistNames, isHeard, loadHeard, seededSongKeys } from '../sources/listen-index.ts';
 import type { MbArtistRecording, MbIsrcRecording } from '../sources/musicbrainz.ts';
+import { firstReleaseYear, recordCareerExcluded } from './career.ts';
 import {
   bankAdd,
   bankEntries,
@@ -154,13 +166,24 @@ const LOCK_TTL_MS = 2 * 60 * 1000;
 export const STALL_STEPS = 3;
 
 type GenreSpec = Extract<GenrePlaylistSpec, { kind: 'genre' }>;
-export type Lane = 'lastfm' | 'era-playlists' | 'one-step-out' | 'genre-radio' | 'ai-propose';
+export type Lane =
+  'lastfm' | 'era-playlists' | 'one-step-out' | 'genre-radio' | 'ai-propose' | 'deep-cuts';
 const LANES: Lane[] = ['lastfm', 'era-playlists', 'one-step-out', 'genre-radio', 'ai-propose'];
+/** A seeded playlist's lanes: only those that start from its seeds. */
+const SEEDED_LANES: Lane[] = ['lastfm', 'one-step-out', 'genre-radio', 'deep-cuts'];
 
 /** The lanes a bucket tries, in order: `lastfm` only with a Last.fm key. */
-function lanesFor(services: Services): Lane[] {
-  return services.lastfm ? LANES : LANES.filter((lane) => lane !== 'lastfm');
+function lanesFor(services: Services, spec: GenreSpec): Lane[] {
+  const lanes = spec.seeded ? SEEDED_LANES : LANES;
+  return services.lastfm ? lanes : lanes.filter((lane) => lane !== 'lastfm');
 }
+
+/** A seed's songs a seeded playlist may take: past this many of its most played on Deezer. */
+const DEEP_CUT_RANK = 10;
+/** How far down a seed's most played the deep cuts are read. */
+const DEEP_CUT_DEPTH = 50;
+/** Library seeds of a seeded playlist (see refresh.ts), the artists with most songs first. */
+export const LIBRARY_SEEDS = 20;
 
 /** Last.fm lane: song seeds, artist seeds and tags per bucket, and what each step reads. */
 const LASTFM_SONG_SEEDS = 25;
@@ -288,6 +311,18 @@ function genreSpecs(config: Config): GenreSpec[] {
   return config.genrePlaylists.filter((spec): spec is GenreSpec => spec.kind === 'genre');
 }
 
+/**
+ * Whether a banked candidate aimed at `aim` counts for `spec`: a seeded playlist counts only
+ * those aimed at it, and no other playlist counts those aimed at a seeded one, so neither
+ * steers the other.
+ */
+function countsFor(spec: GenreSpec, aim: string | null, config: Config): boolean {
+  if (spec.seeded) {
+    return aim === spec.id;
+  }
+  return !genreSpecs(config).some((other) => other.seeded && other.id === aim);
+}
+
 /** The year the genre rules and eras use for a candidate: the first release, else the earliest seen. */
 function yearOf(candidate: Candidate): number | null {
   const years = candidateYears(candidate);
@@ -298,12 +333,18 @@ function inYears(year: number | null, years: GenreSpec['years']): boolean {
   return !years || inEra(year, { from: years.from, to: years.to });
 }
 
-/** The buckets (`playlistId|era`) a candidate counts in, as `bankStock` sorts it. */
-function bucketKeysOf(candidate: Candidate, config: Config): string[] {
+/** The buckets (`playlistId|era`) a candidate aimed at `aim` counts in, as `bankStock` sorts it. */
+function bucketKeysOf(candidate: Candidate, config: Config, aim: string | null): string[] {
   const bucket = candidateBucket(candidate, config.vocabulary);
   const year = yearOf(candidate);
   return genreSpecs(config)
-    .filter((spec) => bucket !== null && spec.genres.includes(bucket) && inYears(year, spec.years))
+    .filter(
+      (spec) =>
+        countsFor(spec, aim, config) &&
+        bucket !== null &&
+        spec.genres.includes(bucket) &&
+        inYears(year, spec.years),
+    )
     .map((spec) => {
       const era = (spec.eras ?? []).find((entry) => inEra(year, entry));
       return `${spec.id}|${era ? eraLabel(era) : spec.eras?.length ? 'rest' : 'all'}`;
@@ -322,6 +363,7 @@ export function bankStock(db: Db, config: Config, entries = bankEntries(db)): Ba
   const usable = entries.filter((entry) => usableEntry(entry, config, heard, blocked, offered));
   return genreSpecs(config).flatMap((spec) => {
     const members = usable
+      .filter((entry) => countsFor(spec, entry.aim, config))
       .map((entry) => entry.candidate)
       .filter(
         (candidate) =>
@@ -425,7 +467,7 @@ export async function replenish(
   };
   const before = bankStock(db, config);
   const heard = loadHeard(db);
-  const isKnown = knownArtists(heard, countedArtistNames(db), null);
+  const isKnown = knownArtists(heard, countedArtistNames(db), null, seededSongKeys(db));
   const ctx: GatherContext = {
     lb: services.lb,
     mb: services.mb,
@@ -576,9 +618,11 @@ export async function replenish(
     readCache<boolean>(db, `bank-lane:${key}`, LANE_DAYS, now()) === true;
   const mark = (key: string) => writeCache(db, `bank-lane:${key}`, true, now());
 
-  const bucketKeys = (candidate: Candidate) => bucketKeysOf(candidate, config);
   /** Banks what a lane found: candidates in some genre playlist's genres and years. */
   const intake = async (found: Candidate[], lane: Lane, aim: string): Promise<number> => {
+    const bucketKeys = (candidate: Candidate) => bucketKeysOf(candidate, config, aim);
+    // What a seeded playlist's lanes find counts only for it, and theirs only for the rest.
+    const aimed = specs.filter((spec) => countsFor(spec, aim, config));
     const blocked = blockedKeys(db);
     const offered = offeredKeys(db, config.offerWindowDays, now());
     const known = new Set(bankEntries(db).map((entry) => entry.key));
@@ -596,7 +640,7 @@ export async function replenish(
           [candidate, { ...candidate, year: EARLIEST_YEAR, firstReleaseYear: EARLIEST_YEAR }].some(
             (dated) => {
               const bucket = candidateBucket(dated, config.vocabulary);
-              return bucket !== null && specs.some((spec) => spec.genres.includes(bucket));
+              return bucket !== null && aimed.some((spec) => spec.genres.includes(bucket));
             },
           )
         );
@@ -611,7 +655,7 @@ export async function replenish(
         return false;
       }
       const bucket = candidateBucket(candidate, config.vocabulary);
-      return specs.some(
+      return aimed.some(
         (spec) =>
           bucket !== null && spec.genres.includes(bucket) && inYears(yearOf(candidate), spec.years),
       );
@@ -655,6 +699,9 @@ export async function replenish(
 
   /** One step of a lane for a bucket: true when it ran (found something or not). */
   const step = async (bucket: Bucket, lane: Lane): Promise<boolean> => {
+    if (bucket.spec.seeded) {
+      return seededStep(bucket.spec, lane);
+    }
     const { spec, era, ranges } = bucket;
     const genre = spec.genres[0] as string;
     let tracks: DeezerTrack[] = [];
@@ -686,7 +733,7 @@ export async function replenish(
         funnel.noRecording += listed.length - candidates.length;
         const aimed = `${spec.id}|${bucket.label}`;
         for (const candidate of candidates) {
-          const keys = bucketKeys(candidate);
+          const keys = bucketKeysOf(candidate, config, spec.id);
           if (keys.length === 0) {
             funnel.outside += 1;
           } else if (keys.includes(aimed)) {
@@ -874,10 +921,13 @@ export async function replenish(
   const lastfmArtistOk = (name: string) => !config.lastfm.skipKnown || !isKnown(name);
 
   /** The top tracks of the first artists in `names` the lane keeps and the bank lacks. */
-  const topTracksOf = async (names: string[]): Promise<LastfmTrack[]> => {
+  const topTracksOf = async (
+    names: string[],
+    keep: (name: string) => boolean = lastfmArtistOk,
+  ): Promise<LastfmTrack[]> => {
     const banked = new Set(bankEntries(db).map((entry) => normalizeName(entry.candidate.artist)));
     const follow = names
-      .filter((name) => lastfmArtistOk(name) && !banked.has(normalizeName(name)))
+      .filter((name) => keep(name) && !banked.has(normalizeName(name)))
       .slice(0, LASTFM_ARTISTS_FOLLOWED);
     const out: LastfmTrack[] = [];
     for (const name of follow) {
@@ -893,7 +943,11 @@ export async function replenish(
    * SD_LASTFM_MAX_PLAYCOUNT plays, not a version, not already banked, heard, blocked or
    * offered; at most `LASTFM_PER_ARTIST` per artist and `LASTFM_STEP_SONGS` in all.
    */
-  const pickLastfm = (tracks: LastfmTrack[], funnel: LastfmFunnel): LastfmTrack[] => {
+  const pickLastfm = (
+    tracks: LastfmTrack[],
+    funnel: LastfmFunnel,
+    keep: (name: string) => boolean = lastfmArtistOk,
+  ): LastfmTrack[] => {
     const worth = worthNow();
     const max = config.lastfm.maxPlaycount;
     const perArtist = new Map<string, number>();
@@ -902,7 +956,7 @@ export async function replenish(
     for (const track of tracks) {
       const key = matchKey(track.artist, track.name);
       const artist = normalizeName(track.artist);
-      if (!lastfmArtistOk(track.artist)) {
+      if (!keep(track.artist)) {
         funnel.known += 1;
       } else if (max > 0 && (track.playcount ?? 0) > max) {
         funnel.popular += 1;
@@ -975,6 +1029,156 @@ export async function replenish(
     return out;
   };
 
+  /**
+   * A seeded playlist's seeds: its `seeded.artists`, then, with `seeded.library`, the library
+   * artists in its genres the last refresh found (see refresh.ts).
+   */
+  const seedsFor = (spec: GenreSpec): string[] => [
+    ...new Set([
+      ...(spec.seeded?.artists ?? []),
+      ...(spec.seeded?.library
+        ? (readCache<string[]>(db, `seeded-library:${spec.id}`, Infinity, now()) ?? [])
+        : []),
+    ]),
+  ];
+
+  /**
+   * One step of a seeded playlist's lane, for one seed at a time; nothing is read from the
+   * listener's taste, and the artists he knows are not skipped. A seed's own songs come only
+   * from `deep-cuts`: past its `DEEP_CUT_RANK` most played on Deezer.
+   *
+   *   lastfm        the top tracks of artists Last.fm finds similar to the seed, songs over
+   *                 SD_LASTFM_MAX_PLAYCOUNT left out
+   *   one-step-out  as for any playlist, from the seed
+   *   genre-radio   the seed's Deezer radio
+   *   deep-cuts     the seed's own songs past its most played
+   */
+  const seededStep = async (spec: GenreSpec, lane: Lane): Promise<boolean> => {
+    const seeds = seedsFor(spec);
+    const seedNames = new Set(seeds.map(normalizeName));
+    const isSeed = (name: string) => seedNames.has(normalizeName(name));
+    for (const seed of seeds) {
+      const stepKey = `seeded:${spec.id}:${lane}:${normalizeName(seed)}`;
+      if (done(stepKey)) {
+        continue;
+      }
+      let tracks: DeezerTrack[] = [];
+      if (lane === 'lastfm') {
+        if (!services.lastfm) {
+          return false;
+        }
+        const lastfm = services.lastfm;
+        let found: LastfmTrack[] = [];
+        try {
+          const similar = await lastfm.similarArtists(seed, LASTFM_SIMILAR_ARTISTS);
+          found = await topTracksOf(
+            similar.map((entry) => entry.name),
+            (name) => !isSeed(name),
+          );
+        } catch (error) {
+          log.warn('Last.fm lane step failed', { step: stepKey, error });
+        }
+        const funnel = ((stats.lastfmFunnel ??= {}).seeded ??= emptyFunnel());
+        funnel.steps += 1;
+        funnel.returned += found.length;
+        const picked = pickLastfm(found, funnel, (name) => !isSeed(name));
+        tracks = await onDeezer(picked);
+        funnel.notOnDeezer += picked.length - tracks.length;
+      } else if (lane === 'one-step-out') {
+        tracks = await oneStepOut(seed, isSeed);
+      } else {
+        const artist = (await services.deezer.searchArtist(seed)).find(
+          (entry) => normalizeName(entry.name) === normalizeName(seed),
+        );
+        if (artist && lane === 'genre-radio') {
+          tracks = await services.deezer.artistRadio(artist.id);
+        } else if (artist && lane === 'deep-cuts') {
+          const worth = worthNow();
+          tracks = (await services.deezer.artistTop(artist.id, DEEP_CUT_DEPTH))
+            .slice(DEEP_CUT_RANK)
+            .filter((track) => normalizeName(track.artist?.name ?? '') === normalizeName(seed))
+            .filter(worth)
+            .slice(0, TRACKS_PER_ARTIST);
+        }
+      }
+      mark(stepKey);
+      if (lane !== 'deep-cuts') {
+        tracks = tracks.filter((track) => !isSeed(track.artist?.name ?? ''));
+      }
+      const found = await enrichDeezerTracks(dedupe(tracks), enrichNow(), `bank-${lane}`);
+      await intake(await careerRule(spec, found, tracks, isSeed), lane, spec.id);
+      return true;
+    }
+    return false;
+  };
+
+  /**
+   * Leaves out the artists whose first release is after the seeded playlist's
+   * `seeded.startedBy` (career.ts), seeds exempt. An artist with a song found from that year
+   * or before needs no lookup; for the rest Deezer's albums are read once, for good, and an
+   * artist left out is logged with the year found. An artist whose albums cannot be read is
+   * kept.
+   */
+  const careerRule = async (
+    spec: GenreSpec,
+    found: Candidate[],
+    tracks: DeezerTrack[],
+    isSeed: (name: string) => boolean,
+  ): Promise<Candidate[]> => {
+    const startedBy = spec.seeded?.startedBy ?? null;
+    if (startedBy === null) {
+      return found;
+    }
+    const byArtist = new Map<string, Candidate[]>();
+    for (const candidate of found) {
+      const key = normalizeName(candidate.artist);
+      byArtist.set(key, [...(byArtist.get(key) ?? []), candidate]);
+    }
+    const ids = new Map(
+      tracks.flatMap((track) =>
+        track.artist ? [[normalizeName(track.artist.name), track.artist.id] as const] : [],
+      ),
+    );
+    const out: Candidate[] = [];
+    for (const [key, candidates] of byArtist) {
+      const name = (candidates[0] as Candidate).artist;
+      const early = candidates.some((candidate) => {
+        const year = yearOf(candidate);
+        return year !== null && year <= startedBy;
+      });
+      if (isSeed(name) || early) {
+        out.push(...candidates);
+        continue;
+      }
+      let year: number | null = null;
+      try {
+        const id =
+          ids.get(key) ??
+          (await services.deezer.searchArtist(name)).find(
+            (entry) => normalizeName(entry.name) === key,
+          )?.id;
+        year = id === undefined ? null : await firstReleaseYear(db, services.deezer, id, now());
+      } catch (error) {
+        log.warn("an artist's first release could not be read; the artist is kept", {
+          artist: name,
+          error,
+        });
+      }
+      if (year !== null && year > startedBy) {
+        log.info('career rule: artist left out of a seeded playlist', {
+          playlist: spec.name,
+          artist: name,
+          firstRelease: year,
+          startedBy,
+        });
+        recordCareerExcluded(db, spec.id, name, year, now());
+        continue;
+      }
+      out.push(...candidates);
+    }
+    return out;
+  };
+
   // Rounds: each round gives every bucket under target one lane step, the emptiest against
   // its target first, so no bucket can spend the whole budget while others wait. A lane whose
   // last `STALL_STEPS` steps for a bucket each banked songs and none of them raised that
@@ -986,7 +1190,6 @@ export async function replenish(
   const keyOf = (row: Pick<BankBucket, 'playlistId' | 'era'>) => `${row.playlistId}|${row.era}`;
   const stockOf = (key: string) =>
     bankStock(db, config).find((row) => keyOf(row) === key)?.artists ?? 0;
-  const lanes = lanesFor(services);
 
   // Banked songs not yet dated by their first release (banked before the dating, by a run
   // that stopped first, or whose lookup failed), up to `REDATE_PER_RUN`, those with a
@@ -1017,7 +1220,9 @@ export async function replenish(
         (row) =>
           row.target > 0 &&
           row.artists < row.target &&
-          (setAside.get(keyOf(row))?.size ?? 0) < lanes.length,
+          (setAside.get(keyOf(row))?.size ?? 0) <
+            lanesFor(services, specs.find((spec) => spec.id === row.playlistId) as GenreSpec)
+              .length,
       )
       .sort((a, b) => a.artists / a.target - b.artists / b.target);
     if (round.length === 0) {
@@ -1047,7 +1252,7 @@ export async function replenish(
       const bucket: Bucket = { spec, era, label: next.era, ranges };
       const aside = setAside.get(key) ?? new Set<Lane>();
       setAside.set(key, aside);
-      for (const lane of lanes) {
+      for (const lane of lanesFor(services, spec)) {
         if (aside.has(lane)) {
           continue;
         }
@@ -1188,7 +1393,10 @@ async function scoreBank(deps: ReplenishDeps): Promise<number> {
       continue;
     }
     const bucket = candidateBucket(entry.candidate, config.vocabulary);
-    const spec = genreSpecs(config).find((each) => bucket !== null && each.genres.includes(bucket));
+    const spec = genreSpecs(config).find(
+      (each) =>
+        countsFor(each, entry.aim, config) && bucket !== null && each.genres.includes(bucket),
+    );
     if (!spec || reviewer.cachedFit(entry.candidate, spec.id, hash) !== null) {
       continue;
     }

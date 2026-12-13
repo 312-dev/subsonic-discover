@@ -190,6 +190,17 @@ export class DeezerClient {
     return body?.data ?? [];
   }
 
+  /** An artist's albums, singles and compilations on Deezer, at most `limit`, in no set order. */
+  async artistAlbums(
+    artistId: number,
+    limit = 100,
+  ): Promise<Array<{ id: number; title: string; release_date?: string }>> {
+    const body = await this.getJson<{
+      data?: Array<{ id: number; title: string; release_date?: string }>;
+    }>('artistAlbums', `/artist/${artistId}/albums?limit=${limit}`);
+    return body?.data ?? [];
+  }
+
   /** An artist's most played tracks on Deezer. */
   async artistTop(artistId: number, limit: number): Promise<DeezerTrack[]> {
     const body = await this.getJson<{ data?: DeezerTrack[] }>(

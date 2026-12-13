@@ -6,7 +6,9 @@
  *
  * Playlists, in display order:
  *   Discover Weekly     the head of the merged list, at most `maxPerArtist` per artist
- *   Discover: <Genre>   one per chosen genre bucket (auto: the user's top genres that fill)
+ *   Discover: <Genre>   one per chosen genre bucket (auto: the user's top genres that fill);
+ *                       a seeded one (such as Roots) only from the banked songs its
+ *                       seeds' lanes found, shuffled by the week, one song per artist
  *   Weekly Exploration  optional pass-through of the user's ListenBrainz playlist
  *   Earlier picks       a tail of last cycle's tracks; see `ensureCountChanges`
  */
@@ -67,6 +69,11 @@ export type GenrePlaylistSpec = (
       eras?: Era[];
       /** What the list should feel like, in plain words, for the AI review. */
       brief?: string;
+      /**
+       * A seeded playlist (see `SeededSettings`): steered by a fixed list of seed artists
+       * instead of the listener's taste. Not given: a taste-driven genre playlist.
+       */
+      seeded?: SeededSettings;
     }
   | { kind: 'auto'; count: number; size: number; minTracks: number }
   | {
@@ -96,6 +103,20 @@ export type GenrePlaylistSpec = (
   /** False: keep the built order when SD_AI_ENERGY_ORDER orders playlists by energy. */
   energyOrder?: boolean;
 };
+
+/**
+ * A seeded playlist's settings ("seeded" in the config): its bank lanes start from `artists`
+ * (and, with `library`, the library's artists in its genres) instead of the listener's
+ * taste; it is filled only from what those lanes banked for it, shuffled by the week instead
+ * of ranked by taste; an artist whose first release is after `startedBy` is not banked for it
+ * (the seeds exempt); and no style area takes more than `styleCap` of a build.
+ */
+export interface SeededSettings {
+  artists: string[];
+  library: boolean;
+  startedBy: number | null;
+  styleCap: number | null;
+}
 
 /**
  * A share of a genre playlist for an era of first-release years, inclusive, either end open.
@@ -138,21 +159,29 @@ export function selectByEras<T>(
   yearOf: (item: T) => number | null,
   artistOf: (item: T) => string,
   maxPerArtist: number,
+  groups?: { groupOf: (item: T) => string; max: number },
 ): T[] {
   const eraOf = (item: T) => eras.findIndex((era) => inEra(yearOf(item), era));
   const places = eras.map((era) => eraPlaces(era, size));
   const counts = eras.map(() => 0);
   const perArtist = new Map<string, number>();
+  const perGroup = new Map<string, number>();
   const picked = new Set<T>();
   const take = (item: T, era: number) => {
     picked.add(item);
     perArtist.set(artistOf(item), (perArtist.get(artistOf(item)) ?? 0) + 1);
+    if (groups) {
+      const group = groups.groupOf(item);
+      perGroup.set(group, (perGroup.get(group) ?? 0) + 1);
+    }
     if (era >= 0) {
       counts[era] = (counts[era] ?? 0) + 1;
     }
   };
   const free = (item: T) =>
-    !picked.has(item) && (perArtist.get(artistOf(item)) ?? 0) < maxPerArtist;
+    !picked.has(item) &&
+    (perArtist.get(artistOf(item)) ?? 0) < maxPerArtist &&
+    (!groups || (perGroup.get(groups.groupOf(item)) ?? 0) < groups.max);
   for (const [index, place] of places.entries()) {
     for (const item of items) {
       if ((counts[index] ?? 0) >= place.target || picked.size >= size) {
@@ -314,6 +343,13 @@ export interface BuildInput {
   bank?: Candidate[];
   /** A candidate's cached fit for a playlist (1 to 10), or null when it has none. */
   fitOf?: (candidate: Candidate, playlistId: string) => number | null;
+  /**
+   * The playlist id a banked candidate was aimed at (see src/bank/store.ts), or null. A seeded
+   * playlist takes only the banked candidates aimed at it, and no other playlist takes those.
+   */
+  aimOf?: (candidate: Candidate) => string | null;
+  /** The week number, which seeds a seeded playlist's shuffle; 0 when not given. */
+  week?: number;
   /** Hears every candidate a genre playlist considered, for the bank. */
   considered?: Candidate[];
   /** Times its size each genre playlist is drafted for the review; `REVIEW_DEPTH` when not given. */
@@ -342,6 +378,11 @@ export interface BuildResult {
    * it got (its bucket ran out of candidates with a preview).
    */
   eraShort: Record<string, Array<{ era: string; places: number; got: number }>>;
+  /**
+   * Seeded playlists served below their size, by name: how many songs they got, how many
+   * distinct artists the style cap held back, and the style areas it found full.
+   */
+  seededShort: Record<string, { size: number; got: number; styleHeld: number; full: string[] }>;
 }
 
 interface Picker {
@@ -404,6 +445,7 @@ async function makeGenrePlaylist(
   spec: GenreEntry,
   picker: Picker,
   input: BuildInput,
+  seenBy?: Map<string, Candidate[]>,
 ): Promise<Playlist | null> {
   const own: Picker = spec.shared
     ? {
@@ -424,7 +466,8 @@ async function makeGenrePlaylist(
     );
   };
   const label = spec.genres.length === 1 ? spec.genres[0] : undefined;
-  const { maxPerArtist } = input.options;
+  const seeded = spec.seeded;
+  const maxPerArtist = seeded ? 1 : input.options.maxPerArtist;
   // A review picks the playlist from a larger draft (see `applyReview`).
   const draftSize = input.review
     ? Math.ceil(spec.size * (input.reviewDepth ?? REVIEW_DEPTH))
@@ -434,10 +477,19 @@ async function makeGenrePlaylist(
   const counts = eras.map(() => 0);
   const eraOf = (candidate: Candidate) =>
     eras.findIndex((era) => inEra(yearOf(candidate, input), era));
+  // A seeded playlist's style cap holds in the draft too, so the review has a mix to pick from.
+  const areaCap = styleCapOf(spec, draftSize);
+  const areas = new Map<string, number>();
+  const areaOf = (candidate: Candidate) =>
+    styleArea(bucketFor(candidate, input), yearOf(candidate, input));
+  const areaRoom = (candidate: Candidate) => (areas.get(areaOf(candidate)) ?? 0) < areaCap;
   const counted = (candidate: Candidate) => {
     const era = eraOf(candidate);
     if (era >= 0) {
       counts[era] = (counts[era] ?? 0) + 1;
+    }
+    if (seeded) {
+      areas.set(areaOf(candidate), (areas.get(areaOf(candidate)) ?? 0) + 1);
     }
   };
   const perArtist = new Map<string, number>();
@@ -451,7 +503,10 @@ async function makeGenrePlaylist(
           perArtist,
           admit: (candidate) => {
             const era = eraOf(candidate);
-            return era < 0 || (counts[era] ?? 0) < (places[era]?.cap ?? draftSize);
+            return (
+              areaRoom(candidate) &&
+              (era < 0 || (counts[era] ?? 0) < (places[era]?.cap ?? draftSize))
+            );
           },
           picked: counted,
         }),
@@ -474,7 +529,7 @@ async function makeGenrePlaylist(
         tracks = tracks.concat(
           await fill(own, pool, room, maxPerArtist, input, bucket, {
             perArtist,
-            admit: (candidate) => eraOf(candidate) === index,
+            admit: (candidate) => eraOf(candidate) === index && areaRoom(candidate),
             picked: counted,
           }),
         );
@@ -484,25 +539,38 @@ async function makeGenrePlaylist(
   };
   const short = () => tracks.length < draftSize || owed() > 0;
   // The week's candidates, then the bank's; with fit scores, best fit first (an unscored
-  // candidate ranks as the middle of the scale), the gathered order between equals.
-  const pooled = input.candidates.filter(
-    (candidate) => !own.usedKeys.has(candidateKey(candidate)) && wanted(candidate),
-  );
+  // candidate ranks as the middle of the scale), the gathered order between equals. A seeded
+  // playlist takes only the banked candidates aimed at it, shuffled by the week: the week's
+  // candidates come from the listener's taste, and so does a ranking by it.
+  const pooled = seeded
+    ? []
+    : input.candidates.filter(
+        (candidate) => !own.usedKeys.has(candidateKey(candidate)) && wanted(candidate),
+      );
   const inPool = new Set(pooled.map(candidateKey));
+  const seededIds = seededIdsOf(input.options.genrePlaylists);
+  const owned = (candidate: Candidate) => {
+    const aim = input.aimOf?.(candidate) ?? null;
+    return seeded ? aim === spec.id : aim === null || !seededIds.has(aim);
+  };
   const banked = (input.bank ?? []).filter(
     (candidate) =>
       !inPool.has(candidateKey(candidate)) &&
       !own.usedKeys.has(candidateKey(candidate)) &&
+      owned(candidate) &&
       wanted(candidate),
   );
   const fitOf = input.fitOf;
-  const ordered = [...pooled, ...banked];
-  if (fitOf) {
+  let ordered = [...pooled, ...banked];
+  if (seeded) {
+    ordered = shuffled(ordered, `${input.week ?? 0}:${spec.id}`);
+  } else if (fitOf) {
     const fits = new Map(ordered.map((candidate) => [candidate, fitOf(candidate, spec.id)]));
     ordered.sort((a, b) => (fits.get(b) ?? UNSCORED_FIT) - (fits.get(a) ?? UNSCORED_FIT));
   }
   await draft(ordered, label);
-  for (const genre of spec.genres) {
+  // The expansion asks the listener's taste lanes, which a seeded playlist never does.
+  for (const genre of seeded ? [] : spec.genres) {
     if (!short()) {
       break;
     }
@@ -520,6 +588,7 @@ async function makeGenrePlaylist(
   await topUp(seen, label, draftSize);
   input.depth?.set(spec.name, stockOf(spec, seen, input));
   input.considered?.push(...seen);
+  seenBy?.set(spec.id, seen);
   // Best first, as the candidates were ranked, whichever era filled them.
   const rankOf = (track: Track) => {
     const candidate = own.candidates.get(track.id);
@@ -807,6 +876,14 @@ async function applyReview(
   }
   const verdicts = await input.review(drafts).catch(() => new Map<string, ReviewVerdict>());
   const { maxPerArtist } = input.options;
+  const areaOfId = (id: string): string => {
+    const candidate = picker.candidates.get(id);
+    const track = picker.tracks.get(id);
+    return styleArea(
+      candidate ? bucketFor(candidate, input, track) : (track?.bucket ?? null),
+      yearOfId(id),
+    );
+  };
   const yearOfId = (id: string): number | null => {
     const candidate = picker.candidates.get(id);
     const track = picker.tracks.get(id);
@@ -820,7 +897,9 @@ async function applyReview(
       const verdict = verdicts.get(id);
       if (!verdict || (verdict.bucket !== null && spec.genres.includes(verdict.bucket))) {
         keep.push(id);
-      } else if (verdict.bucket !== null) {
+      } else if (verdict.bucket !== null && !spec.seeded) {
+        // A seeded playlist's song judged another genre is left out, not moved: its songs
+        // stay its own (see `makeGenrePlaylist`).
         movers.push({ id, bucket: verdict.bucket });
       }
     }
@@ -837,13 +916,15 @@ async function applyReview(
         spec.eras ?? [],
         yearOfId,
         (id) => artistOf(picker, id),
-        maxPerArtist,
+        spec.seeded ? 1 : maxPerArtist,
+        spec.seeded ? { groupOf: areaOfId, max: styleCapOf(spec, spec.size) } : undefined,
       ),
     );
   }
   const movedTo = new Map<string, string>();
   for (const { id, bucket } of movers) {
-    const target = drafted.find(({ spec }) => spec.genres.includes(bucket));
+    // Never into a seeded playlist: it takes only the songs its own lanes found.
+    const target = drafted.find(({ spec }) => !spec.seeded && spec.genres.includes(bucket));
     const list = target ? final.get(target.playlist.id) : undefined;
     const track = picker.tracks.get(id);
     const artist = artistOf(picker, id);
@@ -1170,6 +1251,8 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
   const chosen: string[] = [];
   /** The genre playlists built this run, for the review. */
   const drafted: Drafted[] = [];
+  /** What each seeded playlist considered, for its shortfall. */
+  const seenBy = new Map<string, Candidate[]>();
   for (const spec of options.genrePlaylists) {
     if (keep(unitOf(spec))) {
       if (spec.kind === 'genre') {
@@ -1205,7 +1288,7 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
       continue;
     }
     if (spec.kind === 'genre') {
-      const playlist = await makeGenrePlaylist(spec, picker, input);
+      const playlist = await makeGenrePlaylist(spec, picker, input, seenBy);
       if (playlist) {
         playlists.push(playlist);
         drafted.push({ playlist, spec });
@@ -1262,6 +1345,37 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     if (short.length > 0 && playlist.trackIds.length > 0) {
       eraShort[playlist.name] = short;
     }
+  }
+  const seededShort: BuildResult['seededShort'] = {};
+  for (const spec of options.genrePlaylists) {
+    if (spec.kind !== 'genre' || !spec.seeded || !seenBy.has(spec.id)) {
+      continue;
+    }
+    const playlist = playlists.find((entry) => entry.id === spec.id);
+    const ids = playlist?.trackIds ?? [];
+    if (ids.length >= spec.size) {
+      continue;
+    }
+    const cap = styleCapOf(spec, spec.size);
+    const areaOfCandidate = (candidate: Candidate) =>
+      styleArea(bucketFor(candidate, input), yearOf(candidate, input));
+    const inList = new Map<string, number>();
+    for (const id of ids) {
+      const candidate = picker.candidates.get(id);
+      const area = candidate
+        ? areaOfCandidate(candidate)
+        : styleArea(picker.tracks.get(id)?.bucket ?? null, picker.tracks.get(id)?.year ?? null);
+      inList.set(area, (inList.get(area) ?? 0) + 1);
+    }
+    const full = [...inList].filter(([, n]) => n >= cap).map(([area]) => area);
+    const artists = new Set(ids.map((id) => artistOf(picker, id)));
+    const held = new Set(
+      (seenBy.get(spec.id) ?? [])
+        .filter((candidate) => full.includes(areaOfCandidate(candidate)))
+        .map((candidate) => candidateKey(candidate).split('|')[0] ?? '')
+        .filter((artist) => !artists.has(artist)),
+    );
+    seededShort[spec.name] = { size: spec.size, got: ids.length, styleHeld: held.size, full };
   }
 
   // Pass-through of the user's ListenBrainz Weekly Exploration.
@@ -1327,5 +1441,58 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     rebuilt,
     review,
     eraShort,
+    seededShort,
   };
+}
+
+/**
+ * A seeded playlist's style areas, for its style cap: a song first released before 1970 is
+ * in "50s and 60s" whatever its genre; after that Classic Rock and Rock are "classic rock",
+ * Hard Rock and Metal "hard rock and metal", and any other genre is its own area.
+ */
+export function styleArea(bucket: string | null, year: number | null): string {
+  if (year !== null && year < 1970) {
+    return '50s and 60s';
+  }
+  return STYLE_AREAS[bucket ?? ''] ?? (bucket ?? 'other').toLowerCase();
+}
+
+const STYLE_AREAS: Record<string, string> = {
+  'Classic Rock': 'classic rock',
+  Rock: 'classic rock',
+  'Hard Rock': 'hard rock and metal',
+  Metal: 'hard rock and metal',
+};
+
+/** The most songs one style area may hold in `size` places: no cap but for a seeded playlist. */
+function styleCapOf(spec: GenreEntry, size: number): number {
+  const cap = spec.seeded?.styleCap;
+  return cap === null || cap === undefined
+    ? Number.MAX_SAFE_INTEGER
+    : Math.max(1, Math.floor(cap * size));
+}
+
+function seededIdsOf(specs: GenrePlaylistSpec[]): Set<string> {
+  return new Set(specs.flatMap((spec) => (spec.kind === 'genre' && spec.seeded ? [spec.id] : [])));
+}
+
+/** `items` in an order fixed by `seed`: the same seed, the same order. */
+function shuffled<T>(items: T[], seed: string): T[] {
+  let state = 0;
+  for (const char of seed) {
+    state = (Math.imul(state, 31) + char.charCodeAt(0)) | 0;
+  }
+  // mulberry32
+  const random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const out = [...items];
+  for (let index = out.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(random() * (index + 1));
+    [out[index], out[other]] = [out[other] as T, out[index] as T];
+  }
+  return out;
 }

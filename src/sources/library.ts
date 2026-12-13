@@ -27,6 +27,13 @@ export interface NeglectedArtist {
   tracks: number;
 }
 
+/** A library artist by membership alone: no play counts (see `LibraryIndex.artists`). */
+export interface LibraryArtist {
+  name: string;
+  genre: string | null;
+  tracks: number;
+}
+
 export interface LibraryIndex {
   recordingMbids: Set<string>;
   isrcs: Set<string>;
@@ -34,6 +41,8 @@ export interface LibraryIndex {
   artistNames: Set<string>;
   /** Artists owned in quantity and rarely played, most neglected first. */
   neglectedArtists: NeglectedArtist[];
+  /** Every album or track artist, with the genre of its first song read and its song count. */
+  artists: LibraryArtist[];
   songCount: number;
 }
 
@@ -44,6 +53,7 @@ export function emptyLibrary(): LibraryIndex {
     trackKeys: new Set(),
     artistNames: new Set(),
     neglectedArtists: [],
+    artists: [],
     songCount: 0,
   };
 }
@@ -164,6 +174,11 @@ export async function buildLibraryIndex(client: SubsonicClient): Promise<Library
     page = await client.songPage(offset, PAGE_SIZE, query);
   }
   index.neglectedArtists = neglectedFrom(perArtist);
+  index.artists = [...perArtist.values()].map(({ name, genre, tracks }) => ({
+    name,
+    genre,
+    tracks,
+  }));
   log.info('library indexed', {
     songs: index.songCount,
     withMbid: index.recordingMbids.size,

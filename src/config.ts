@@ -845,6 +845,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     }
   }
 
+  // A seeded playlist is filled only from the bank, which its own lanes stock.
+  const seeded = genrePlaylists.find((spec) => spec.kind === 'genre' && spec.seeded);
+  if (seeded?.kind === 'genre' && !read.bool('SD_BANK', true)) {
+    throw new ConfigError(`playlist "${seeded.name}" is seeded and needs the bank (SD_BANK)`);
+  }
+
   const loveOnStar = read.bool('SD_LISTENBRAINZ_LOVE_ON_STAR', false);
   const listenbrainzToken = read.optional('SD_LISTENBRAINZ_TOKEN');
   if (loveOnStar && !listenbrainzToken) {

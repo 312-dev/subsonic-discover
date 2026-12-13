@@ -256,6 +256,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX candidate_bank_first_seen ON candidate_bank (first_seen);
   `,
+  // The songs a seeded playlist served (see refresh.ts), left out of taste for good beside
+  // those of SD_TASTE_EXCLUDE_PLAYLISTS (playlist NULL), which are replaced on every read.
+  `
+  ALTER TABLE taste_excluded ADD COLUMN playlist TEXT;
+  `,
 ];
 
 /**

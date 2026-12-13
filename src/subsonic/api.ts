@@ -15,7 +15,7 @@ import type { HookDispatcher, HookEventData, TrackInfo } from '../hooks/dispatch
 import { logger } from '../log.ts';
 import { describeSchedule } from '../scheduler.ts';
 import { playlistChangedAt } from '../owned-sweep.ts';
-import { addLocalPlay } from '../sources/listen-index.ts';
+import { addLocalPlay, isSeededSong } from '../sources/listen-index.ts';
 import type { ListenBrainzClient } from '../sources/listenbrainz.ts';
 import type { Params } from './params.ts';
 import { ErrorCode, SubsonicApiError } from './response.ts';
@@ -364,7 +364,14 @@ function setStar(ctx: ApiContext, starOn: boolean): Payload {
         event: starOn ? 'track.starred' : 'track.unstarred',
         track: trackInfo(ctx, song),
       });
-      if (starOn && ctx.config.loveOnStar && ctx.lb && song.recordingMbid) {
+      // A seeded playlist's songs stay out of the listener's ListenBrainz taste.
+      if (
+        starOn &&
+        ctx.config.loveOnStar &&
+        ctx.lb &&
+        song.recordingMbid &&
+        !fromSeededPlaylist(ctx, song)
+      ) {
         const mbid = song.recordingMbid;
         ctx.lb
           .love(mbid)
@@ -418,11 +425,37 @@ function setRating(ctx: ApiContext): Payload {
 /** Extra time a preview may take to play, for buffering and short pauses. */
 const PLAY_GRACE_MS = 60_000;
 
+/**
+ * Whether a track is a seeded playlist's (such as Roots): served in one now, or served
+ * in one before (see `registerSeededSongs`). Its plays and stars are kept, but stay out of
+ * the listener's taste.
+ */
+function fromSeededPlaylist(ctx: ApiContext, song: Track): boolean {
+  const playlist = ctx.catalog.playlistOf(song.id);
+  if (
+    playlist &&
+    ctx.config.genrePlaylists.some(
+      (spec) => spec.kind === 'genre' && spec.seeded && spec.id === playlist.id,
+    )
+  ) {
+    return true;
+  }
+  return isSeededSong(ctx.db, song.matchKey);
+}
+
+/**
+ * Records a play: a row in `plays`, the heard index's local-play key (the song is not offered
+ * again and its artist counts as known), and the `track.played` hook. A seeded playlist's
+ * song gets no local-play key, so playing it does not steer the taste-driven playlists; it is
+ * not offered again all the same, as every song first offered in an earlier week.
+ */
 function recordPlay(ctx: ApiContext, song: Track, time: number): void {
   ctx.db
     .prepare('INSERT INTO plays (username, track_id, played_at) VALUES (?, ?, ?)')
     .run(ctx.user.username, song.id, time);
-  addLocalPlay(ctx.db, song.artist, song.title);
+  if (!fromSeededPlaylist(ctx, song)) {
+    addLocalPlay(ctx.db, song.artist, song.title);
+  }
   emit(ctx, {
     event: 'track.played',
     track: trackInfo(ctx, song),

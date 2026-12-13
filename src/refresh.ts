@@ -39,6 +39,7 @@ import {
   DISCOVER_WEEKLY,
   EARLIER_PICKS,
   EXPLORATION,
+  type GenrePlaylistSpec,
   type PlaylistStock,
   type ReviewDraft,
 } from './discovery/build.ts';
@@ -50,7 +51,13 @@ import {
 } from './discovery/candidates.ts';
 import { artistVariants, normalizeName } from './discovery/normalize.ts';
 import { expandGenre, userGenres, type UserGenres } from './discovery/genres.ts';
-import { hasHolidayTag, isExcludedAppleGenre, isHolidayAppleGenre } from './discovery/genre.ts';
+import {
+  hasHolidayTag,
+  isExcludedAppleGenre,
+  isHolidayAppleGenre,
+  primaryBucket,
+} from './discovery/genre.ts';
+import type { Vocabulary } from './discovery/vocabulary.ts';
 import {
   covers,
   describeScope,
@@ -88,11 +95,14 @@ import {
   buildLibraryIndex,
   isOwned,
   readPlaylistSongs,
+  type LibraryArtist,
   type LibraryIndex,
 } from './sources/library.ts';
 import {
   artistListenCounts,
   countedArtistNames,
+  registerSeededSongs,
+  seededSongKeys,
   setTasteExcluded,
   tasteExcludedCount,
   topArtistsByName,
@@ -106,10 +116,14 @@ import { ListenBrainzClient } from './sources/listenbrainz.ts';
 import type { LbArtistStat, LbFreshRelease } from './sources/listenbrainz-types.ts';
 import { MusicBrainzClient, type MbReleaseTrack } from './sources/musicbrainz.ts';
 import { SubsonicClient } from './sources/subsonic-client.ts';
+import { careerExcludedCount } from './bank/career.ts';
 import { bankAdd, bankEntries, bankExpire, bankRemove } from './bank/store.ts';
-import { bankShort, replenish } from './bank/replenish.ts';
+import { bankShort, LIBRARY_SEEDS, replenish } from './bank/replenish.ts';
 
 const log = logger('refresh');
+
+/** A week in milliseconds: a seeded playlist's shuffle changes once a week. */
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 const LOCK = 'refresh';
 const LOCK_TTL_MS = 2 * 60 * 1000;
@@ -413,16 +427,18 @@ export function tasteProfile(db: Db, artistStats: LbArtistStat[], genres: string
 /**
  * Whether the listener knows an artist: any credit form of its name has a listen anywhere in
  * his history (the heard index's track and local-play keys), a recent listen, or a song in
- * his library.
+ * his library. A listen of a song in `skipSongs` (match keys: the songs a seeded playlist
+ * served, see `seededSongKeys`) does not count.
  */
 export function knownArtists(
   heard: Set<string>,
   counted: Set<string>,
   library: LibraryIndex | null,
+  skipSongs: Set<string> = new Set(),
 ): (name: string) => boolean {
   const names = new Set<string>();
   for (const key of heard) {
-    if (key.startsWith('t:') || key.startsWith('l:')) {
+    if ((key.startsWith('t:') || key.startsWith('l:')) && !skipSongs.has(key.slice(2))) {
       names.add(key.slice(2, key.indexOf('|')));
     }
   }
@@ -430,6 +446,35 @@ export function knownArtists(
     artistVariants(name).some(
       (variant) => names.has(variant) || counted.has(variant) || library?.artistNames.has(variant),
     );
+}
+
+/**
+ * A seeded playlist's library seeds (`seeded.library`): the library artists whose genre tag
+ * falls in its genres, most songs owned first, `LIBRARY_SEEDS` at most. By membership alone:
+ * how often he plays them is not read.
+ */
+export function librarySeeds(
+  spec: { genres: string[] },
+  artists: LibraryArtist[],
+  vocabulary: Vocabulary,
+): string[] {
+  return artists
+    .filter((artist) => {
+      const bucket = artist.genre ? primaryBucket(undefined, artist.genre, null, vocabulary) : null;
+      return bucket !== null && spec.genres.includes(bucket);
+    })
+    .sort((a, b) => b.tracks - a.tracks)
+    .slice(0, LIBRARY_SEEDS)
+    .map((artist) => artist.name);
+}
+
+/** The ids of the seeded playlists (see `SeededSettings`). */
+export function seededPlaylistIds(config: Config): Set<string> {
+  return new Set(
+    config.genrePlaylists.flatMap((spec) =>
+      spec.kind === 'genre' && spec.seeded ? [spec.id] : [],
+    ),
+  );
 }
 
 export function blockedKeys(db: Db): Set<string> {
@@ -915,6 +960,14 @@ export class RefreshJob {
         log.warn('library index failed; owned tracks cannot be filtered this time', { error });
       }
       await this.readTasteExcluded(client);
+      // The library seeds of the seeded playlists, for the replenisher (see `librarySeeds`).
+      for (const spec of config.genrePlaylists) {
+        if (library && spec.kind === 'genre' && spec.seeded?.library) {
+          const names = librarySeeds(spec, library.artists, config.vocabulary);
+          writeCache(db, `seeded-library:${spec.id}`, names, Date.now());
+          log.info('library seeds', { playlist: spec.name, artists: names.length });
+        }
+      }
     } else {
       log.warn('no library server configured (SD_LIBRARY_URL); owned tracks cannot be filtered');
       if (config.tasteExcludePlaylists.length > 0) {
@@ -1125,7 +1178,7 @@ export class RefreshJob {
     let pool = candidates;
     let scouted: RefreshStats['aiScout'] | undefined;
     if (config.aiScout.enabled && needsPool) {
-      const isKnown = knownArtists(heard, countedArtistNames(db), library);
+      const isKnown = knownArtists(heard, countedArtistNames(db), library, seededSongKeys(db));
       const scout = new AiScout(db, this.deps.reviewClient ?? new Anthropic(), {
         model: config.aiReview.model,
         webSearch: config.aiReview.webSearch,
@@ -1178,8 +1231,10 @@ export class RefreshJob {
       )
       .map((playlist) => playlist.name.replace(/^Discover: /, ''))
       .filter((bucket) => genres.ranked.some((entry) => entry.bucket === bucket));
+    // A seeded playlist's songs are not offered again in Earlier picks, a taste-driven list.
+    const seededIds = seededPlaylistIds(config);
     const previousTracks = (previous?.playlists ?? [])
-      .filter((playlist) => playlist.id !== 'pl-earlier-picks')
+      .filter((playlist) => playlist.id !== 'pl-earlier-picks' && !seededIds.has(playlist.id))
       .flatMap((playlist) => playlist.trackIds)
       .map((id) => getTrackById(db, id))
       .filter((track): track is Track => track !== null);
@@ -1238,6 +1293,8 @@ export class RefreshJob {
     // The bank: candidates kept from earlier runs and the replenisher, checked again against
     // what changed since (heard, owned, blocked, offered); those that fail leave the bank.
     const banked: Candidate[] = [];
+    /** The playlist each banked candidate was aimed at, for the seeded playlists. */
+    const aims = new Map<string, string | null>();
     let bankStats: RefreshStats['bank'] | undefined;
     if (config.bank.enabled && rebuildsGenres) {
       const expired = bankExpire(db, config.bank.days);
@@ -1252,6 +1309,7 @@ export class RefreshJob {
           !(config.excludeHoliday && entry.flags.holiday)
         ) {
           banked.push(entry.candidate);
+          aims.set(entry.key, entry.aim);
         }
       }
       bankRemove(db, gone);
@@ -1269,6 +1327,8 @@ export class RefreshJob {
       previousGenres,
       previousTracks,
       pinnedIds,
+      aimOf: (candidate) => aims.get(candidateKey(candidate)) ?? null,
+      week: Math.floor(Date.now() / WEEK_MS),
       previousSongCount: catalog.songCount,
       resolve: (candidate) => services.resolver.resolve(candidate),
       accept: (track, use) => {
@@ -1351,6 +1411,26 @@ export class RefreshJob {
       log.warn('genre playlist served below its era shares: a bucket ran out', {
         playlist: name,
         eras: eras.map((row) => `${row.era} ${row.got}/${row.places}`).join(', '),
+      });
+    }
+    for (const [name, short] of Object.entries(result.seededShort)) {
+      // In the style of the era warning above: how many, and what held the list back.
+      const spec = config.genrePlaylists.find(
+        (entry): entry is Extract<GenrePlaylistSpec, { kind: 'genre' }> =>
+          entry.kind === 'genre' && entry.name === name,
+      );
+      const startedBy = spec?.seeded?.startedBy ?? null;
+      log.warn('seeded playlist served below its size', {
+        playlist: name,
+        songs: `${short.got}/${short.size}`,
+        styleCap:
+          short.full.length > 0
+            ? `held back ${short.styleHeld} artists (${short.full.join(', ')} full)`
+            : 'held back none',
+        careerRule:
+          startedBy === null
+            ? 'off'
+            : `${careerExcludedCount(db, spec?.id ?? '')} artists left out of the bank so far (first release after ${startedBy})`,
       });
     }
     for (const [name, stock] of depthByPlaylist) {
@@ -1568,6 +1648,8 @@ export class RefreshJob {
       db.prepare(
         "UPDATE cycles SET status = 'committed', finished_at = ?, song_count = ?, stats = ? WHERE id = ?",
       ).run(finishedAt, result.songCount, JSON.stringify(stats), cycleId);
+      // The seeded playlists' songs stay out of taste from now on (see `registerSeededSongs`).
+      registerSeededSongs(db, seededPlaylistIds(config));
     });
     return stats;
   }

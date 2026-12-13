@@ -24,7 +24,13 @@
  * in lower case with dashes, so "Discover: Hip Hop" is "pl-discover-hip-hop", the id clients
  * have pinned. Size and minimum default to SD_GENRE_PLAYLIST_SIZE and SD_GENRE_MIN_TRACKS.
  */
-import { genrePlaylistId, genrePlaylistName, type Era, type GenrePlaylistSpec } from './build.ts';
+import {
+  genrePlaylistId,
+  genrePlaylistName,
+  type Era,
+  type GenrePlaylistSpec,
+  type SeededSettings,
+} from './build.ts';
 import { findBucket } from './genre.ts';
 import { parseScheduleDay } from '../scheduler.ts';
 import type { Vocabulary } from './vocabulary.ts';
@@ -53,6 +59,7 @@ const KEYS = new Set([
   'energyOrder',
   'eras',
   'brief',
+  'seeded',
 ]);
 
 /** `"refresh": { "day": "fri", "hour": 5 }`, the hour optional; undefined when not given. */
@@ -260,6 +267,10 @@ function parseEntry(
       throw new PlaylistSpecError(`${label}: "${key}" must be true or false`);
     }
   }
+  // A shared playlist may take songs other playlists hold; a seeded one offers only its own.
+  if (record.seeded !== undefined && record.shared === true) {
+    throw new PlaylistSpecError(`${label}: a "seeded" playlist cannot be "shared"`);
+  }
   return {
     kind: 'genre',
     id: (record.id as string | undefined) ?? playlistIdFor(name),
@@ -274,8 +285,42 @@ function parseEntry(
     tagRadio: record.tagRadio !== false,
     ...(eras ? { eras } : {}),
     ...(record.brief !== undefined ? { brief: (record.brief as string).trim() } : {}),
+    ...(record.seeded !== undefined ? { seeded: parseSeeded(record.seeded, label) } : {}),
     ...withRefresh(parseRefresh(record.refresh, label)),
     ...withEnergyOrder(record.energyOrder, label),
+  };
+}
+
+/**
+ * `"seeded": { "artists": ["Elvis Presley", ...], "library": true, "startedBy": 2000,
+ * "styleCap": 0.5 }`: see `SeededSettings`. Only `artists` is required.
+ */
+function parseSeeded(value: unknown, label: string): SeededSettings {
+  const record = value as Record<string, unknown> | null;
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    throw new PlaylistSpecError(`${label}: "seeded" must be { "artists": [...] }`);
+  }
+  for (const key of Object.keys(record)) {
+    if (!['artists', 'library', 'startedBy', 'styleCap'].includes(key)) {
+      throw new PlaylistSpecError(`${label}: "seeded.${key}" is not a setting`);
+    }
+  }
+  const artists = record.artists;
+  if (
+    !Array.isArray(artists) ||
+    artists.length === 0 ||
+    !artists.every((name) => typeof name === 'string' && name.trim())
+  ) {
+    throw new PlaylistSpecError(`${label}: "seeded.artists" must list artist names`);
+  }
+  if (record.library !== undefined && typeof record.library !== 'boolean') {
+    throw new PlaylistSpecError(`${label}: "seeded.library" must be true or false`);
+  }
+  return {
+    artists: (artists as string[]).map((name) => name.trim()),
+    library: record.library === true,
+    startedBy: year(record.startedBy, label, 'startedBy', 'seeded.'),
+    styleCap: fraction(record.styleCap, `${label}: "seeded.styleCap"`),
   };
 }
 
@@ -492,4 +537,28 @@ export function legacyGenrePlaylists(
       tagRadio: true,
     };
   });
+}
+
+/** The playlists as `check-config` lists them. */
+export function describePlaylists(specs: GenrePlaylistSpec[]): string {
+  return (
+    specs
+      .map((spec) =>
+        spec.kind === 'auto'
+          ? `your top ${spec.count} genres`
+          : spec.kind === 'newReleases'
+            ? `${spec.name} (last ${spec.days} days, up to ${spec.size}, ${spec.perArtist} per artist, ` +
+              `artists with ${spec.recentListens}+ listens in ${spec.recentDays} days)`
+            : `${spec.name} (${spec.genres.join(' + ')}${spec.seeded ? `; ${describeSeeded(spec.seeded)}` : ''})`,
+      )
+      .join(', ') || 'none'
+  );
+}
+
+function describeSeeded(seeded: SeededSettings): string {
+  return [
+    `seeded: ${seeded.artists.length} artists${seeded.library ? ' and library artists' : ''}`,
+    ...(seeded.startedBy !== null ? [`careers started by ${seeded.startedBy}`] : []),
+    ...(seeded.styleCap !== null ? [`style cap ${Math.round(seeded.styleCap * 100)}%`] : []),
+  ].join(', ');
 }

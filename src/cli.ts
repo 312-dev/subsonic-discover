@@ -22,7 +22,7 @@ import sharp from 'sharp';
 
 import { Catalog, latestCycle } from './catalog/store.ts';
 import { ConfigError, loadConfig } from './config.ts';
-import type { GenrePlaylistSpec } from './discovery/build.ts';
+import { describePlaylists } from './discovery/playlist-specs.ts';
 import { candidateYears, fromMetadata } from './discovery/candidates.ts';
 import { decideBucket } from './discovery/genre.ts';
 import { explainBucket, parseTagArgument } from './discovery/explain.ts';
@@ -467,21 +467,6 @@ async function cover(args: string[], config: Config, db: ReturnType<typeof openD
     `wrote ${out} (${size}x${size}, ${template ? `template ${template.id}` : 'plain mosaic'})\n`,
   );
   return 0;
-}
-
-function describePlaylists(specs: GenrePlaylistSpec[]): string {
-  return (
-    specs
-      .map((spec) =>
-        spec.kind === 'auto'
-          ? `your top ${spec.count} genres`
-          : spec.kind === 'newReleases'
-            ? `${spec.name} (last ${spec.days} days, up to ${spec.size}, ${spec.perArtist} per artist, ` +
-              `artists with ${spec.recentListens}+ listens in ${spec.recentDays} days)`
-            : `${spec.name} (${spec.genres.join(' + ')})`,
-      )
-      .join(', ') || 'none'
-  );
 }
 
 function optionValue(args: string[], name: string): string | undefined {
