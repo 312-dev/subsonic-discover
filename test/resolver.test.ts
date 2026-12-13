@@ -122,3 +122,45 @@ test('with the Deezer fallback on, a candidate known only by its Deezer link ski
   assert.equal(found?.id, 'dz-42');
   assert.equal(itunesCalls, 0);
 });
+
+test('a served track carries the first-release year, not the store album date', async () => {
+  // Recorded from musicbrainz.org: Montrose "Bad Motor Scooter" is banked with its first release
+  // (1973), and Deezer lists it on the 2009 remaster album, which was the year served.
+  const itunes = {
+    lookup: async () => [],
+    search: async () => [],
+  } as unknown as ItunesClient;
+  const deezer = {
+    track: async (id: string) => ({
+      id: Number(id),
+      title: 'Bad Motor Scooter',
+      preview: 'https://cdn.example.invalid/p.mp3',
+      artist: { id: 1, name: 'Montrose' },
+      album: { id: 7, title: 'Montrose', release_date: '2009-02-03' },
+    }),
+    search: async () => [],
+  } as unknown as DeezerClient;
+  const resolver = new PreviewResolver(openDb(':memory:'), itunes, deezer, {
+    country: 'us',
+    deezer: true,
+    hitTtlDays: 1,
+    missTtlDays: 1,
+  });
+  const candidate = {
+    artist: 'Montrose',
+    title: 'Bad Motor Scooter',
+    album: 'Montrose',
+    recordingMbid: '614ba805-6cb1-4fa4-af1f-e6a39ee3a9c0',
+    isrcs: ['USWB10902595', 'USWB19901468'],
+    urlRels: [{ type: 'deezer', url: 'https://www.deezer.com/track/3822195' }],
+    year: 1973,
+    firstReleaseYear: 1973,
+    source: 'bank-ai-propose',
+  };
+  assert.equal((await resolver.resolve(candidate))?.year, 1973);
+  // The cache keeps the store's own date: it is a separate piece of year evidence.
+  assert.equal(resolver.cachedYear(candidate), 2009);
+  // Without a first-release year the store's date is all there is.
+  const unknown = { ...candidate, firstReleaseYear: null, year: null };
+  assert.equal((await resolver.resolve(unknown))?.year, 2009);
+});

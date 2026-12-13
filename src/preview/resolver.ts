@@ -190,7 +190,11 @@ export class PreviewResolver {
     }
   }
 
-  /** A playable track for the candidate, or null. Uses and fills the cache. */
+  /**
+   * A playable track for the candidate, or null. Uses and fills the cache. The track's year
+   * is the candidate's first-release year when known: a store dates a song by the album it
+   * lists it on, often a remaster or a compilation. The cache keeps the store's own date.
+   */
   async resolve(candidate: Candidate): Promise<Track | null> {
     const key = this.cacheKey(candidate);
     let cached = this.readCache(key);
@@ -213,6 +217,7 @@ export class PreviewResolver {
     this.stats.resolved += 1;
     return {
       ...cached,
+      year: candidate.firstReleaseYear ?? cached.year,
       genre: topGenre(candidate.tags) ?? cached.genre,
       isrc: cached.isrc ?? candidate.isrcs[0] ?? null,
       recordingMbid: candidate.recordingMbid,

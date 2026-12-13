@@ -143,7 +143,8 @@ playlist of one or more genres, or your top genres:
 Years are the year the song first came out, never a reissue's or a compilation's. When
 ListenBrainz does not report it for a recording, a candidate for a playlist with `years` or
 `eras` is looked up on MusicBrainz (once per recording, remembered); without an answer the
-earliest year seen anywhere is used. Recordings shorter than 75 seconds (skits, interludes,
+earliest year seen anywhere is used. A served song shows its first-release year when known,
+not the date of the store album its preview comes from. Recordings shorter than 75 seconds (skits, interludes,
 intros) are left out of genre playlists when MusicBrainz knows the length.
 
 `{ "auto": "topGenres", "count": 4 }` stands for your `count` most-listened genres, each its own
