@@ -1,0 +1,779 @@
+{
+  "note": "Recorded from musicbrainz.org/ws/2 on 2026-12-12: ISRC searches and artist-and-title searches for three songs an ISRC search dates by a reissue (Montrose \"Rock Candy\" as 2020, Martha Reeves & the Vandellas \"Dancing in the Street\" as 2020, XXXTENTACION \"Depression & Obsession\" as 2017). Trimmed to the fields the client reads.",
+  "isrc": {
+    "USWB10203131": {
+      "recordings": [
+        {
+          "id": "cf7456ab-27fc-40d9-98ff-aa092f1a0cb5",
+          "title": "Rock Candy",
+          "length": 303800,
+          "first-release-date": "2020-03-20",
+          "isrcs": ["USWB10902599", "USWB10203131"],
+          "artist-credit": [
+            {
+              "name": "Montrose",
+              "artist": {
+                "id": "d68063aa-620e-4cf5-8d8c-c2fc8bd1800b"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "USMO16400446": {
+      "recordings": [
+        {
+          "id": "c0f53950-bd38-4198-8acd-d8c3968b06ec",
+          "title": "Dancing in the Street (stereo version / stereo)",
+          "length": 157000,
+          "first-release-date": "2020-08-03",
+          "isrcs": ["USMO16400446"],
+          "artist-credit": [
+            {
+              "name": "Martha Reeves & the Vandellas",
+              "artist": {
+                "id": "9d1bc10a-24fe-4b41-8338-ea92d8101a09"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "USUYG1156893": {
+      "recordings": [
+        {
+          "id": "77d67b63-1d3e-4b3a-a62b-4ac712c6aa6a",
+          "title": "Depression & Obsession",
+          "length": 144733,
+          "first-release-date": "2017-08-25",
+          "isrcs": ["USUYG1156893"],
+          "artist-credit": [
+            {
+              "name": "XXXTENTACION",
+              "artist": {
+                "id": "61af87f4-16ee-4431-8504-cc06187079fb"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "artist": {
+    "d68063aa-620e-4cf5-8d8c-c2fc8bd1800b|Rock Candy": {
+      "recordings": [
+        {
+          "id": "80e124f5-b2aa-49d5-b3a8-2d4c40dd5550",
+          "title": "Rock Candy",
+          "length": 275560
+        },
+        {
+          "id": "b91d6877-cf1d-455c-a7fb-c17c312d71ec",
+          "title": "Rock Candy",
+          "length": 306066,
+          "first-release-date": "2008"
+        },
+        {
+          "id": "bcdd3a6d-71ac-46fa-8983-0ae6b026e3a7",
+          "title": "Rock Candy",
+          "length": 306066,
+          "first-release-date": "2013"
+        },
+        {
+          "id": "d161d765-0fe4-4fbb-aa25-4ac4bf29e6d7",
+          "title": "Rock Candy",
+          "length": 305400,
+          "first-release-date": "1974"
+        },
+        {
+          "id": "2137821a-5897-419c-a1a7-dcaa99ecfd04",
+          "title": "Rock Candy",
+          "length": 279000,
+          "first-release-date": "2015-10-23"
+        },
+        {
+          "id": "75665c70-c147-4cd8-9fd7-307d88e4b387",
+          "title": "Rock Candy",
+          "length": 317000,
+          "first-release-date": "1973"
+        },
+        {
+          "id": "5c66e3da-9ded-43b9-9974-762b7bd62d85",
+          "title": "Rock Candy",
+          "length": 358000,
+          "first-release-date": "2017-10-13"
+        },
+        {
+          "id": "9426a33c-a435-44db-a837-f9f514323a7d",
+          "title": "Rock Candy",
+          "length": 326000,
+          "first-release-date": "2015-10-23"
+        },
+        {
+          "id": "1d4b2595-f855-494b-b41b-759af2f5c10b",
+          "title": "Rock Candy",
+          "length": 303000,
+          "first-release-date": "2022-07-29"
+        },
+        {
+          "id": "cf7456ab-27fc-40d9-98ff-aa092f1a0cb5",
+          "title": "Rock Candy",
+          "length": 303800,
+          "first-release-date": "2020-03-20"
+        },
+        {
+          "id": "f5879219-c929-4401-8e75-7ce03a41ca12",
+          "title": "Rock Candy",
+          "length": 306546,
+          "first-release-date": "2022-05-27"
+        },
+        {
+          "id": "c738bfaf-feb7-4ba4-8380-e419af429baf",
+          "title": "Rock Candy (demo)",
+          "length": 234000,
+          "first-release-date": "2022-07-29"
+        },
+        {
+          "id": "a5c49762-b9d2-49ad-bc07-d8d8bb280e84",
+          "title": "Rock Candy (demo)",
+          "length": 234000,
+          "first-release-date": "2017-10-13"
+        },
+        {
+          "id": "90dde99f-2165-4cac-9f42-7fbef30d9c7d",
+          "title": "Rock Candy (live KSAN Radio session, 1973)",
+          "length": 285000,
+          "first-release-date": "2017-10-13"
+        },
+        {
+          "id": "c8ed5c40-4ab7-4b10-bd84-dbbb1aba1c1a",
+          "title": "Rock Candy (live KSAN radio session, Record Plant, Sausalito, CA, USA 26th December 1974)",
+          "length": 358000,
+          "first-release-date": "2022-07-29"
+        },
+        {
+          "id": "5bddb332-0d57-4b18-b243-01262254ab2a",
+          "title": "Rock Candy (live KSAN radio session. Record Plant, Sausalito, CA, USA 21st April 1973)",
+          "length": 285000,
+          "first-release-date": "2022-07-29"
+        }
+      ]
+    },
+    "9d1bc10a-24fe-4b41-8338-ea92d8101a09|Dancing in the Street": {
+      "recordings": [
+        {
+          "id": "1e9cdb6a-41c4-46d7-aac1-94139fcd9fdb",
+          "title": "Dancing in the Street",
+          "disambiguation": "part of “60’s Soul Mix” DJ-mix",
+          "length": 153106,
+          "first-release-date": "2003-06-16"
+        },
+        {
+          "id": "72bac741-f409-4cdc-be03-c8276cb61fec",
+          "title": "Dancing in the Street",
+          "length": 160693,
+          "first-release-date": "1996"
+        },
+        {
+          "id": "9a0fe537-cc25-4b1f-8c34-8bafbfb26b58",
+          "title": "Dancing in the Street",
+          "length": 161000,
+          "first-release-date": "2004-09-20"
+        },
+        {
+          "id": "f6770412-27b1-484c-9964-6cc40c1349e5",
+          "title": "Dancing in the Street",
+          "length": 160786,
+          "first-release-date": "2015"
+        },
+        {
+          "id": "c2cdd451-f395-4984-a4a4-2b38ea071e33",
+          "title": "Dancing in the Street",
+          "disambiguation": "re-recording",
+          "length": 156493
+        },
+        {
+          "id": "20145b59-0378-4308-a482-a967d359e99b",
+          "title": "Dancing in the Street",
+          "length": 157560,
+          "first-release-date": "2000"
+        },
+        {
+          "id": "e8a4b8fb-18d1-420b-bcee-8b288f7757a7",
+          "title": "Dancing in the Street",
+          "length": 160000,
+          "first-release-date": "1975"
+        },
+        {
+          "id": "49730df9-3d6d-4d27-bae3-5887b5556c64",
+          "title": "Dancing in the Street",
+          "length": 157666,
+          "first-release-date": "2011"
+        },
+        {
+          "id": "5b963b47-a582-4f40-b29b-df7601418d2b",
+          "title": "Dancing in the Street",
+          "length": 158920,
+          "first-release-date": "2012"
+        },
+        {
+          "id": "77839560-0879-48c0-9925-4816259e6c25",
+          "title": "Dancing in the Street",
+          "length": 159186,
+          "first-release-date": "1998"
+        },
+        {
+          "id": "94ebf3e0-9d53-42a9-bae8-a2a5627bb4b3",
+          "title": "Dancing in the Street",
+          "length": 160000,
+          "first-release-date": "2021-11-19"
+        },
+        {
+          "id": "d021efd2-6ad5-45ab-bd3e-5571a1a842c8",
+          "title": "Dancing in the Street",
+          "length": 159000,
+          "first-release-date": "2011-11-22"
+        },
+        {
+          "id": "4da9bc76-b89c-4105-914f-a748a0429431",
+          "title": "Dancing in the Street",
+          "length": 159226
+        },
+        {
+          "id": "177d9b3b-882e-4a0a-979e-e8576309ec1c",
+          "title": "Dancing in the Street",
+          "disambiguation": "part of “Marvel of Marvin: The Heard Instinct: 4Hero Mix” dj‐mix",
+          "length": 160747,
+          "first-release-date": "2004"
+        },
+        {
+          "id": "74b2b34f-666f-4fa4-9400-7fd641784957",
+          "title": "Dancing in the Street",
+          "length": 154626,
+          "first-release-date": "2001"
+        },
+        {
+          "id": "eb9b924a-5419-40f9-bd3b-a92ca8343f95",
+          "title": "Dancing in the Street",
+          "length": 157333,
+          "first-release-date": "1993"
+        },
+        {
+          "id": "a2e3fc01-9012-42b5-a5a1-54e8791c3926",
+          "title": "Dancing in the Street",
+          "first-release-date": "1968"
+        },
+        {
+          "id": "2a341592-0da4-4b38-814f-398095f64b50",
+          "title": "Dancing in the Street",
+          "length": 153025,
+          "first-release-date": "2014-05-05"
+        },
+        {
+          "id": "6086648f-de01-4ebb-8278-089ea4ac213f",
+          "title": "Dancing in the Street",
+          "length": 161240,
+          "first-release-date": "1996"
+        },
+        {
+          "id": "2eefc123-5af0-468e-a884-1e86a880a06a",
+          "title": "Dancing in the Street",
+          "length": 160560,
+          "first-release-date": "1996-11-18"
+        },
+        {
+          "id": "e68b05b9-658b-4de7-8c11-60567a7fe92f",
+          "title": "Dancing in the Street",
+          "length": 158986
+        },
+        {
+          "id": "a69876e7-8132-4032-8c78-1ae2d762a9dd",
+          "title": "Dancing in the Street",
+          "length": 153000,
+          "first-release-date": "1986"
+        },
+        {
+          "id": "efc621a1-1d65-4793-ad3e-f182afbdfbe9",
+          "title": "Dancing in the Street",
+          "length": 159026,
+          "first-release-date": "2016"
+        },
+        {
+          "id": "1431e7e5-958e-41fd-a989-347174e047f6",
+          "title": "Dancing in the Street",
+          "length": 158000,
+          "first-release-date": "2018-03-20"
+        },
+        {
+          "id": "dc88d727-dd0e-4a3f-bf3f-d7a5395608bb",
+          "title": "Dancing in the Street",
+          "length": 161306
+        },
+        {
+          "id": "68855342-3298-4337-9c59-e801273b9b74",
+          "title": "Dancing in the Street",
+          "length": 159000,
+          "first-release-date": "2006"
+        },
+        {
+          "id": "fbd7675d-6d69-4e53-81b2-830cc043e7f3",
+          "title": "Dancing in the Street",
+          "length": 158213,
+          "first-release-date": "2021"
+        },
+        {
+          "id": "41e77238-124e-4100-9692-97cc032965a6",
+          "title": "Dancing in the Street",
+          "length": 159973,
+          "first-release-date": "2019"
+        },
+        {
+          "id": "bba45e66-59cc-48b2-8039-61729026208e",
+          "title": "Dancing in the Street",
+          "length": 159480,
+          "first-release-date": "1997"
+        },
+        {
+          "id": "0ba8a4d5-5101-4692-97c5-d0a02cfd86b5",
+          "title": "Dancing in the Street",
+          "first-release-date": "2013-10"
+        },
+        {
+          "id": "520a9fe0-ff07-46fb-a49c-38227af81b6f",
+          "title": "Dancing in the Street",
+          "length": 162666,
+          "first-release-date": "1998"
+        },
+        {
+          "id": "066e91b2-bb70-4f7e-9a11-26701b007add",
+          "title": "Dancing in the Street",
+          "length": 154400,
+          "first-release-date": "1994"
+        },
+        {
+          "id": "51e478d9-2b59-4dc4-b632-b110ecf75fa9",
+          "title": "Dancing in the Street",
+          "length": 152000,
+          "first-release-date": "2015-05-20"
+        },
+        {
+          "id": "cc087f5c-37ae-4b7b-bb74-f6c53478f01e",
+          "title": "Dancing in the Street",
+          "length": 161000,
+          "first-release-date": "1998-09-15"
+        },
+        {
+          "id": "65882300-b614-4daf-ac9e-11599a485690",
+          "title": "Dancing in the Street",
+          "length": 160493,
+          "first-release-date": "2002"
+        },
+        {
+          "id": "0d86f6d0-92f4-4807-aa76-dab1a9691270",
+          "title": "Dancing in the Street",
+          "length": 199294,
+          "first-release-date": "2000"
+        },
+        {
+          "id": "57e6fbea-71b6-4989-9403-1b1f27c4822d",
+          "title": "Dancing in the Street",
+          "length": 162000,
+          "first-release-date": "1990"
+        },
+        {
+          "id": "1d307448-8d94-4ecf-ba59-9c3d4a937800",
+          "title": "Dancing in the Street",
+          "length": 155360,
+          "first-release-date": "2002"
+        },
+        {
+          "id": "12b9d027-0897-4f49-89d4-9d3f7e45a072",
+          "title": "Dancing in the Street",
+          "length": 158000,
+          "first-release-date": "1986"
+        },
+        {
+          "id": "086388ad-9dbf-41f3-a0eb-a2c546fcff6c",
+          "title": "Dancing in the Street",
+          "length": 159794,
+          "first-release-date": "1998"
+        },
+        {
+          "id": "11c82107-ca2d-47a0-b0b5-d54ae8e451df",
+          "title": "Dancing in the Street",
+          "length": 156000,
+          "first-release-date": "2010"
+        },
+        {
+          "id": "89b63b20-5e47-496b-9eea-77f79c080108",
+          "title": "Dancing in the Street",
+          "length": 158000,
+          "first-release-date": "2006"
+        },
+        {
+          "id": "ec744a77-fa38-43ca-9e48-72e3d966f3e5",
+          "title": "Dancing in the Street",
+          "length": 154626,
+          "first-release-date": "2010"
+        },
+        {
+          "id": "8a4d4be4-6f45-458d-a082-7acd14bbae4e",
+          "title": "Dancing in the Street",
+          "length": 158000,
+          "first-release-date": "1999"
+        },
+        {
+          "id": "40e160f3-e7ba-43fd-bfc5-09b23b7da1c5",
+          "title": "Dancing in the Street",
+          "length": 153000,
+          "first-release-date": "2004"
+        },
+        {
+          "id": "c63cee7b-1082-4f95-8920-7636671ba111",
+          "title": "Dancing in the Street",
+          "length": 160000,
+          "first-release-date": "2008-08-19"
+        },
+        {
+          "id": "a252ee30-a1a1-4721-8833-5c2a638f2586",
+          "title": "Dancing in the Street",
+          "length": 158466,
+          "first-release-date": "2007-06-01"
+        },
+        {
+          "id": "afdc7ee9-113b-4659-902c-b2007769df4c",
+          "title": "Dancing in the Street",
+          "disambiguation": "part of “Motown Beats” DJ-mix",
+          "length": 181426,
+          "first-release-date": "2013"
+        },
+        {
+          "id": "1bb6c15d-d119-4344-afd3-306a390a792c",
+          "title": "Dancing in the Street",
+          "disambiguation": "mono",
+          "length": 160533,
+          "first-release-date": "1965-04-12"
+        },
+        {
+          "id": "47b8292a-dc76-40e2-812c-5feba403eb96",
+          "title": "Dancing in the Street",
+          "length": 159026,
+          "first-release-date": "1989"
+        },
+        {
+          "id": "dcbbd649-81a5-4d69-a5c8-64d8f15bf736",
+          "title": "Dancing in the Street",
+          "disambiguation": "part of “Motown Summer Mix” DJ-mix",
+          "length": 156000,
+          "first-release-date": "2011-07-04"
+        },
+        {
+          "id": "9e2243d3-1df6-448d-ab6d-bc35c3e39684",
+          "title": "Dancing in the Street",
+          "length": 160000,
+          "first-release-date": "2008-05-06"
+        },
+        {
+          "id": "790316a1-7ab1-4959-b309-6387641c4248",
+          "title": "Dancing in the Street",
+          "length": 159000,
+          "first-release-date": "2019-01-11"
+        },
+        {
+          "id": "52d658d3-b974-437d-8649-91a89db7d56b",
+          "title": "Dancing in the Street",
+          "length": 159000,
+          "first-release-date": "2019-03-01"
+        },
+        {
+          "id": "99c4f58e-fba8-4d5f-8726-495c433fffa8",
+          "title": "Dancing in the Street",
+          "length": 163893,
+          "first-release-date": "1993"
+        },
+        {
+          "id": "283dc0fd-2e25-427f-8985-e427f2a3195d",
+          "title": "Dancing In The Street",
+          "length": 162000,
+          "first-release-date": "1985"
+        },
+        {
+          "id": "84a1e589-678a-4104-932c-dd52b317a78c",
+          "title": "Dancing In The Street",
+          "length": 159000,
+          "first-release-date": "1994"
+        },
+        {
+          "id": "8973f823-667c-4463-9d24-015a31e5791a",
+          "title": "Dancing in the Street",
+          "first-release-date": "1999"
+        },
+        {
+          "id": "21592185-af51-4e1e-8d66-f9b01edf28bb",
+          "title": "Dancing in the Street",
+          "length": 159000,
+          "first-release-date": "2017"
+        },
+        {
+          "id": "4e81cfc9-a0a0-4402-9dad-86a4abc04dd9",
+          "title": "Dancing in the Street",
+          "length": 159106,
+          "first-release-date": "1997"
+        },
+        {
+          "id": "34ef69d1-13b2-4791-af9c-ba227f88149f",
+          "title": "Dancing in the Street",
+          "disambiguation": "SingStar karaoke version",
+          "first-release-date": "2007"
+        },
+        {
+          "id": "4127d7ae-7a1e-4988-92e4-5ce39151152b",
+          "title": "Dancing in the Street",
+          "length": 157000,
+          "first-release-date": "1997"
+        },
+        {
+          "id": "6091e37a-0270-4b1d-95a6-ba1daa58d337",
+          "title": "Dancing in the Street",
+          "length": 157000,
+          "first-release-date": "2013"
+        },
+        {
+          "id": "2a912963-ce27-4896-b923-eb15000d1c11",
+          "title": "Dancing in the Street",
+          "length": 158533,
+          "first-release-date": "2016"
+        },
+        {
+          "id": "23fff908-c3ea-4769-9e6b-a72ee15ba56d",
+          "title": "Dancing In the Street",
+          "length": 152800,
+          "first-release-date": "2002"
+        },
+        {
+          "id": "92ebe2b2-77f0-4a9b-b57e-a86a1b4c78bf",
+          "title": "Dancing in the Street",
+          "length": 200013,
+          "first-release-date": "1999"
+        },
+        {
+          "id": "52f12371-8f06-4845-b555-9465bd6aa326",
+          "title": "Dancing in the Street",
+          "length": 158000,
+          "first-release-date": "2009"
+        },
+        {
+          "id": "7baa362c-b87c-4f77-95c4-af09ad9b556d",
+          "title": "Dancing in the Street",
+          "length": 154000,
+          "first-release-date": "2005"
+        },
+        {
+          "id": "bb8dd2bb-c0f2-4c7f-bef7-b661480476c0",
+          "title": "Dancing in the Street",
+          "length": 160720,
+          "first-release-date": "2025-09-05"
+        },
+        {
+          "id": "f076f730-cb26-47dd-956d-f9986d7d01e2",
+          "title": "Dancing in the Street",
+          "length": 159533,
+          "first-release-date": "2026-02-27"
+        },
+        {
+          "id": "0a6e471f-4a94-4a9c-8643-6239f570efe2",
+          "title": "Dancing in the Street",
+          "first-release-date": "2009"
+        },
+        {
+          "id": "e61f3e30-f02b-41ea-a863-53e2de84b7c3",
+          "title": "Dancing in the Street",
+          "length": 158480,
+          "first-release-date": "2018"
+        },
+        {
+          "id": "0b29f3ae-45bf-4b38-8a5c-9013f1d386df",
+          "title": "Dancing in the Street",
+          "length": 157000,
+          "first-release-date": "2008"
+        },
+        {
+          "id": "8dfbf670-a4bd-46fb-8ff2-2a9dcf743873",
+          "title": "Dancing in the Street",
+          "length": 160000,
+          "first-release-date": "2006"
+        },
+        {
+          "id": "2e409d53-f334-4cba-ba79-bb37ae0ae951",
+          "title": "Dancing in the Street",
+          "length": 157613,
+          "first-release-date": "1999"
+        },
+        {
+          "id": "6a1cd68a-d1a5-48d7-abeb-c45a89bfb209",
+          "title": "Dancing in the Street",
+          "length": 159000,
+          "first-release-date": "2004"
+        },
+        {
+          "id": "460e611e-53d0-4f7c-b697-2d2658755138",
+          "title": "Dancing in the Street",
+          "length": 160333,
+          "first-release-date": "2022-04-22"
+        },
+        {
+          "id": "5d09a657-879f-4e48-9d2f-dfa80ff3181f",
+          "title": "Dancing in the Street",
+          "length": 153706,
+          "first-release-date": "1986"
+        },
+        {
+          "id": "06f20c1e-cc0f-4901-bdbb-a4fa083950b6",
+          "title": "Dancing in the Street",
+          "length": 159000,
+          "first-release-date": "2010"
+        },
+        {
+          "id": "88f39680-7bfc-47d0-be1f-a854087a2893",
+          "title": "Dancing in the Street",
+          "length": 155733,
+          "first-release-date": "2009"
+        },
+        {
+          "id": "0ccbbdcd-64cc-48a4-a826-b5a6aac90b10",
+          "title": "Dancing in the Street",
+          "length": 190000,
+          "first-release-date": "2003-09-16"
+        },
+        {
+          "id": "0a2e19c7-c9d5-4cb6-bf69-2e5e798bacf6",
+          "title": "Dancing in the Street",
+          "length": 269400,
+          "first-release-date": "2005"
+        },
+        {
+          "id": "49507b8f-4032-4713-8dac-8a0d4edf2255",
+          "title": "Dancing in the Street",
+          "length": 159480,
+          "first-release-date": "2009-03-15"
+        },
+        {
+          "id": "eb75d8ae-de9d-4256-8ff8-4c8ea053749f",
+          "title": "Dancing in the Street",
+          "first-release-date": "1999"
+        },
+        {
+          "id": "00246757-aab3-4245-a5d7-c0dd0e94a69c",
+          "title": "Dancing in the Street",
+          "length": 155000,
+          "first-release-date": "2010"
+        },
+        {
+          "id": "92747327-b57f-4ffe-b83e-0c99380ff9b1",
+          "title": "Dancing in the Street",
+          "length": 158000,
+          "first-release-date": "1983-11"
+        },
+        {
+          "id": "c61417f9-bbc4-465e-b8e0-dda3c23b231f",
+          "title": "Dancing in the Street",
+          "length": 159786,
+          "first-release-date": "2012"
+        },
+        {
+          "id": "d2a644cd-049d-4e03-b2ac-2b1f21769fa4",
+          "title": "Dancing in the Street",
+          "length": 162133
+        },
+        {
+          "id": "d0acdc6d-adb4-49ca-9cbf-a8b578d85414",
+          "title": "Dancing in the Street",
+          "length": 158000,
+          "first-release-date": "1997"
+        },
+        {
+          "id": "aec213b9-84c2-402c-b973-febada384fbb",
+          "title": "Dancing in the Street",
+          "length": 158040,
+          "first-release-date": "1996"
+        },
+        {
+          "id": "fc4e48d1-bd66-40f6-9150-08af18f61374",
+          "title": "Dancing in the Street",
+          "length": 160026,
+          "first-release-date": "2004"
+        },
+        {
+          "id": "a63eb7fe-7d78-4995-9be9-652c4ece443b",
+          "title": "Dancing in the Street",
+          "length": 161800,
+          "first-release-date": "1979"
+        },
+        {
+          "id": "477f901b-d42b-4602-8d31-b80945073fcc",
+          "title": "Dancing In The Street",
+          "length": 162973,
+          "first-release-date": "2003"
+        },
+        {
+          "id": "63d553ec-3ab7-43e0-a612-e512a8c8f358",
+          "title": "Dancing in the Street",
+          "length": 161906,
+          "first-release-date": "2006"
+        },
+        {
+          "id": "cd2b6b86-bd4e-41a2-91ce-d58e8ae86248",
+          "title": "Dancing in the Street",
+          "length": 161000,
+          "first-release-date": "1995"
+        },
+        {
+          "id": "2a3f9aa8-d979-4121-ac01-65a74ef22d92",
+          "title": "Dancing in the Street",
+          "length": 151000,
+          "first-release-date": "1996"
+        },
+        {
+          "id": "91d10fa4-da5b-4490-b236-079bc65eae1e",
+          "title": "Dancing in the Street",
+          "length": 158613,
+          "first-release-date": "1992"
+        },
+        {
+          "id": "81439094-4b53-4a73-a759-8e8b44583c92",
+          "title": "Dancing in the Street",
+          "length": 158306
+        },
+        {
+          "id": "a9a4ce1a-0a87-4641-8c78-287d36adc441",
+          "title": "Dancing in the Street",
+          "length": 158000,
+          "first-release-date": "2012-02-27"
+        },
+        {
+          "id": "f903a4be-3bbc-4529-86d9-36c393cdfac5",
+          "title": "Dancing in the Street",
+          "length": 159000,
+          "first-release-date": "2010-04-01"
+        }
+      ]
+    },
+    "61af87f4-16ee-4431-8504-cc06187079fb|Depression & Obsession": {
+      "recordings": [
+        {
+          "id": "bb43706f-0bf1-4084-bb66-1a8a1785a429",
+          "title": "Depression & Obsession",
+          "disambiguation": "Dolby Atmos mix",
+          "length": 145000,
+          "first-release-date": "2022"
+        },
+        {
+          "id": "77d67b63-1d3e-4b3a-a62b-4ac712c6aa6a",
+          "title": "Depression & Obsession",
+          "length": 144733,
+          "first-release-date": "2017-08-25"
+        }
+      ]
+    }
+  }
+}

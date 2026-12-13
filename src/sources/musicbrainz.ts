@@ -63,6 +63,8 @@ export interface MbIsrcRecording {
   mbid: string;
   firstReleaseDate: string;
   credit: string;
+  /** The credited artists' MBIDs, lead first. */
+  artistMbids?: string[];
   title?: string;
   lengthMs?: number | null;
   isrcs?: string[];
@@ -78,6 +80,17 @@ export interface MbWorkRecording {
   /** YYYY-MM-DD, or shorter, or empty when MusicBrainz has no date. */
   firstReleaseDate: string;
   artistMbids: string[];
+}
+
+/** A recording from a search by artist and title. */
+export interface MbArtistRecording {
+  mbid: string;
+  title: string;
+  /** MusicBrainz's note telling it from others: "live, Tampa, FL, USA". */
+  disambiguation: string;
+  /** YYYY-MM-DD, or shorter, or empty when MusicBrainz has no date. */
+  firstReleaseDate: string;
+  lengthMs: number | null;
 }
 
 /** A release group from a browse by artist. */
@@ -346,7 +359,7 @@ export class MusicBrainzClient {
           isrcs?: string[];
           tags?: Array<{ name: string; count: number }>;
           'first-release-date'?: string;
-          'artist-credit'?: Array<{ name: string; joinphrase?: string }>;
+          'artist-credit'?: Array<{ name: string; joinphrase?: string; artist?: { id: string } }>;
         }>;
       } | null = null;
       for (let attempt = 0; attempt < 3 && !body; attempt += 1) {
@@ -365,6 +378,9 @@ export class MusicBrainzClient {
           credit: (recording['artist-credit'] ?? [])
             .map((part) => `${part.name}${part.joinphrase ?? ''}`)
             .join(''),
+          artistMbids: (recording['artist-credit'] ?? [])
+            .map((part) => part.artist?.id)
+            .filter((id): id is string => Boolean(id)),
           ...(recording.title ? { title: recording.title } : {}),
           lengthMs: recording.length ?? null,
           isrcs: recording.isrcs ?? [],
@@ -383,6 +399,32 @@ export class MusicBrainzClient {
       );
     }
     return out;
+  }
+
+  /**
+   * An artist's recordings titled `title` (the search's phrase match, so "Rock Candy (demo)"
+   * comes back too), each with its first release date, length and disambiguation: one page of
+   * `BROWSE_LIMIT`, best matches first.
+   */
+  async artistRecordings(artistMbid: string, title: string): Promise<MbArtistRecording[]> {
+    const phrase = title.replace(/[\\"]/g, ' ').trim();
+    const query = encodeURIComponent(`arid:${artistMbid} AND recording:"${phrase}"`);
+    const body = await this.getJson<{
+      recordings?: Array<{
+        id: string;
+        title?: string;
+        disambiguation?: string;
+        length?: number | null;
+        'first-release-date'?: string;
+      }>;
+    }>(`/recording/?query=${query}&limit=${BROWSE_LIMIT}&fmt=json`);
+    return (body.recordings ?? []).map((recording) => ({
+      mbid: recording.id,
+      title: recording.title ?? '',
+      disambiguation: recording.disambiguation ?? '',
+      firstReleaseDate: recording['first-release-date'] ?? '',
+      lengthMs: recording.length ?? null,
+    }));
   }
 
   /** A work's curated genres, lower case. */

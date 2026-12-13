@@ -175,6 +175,24 @@ export function bankSetPreview(db: Db, key: string, found: boolean, now = Date.n
   );
 }
 
+/** Sets a banked candidate's first-release year and year (see first-release.ts). */
+export function bankSetFirstRelease(
+  db: Db,
+  key: string,
+  firstReleaseYear: number,
+  year: number | null,
+): void {
+  const row = db.prepare('SELECT candidate FROM candidate_bank WHERE key = ?').get(key) as
+    { candidate: string } | undefined;
+  if (row) {
+    const candidate = JSON.parse(row.candidate) as Candidate;
+    db.prepare('UPDATE candidate_bank SET candidate = ? WHERE key = ?').run(
+      JSON.stringify({ ...candidate, year, firstReleaseYear }),
+      key,
+    );
+  }
+}
+
 export function bankRemove(db: Db, keys: Iterable<string>): number {
   const remove = db.prepare('DELETE FROM candidate_bank WHERE key = ?');
   let removed = 0;

@@ -48,9 +48,13 @@
  * from the recording's own MusicBrainz tags (in the same search) and the artist's Last.fm
  * tags (remembered for `LANE_DAYS` days), and ListenBrainz is not asked. Tracks that cannot
  * add stock (a version, a song already banked, heard, blocked or offered) are dropped before
- * any lookup. A candidate in the genres of any genre playlist is banked (aimed at the bucket
- * that asked), then its preview is looked up once, while a bucket it lands in is under its
- * target; past that it is banked without one. With SD_AI_REVIEW on, banked candidates without
+ * any lookup. A recording MusicBrainz files a reissue under carries the reissue's year, so a
+ * new song a genre playlist could take is then dated by its first release across the artist's
+ * recordings of it (first-release.ts, one search a song, remembered for
+ * `ARTIST_RECORDINGS_DAYS` days); songs banked before that dating are caught up at the start
+ * of a run, `REDATE_PER_RUN` at most. A candidate in the genres of any genre playlist is
+ * banked (aimed at the bucket that asked), then its preview is looked up once, while a bucket
+ * it lands in is under its target; past that it is banked without one. With SD_AI_REVIEW on, banked candidates without
  * a fit for the playlist their genre resolves to are scored in one review request
  * (ai-review.ts), so the build can pick by fit with no request of its own; with
  * SD_AI_ENERGY_ORDER on, their energy is rated too.
@@ -85,9 +89,10 @@ import {
 } from '../discovery/candidates.ts';
 import { deezerGenreLane, enrichDeezerTracks } from '../discovery/deezer-genre.ts';
 import { readCache, writeCache } from '../discovery/earlier-releases.ts';
+import { datedByArtist, plainTitle } from '../discovery/first-release.ts';
 import { hasExcludedGenre } from '../discovery/genre.ts';
 import { userGenres, type UserGenres } from '../discovery/genres.ts';
-import { matchKey, normalizeName } from '../discovery/normalize.ts';
+import { matchKey, normalizeName, normalizeTitle } from '../discovery/normalize.ts';
 import type { GatherContext } from '../discovery/sources.ts';
 import { logger } from '../log.ts';
 import type { DeezerArtist, DeezerTrack } from '../preview/deezer.ts';
@@ -108,7 +113,14 @@ import {
 } from '../refresh.ts';
 import type { LastfmClient, LastfmTag, LastfmTrack } from '../sources/lastfm.ts';
 import { countedArtistNames, isHeard, loadHeard } from '../sources/listen-index.ts';
-import { bankAdd, bankEntries, bankSetPreview, type BankEntry } from './store.ts';
+import type { MbArtistRecording, MbIsrcRecording } from '../sources/musicbrainz.ts';
+import {
+  bankAdd,
+  bankEntries,
+  bankSetFirstRelease,
+  bankSetPreview,
+  type BankEntry,
+} from './store.ts';
 
 const log = logger('bank');
 
@@ -122,6 +134,16 @@ const STEP_SEEDS = 4;
 const FIRST_STEP = 4;
 const SECOND_STEP = 8;
 const TRACKS_PER_ARTIST = 3;
+/**
+ * Banked candidates dated per run by their song's first release (first-release.ts), at most:
+ * each costs about one MusicBrainz request, so a bank banked before the dating is caught up
+ * over several runs.
+ */
+const REDATE_PER_RUN = 200;
+/** Days an artist's recordings of a title are reused before MusicBrainz is asked again. */
+const ARTIST_RECORDINGS_DAYS = 90;
+/** A year before any recording, to ask which genre a candidate would take at its earliest. */
+const EARLIEST_YEAR = 1900;
 /** Banked candidates scored per run at most. */
 const SCORE_BATCH = 300;
 /** The refresh lock (refresh.ts): a replenish never runs beside a refresh. */
@@ -242,6 +264,11 @@ export interface ReplenishStats {
    * another.
    */
   lastfmFunnel?: Record<string, LastfmFunnel>;
+  /**
+   * Songs dated by their first release across the artist's recordings (first-release.ts):
+   * new finds and banked songs caught up, and how many of them moved to an earlier year.
+   */
+  firstRelease: { dated: number; moved: number };
   /** Requests per Deezer endpoint and per Last.fm method over the run. */
   calls: { deezer: Record<string, number>; lastfm: Record<string, number> };
   scored: number;
@@ -393,6 +420,7 @@ export async function replenish(
     waitMs: { musicbrainz: 0, listenbrainz: 0, previews: 0 },
     calls: { deezer: {}, lastfm: {} },
     scored: 0,
+    firstRelease: { dated: 0, moved: 0 },
   };
   const before = bankStock(db, config);
   const heard = loadHeard(db);
@@ -476,14 +504,60 @@ export async function replenish(
     }
   };
   /**
+   * The MusicBrainz ISRC search, its answers kept for the run: the dating of what a step found
+   * (`dateFirstReleases`) needs the same recordings the step's enrichment just matched.
+   */
+  const isrcSeen = new Map<string, MbIsrcRecording[]>();
+  const recordingsByIsrc = async (isrcs: string[]) => {
+    const missing = [...new Set(isrcs.filter((isrc) => !isrcSeen.has(isrc)))];
+    if (missing.length > 0) {
+      const found = await timed('musicbrainz', () => services.mb.recordingsByIsrc(missing));
+      for (const isrc of missing) {
+        isrcSeen.set(isrc, found.get(isrc) ?? []);
+      }
+    }
+    return new Map(isrcs.map((isrc) => [isrc, isrcSeen.get(isrc) ?? []]));
+  };
+  /** An artist's recordings of a title, remembered for `ARTIST_RECORDINGS_DAYS` days. */
+  const artistRecordings = async (artist: string, title: string) => {
+    const key = `artist-recordings:${artist}|${normalizeTitle(title)}`;
+    const cached = readCache<MbArtistRecording[]>(db, key, ARTIST_RECORDINGS_DAYS, now());
+    if (cached) {
+      return cached;
+    }
+    try {
+      const found = await timed('musicbrainz', () => services.mb.artistRecordings(artist, title));
+      writeCache(db, key, found, now());
+      return found;
+    } catch (error) {
+      log.warn("an artist's recordings of a song could not be read", { artist, title, error });
+      return [];
+    }
+  };
+  /**
+   * Dates candidates by their song's first release, not the reissue a recording may stand
+   * for (first-release.ts), and remembers that each was dated. Returns those whose year moved.
+   */
+  const dateFirstReleases = async (candidates: Candidate[]): Promise<Candidate[]> => {
+    const moved = await datedByArtist(candidates, {
+      recordingsByIsrc,
+      artistRecordings: (artist, title) => artistRecordings(artist, plainTitle(title)),
+    });
+    for (const candidate of candidates) {
+      writeCache(db, `first-release-dated:${candidateKey(candidate)}`, true, now());
+    }
+    stats.firstRelease.dated += candidates.length;
+    stats.firstRelease.moved += moved.length;
+    return moved;
+  };
+  /**
    * The enrichment for a lane step, its checks read as the bank stands now. With Last.fm,
    * genre tags come from the MusicBrainz ISRC search and Last.fm artist tags, and ListenBrainz
    * is not asked (deezer-genre.ts).
    */
   const enrichNow = () => ({
     deezer: services.deezer,
-    recordingsByIsrc: (isrcs: string[]) =>
-      timed('musicbrainz', () => services.mb.recordingsByIsrc(isrcs)),
+    recordingsByIsrc,
     recordingMetadata: (mbids: string[]) =>
       timed('listenbrainz', () => services.lb.recordingMetadata(mbids)),
     worth: worthNow(),
@@ -498,6 +572,27 @@ export async function replenish(
   const intake = async (found: Candidate[], lane: Lane, aim: string): Promise<number> => {
     const blocked = blockedKeys(db);
     const offered = offeredKeys(db, config.offerWindowDays, now());
+    const known = new Set(bankEntries(db).map((entry) => entry.key));
+    // A new song a genre playlist could take, at its year or an earlier one, is dated by its
+    // first release before its genre and years are judged: both can hang on the year.
+    await dateFirstReleases(
+      found.filter((candidate) => {
+        const key = candidateKey(candidate);
+        return (
+          !known.has(key) &&
+          !blocked.has(key) &&
+          !offered.has(key) &&
+          !hasExcludedGenre(candidate.tags) &&
+          !isHeard(heard, candidate) &&
+          [candidate, { ...candidate, year: EARLIEST_YEAR, firstReleaseYear: EARLIEST_YEAR }].some(
+            (dated) => {
+              const bucket = candidateBucket(dated, config.vocabulary);
+              return bucket !== null && specs.some((spec) => spec.genres.includes(bucket));
+            },
+          )
+        );
+      }),
+    );
     const fit = found.filter((candidate) => {
       if (hasExcludedGenre(candidate.tags) || isHeard(heard, candidate)) {
         return false;
@@ -512,7 +607,6 @@ export async function replenish(
           bucket !== null && spec.genres.includes(bucket) && inYears(yearOf(candidate), spec.years),
       );
     });
-    const known = new Set(bankEntries(db).map((entry) => entry.key));
     // A preview is looked up only while a bucket the song lands in is under its target (its
     // room is read before this intake is banked); the rest are banked without one, and a build
     // that takes one looks it up then.
@@ -884,6 +978,29 @@ export async function replenish(
   const stockOf = (key: string) =>
     bankStock(db, config).find((row) => keyOf(row) === key)?.artists ?? 0;
   const lanes = lanesFor(services);
+
+  // Banked songs not yet dated by their first release (banked before the dating, or by a
+  // run that stopped first), up to `REDATE_PER_RUN`, those with a preview first.
+  const undated = bankEntries(db)
+    .filter(
+      (entry) =>
+        readCache<boolean>(db, `first-release-dated:${entry.key}`, Infinity, now()) !== true,
+    )
+    .sort((a, b) => Number(b.preview === 'ok') - Number(a.preview === 'ok'))
+    .slice(0, REDATE_PER_RUN);
+  for (let index = 0; index < undated.length && used() < options.budget; index += 40) {
+    options.signal?.throwIfAborted();
+    const batch = undated.slice(index, index + 40);
+    const candidates = batch.map((entry) => ({ ...entry.candidate }));
+    const moved = new Set(await dateFirstReleases(candidates));
+    batch.forEach((entry, position) => {
+      const candidate = candidates[position] as Candidate;
+      if (moved.has(candidate)) {
+        bankSetFirstRelease(db, entry.key, candidate.firstReleaseYear as number, candidate.year);
+      }
+    });
+  }
+
   rounds: for (;;) {
     const round = bankStock(db, config)
       .filter(
@@ -994,6 +1111,7 @@ export async function replenish(
     listenbrainzSeconds: Math.round(stats.waitMs.listenbrainz / 1000),
     previewSeconds: Math.round(stats.waitMs.previews / 1000),
     previews: `${stats.previews.found} found, ${stats.previews.missed} missed`,
+    firstReleases: `${stats.firstRelease.dated} dated, ${stats.firstRelease.moved} earlier`,
     scored: stats.scored,
   });
   for (const [lane, entry] of Object.entries(stats.lanes)) {

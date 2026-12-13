@@ -432,7 +432,14 @@ bucket tries its next lane. The lanes, in the order a bucket tries them:
    invented artist or song is never banked. The run reports how many proposals it verified.
 
 Every track a lane finds is matched by its ISRC to a MusicBrainz recording credited to the
-same artist, which gives its first-release year. Its genre tags come from that recording's
+same artist, which gives its first-release year. MusicBrainz often files a remaster or a
+compilation track as a recording of its own, first out with the reissue (Montrose's "Rock
+Candy", 1973, came back as a recording first out in 2020), so a new song a genre playlist could
+take is then dated by its first release across the artist's recordings of the same title: one
+MusicBrainz search a song, remembered for 90 days. Live, demo, remix, instrumental, acoustic
+and session takes do not count, nor a recording whose length is more than 15% off. Songs
+banked before this dating are caught up at the start of each run, 200 at most, those with a
+preview first. A track's genre tags come from its ISRC recording's
 ListenBrainz metadata; with a Last.fm key they come instead from the recording's own
 MusicBrainz tags (returned by the same search) and the artist's Last.fm tags, counted only
 when they name a MusicBrainz genre (`genres/musicbrainz-genres.txt`), and ListenBrainz is not
@@ -454,7 +461,8 @@ MusicBrainz, ListenBrainz and preview lookups (`waitMs`), so a slow run shows wh
 went; and for the Last.fm lane, per step kind (`track`, `artist`, `tag`), where the songs
 Last.fm returned stopped (an artist you know, too many plays, a song already banked or heard,
 a limit, not on Deezer, no MusicBrainz recording, outside every playlist) and how many of
-those banked landed in the bucket that asked (`lastfmFunnel`).
+those banked landed in the bucket that asked (`lastfmFunnel`); and how many songs were dated
+by their first release and how many of them moved to an earlier year (`firstRelease`).
 
 **Scores at intake.** With `SD_AI_REVIEW` on, the replenisher sends the banked candidates that
 have no fit score for the playlist their genre resolves to, at most 300 a run, in one review

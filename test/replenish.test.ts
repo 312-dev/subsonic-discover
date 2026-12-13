@@ -40,6 +40,8 @@ function world(
   playlists: Record<string, number[]>,
   artists: string[] = [],
   related: Record<number, number[]> = {},
+  /** A song's year on its artist's earliest recording, when its ISRC's recording is a reissue. */
+  earlier: Record<number, number> = {},
 ) {
   const calls: string[] = [];
   const count = { deezer: 0, mb: 0, lb: 0, itunes: 0, previews: 0 };
@@ -121,10 +123,31 @@ function world(
             const song = byId.get(Number(isrc.slice(4))) as Song;
             return [
               isrc,
-              [{ mbid: `mbid-${song.id}`, firstReleaseDate: `${song.year}`, credit: song.artist }],
+              [
+                {
+                  mbid: `mbid-${song.id}`,
+                  firstReleaseDate: `${song.year}`,
+                  credit: song.artist,
+                  artistMbids: [`artist-${song.id}`],
+                },
+              ],
             ];
           }),
         );
+      },
+      artistRecordings: async (artist: string, title: string) => {
+        count.mb += 1;
+        calls.push(`recordings ${artist} ${title}`);
+        const song = byId.get(Number(artist.slice(7))) as Song;
+        return [song.year, earlier[song.id]]
+          .filter((year) => year !== undefined)
+          .map((year) => ({
+            mbid: `rec-${song.id}-${year}`,
+            title,
+            disambiguation: '',
+            firstReleaseDate: `${year}`,
+            lengthMs: null,
+          }));
       },
     },
     lb: {
@@ -259,9 +282,10 @@ test('the run stops at its request budget', async () => {
     assert.equal(stats.stoppedBy, 'budget');
     // A lane step that started finishes, so the budget can be passed by one step: here one
     // playlist search and read (its items carry their ISRCs, so no track record is read), one
-    // MusicBrainz and one ListenBrainz call.
+    // MusicBrainz ISRC search, one ListenBrainz call, and one MusicBrainz search per song for
+    // its first release (four).
     assert.equal(stats.lanes['era-playlists']?.steps, 1);
-    assert.equal(count.deezer + count.mb + count.lb, 4);
+    assert.equal(count.deezer + count.mb + count.lb, 8);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -710,6 +734,62 @@ test('a rest with no years of its own has no target, so the replenisher leaves i
         ['rest', 2, 0],
       ],
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a song whose ISRC names a reissue's recording is banked by its first release", async () => {
+  const { dir, config, db } = setup();
+  try {
+    // Found in a 2020s playlist: its ISRC's recording was first out in 2022 (a remaster), the
+    // artist's earliest recording of the song in 2005. A song banked earlier, at its reissue's
+    // 2023, is caught up by the same dating.
+    const songs = [
+      { id: 1, artist: 'Reissued', year: 2022, tag: 'pop' },
+      { id: 2, artist: 'Banked', year: 2023, tag: 'pop' },
+    ];
+    const { services, calls } = world(songs, { '2020s pop': [1] }, [], {}, { 1: 2005, 2: 2001 });
+    bankAdd(
+      db,
+      [
+        {
+          artist: 'Banked',
+          title: 'song 2',
+          album: null,
+          recordingMbid: 'mbid-2',
+          isrcs: ['ISRC2'],
+          urlRels: [],
+          tags: { recording: [{ tag: 'pop', count: 5, genre_mbid: 'g' }] },
+          year: 2023,
+          firstReleaseYear: 2023,
+          source: 'bank-era-playlists',
+        },
+      ],
+      'era-playlists',
+      'pl-discover-pop',
+    );
+    const stats = await replenish({ db, config, services }, { budget: 10_000 });
+    assert.deepEqual(
+      bankEntries(db).map((entry) => [entry.candidate.artist, entry.candidate.firstReleaseYear]),
+      [
+        ['Banked', 2001],
+        ['Reissued', 2005],
+      ],
+    );
+    // Both count in the rest (2000 to 2019), none in 2020+.
+    assert.deepEqual(
+      bankStock(db, config).map((row) => [row.era, row.artists]),
+      [
+        ['2020+', 0],
+        ['rest', 2],
+      ],
+    );
+    assert.deepEqual(stats.firstRelease, { dated: 2, moved: 2 });
+    // A dated song is not asked about again.
+    calls.length = 0;
+    await replenish({ db, config, services }, { budget: 10_000 });
+    assert.ok(!calls.some((call) => call.startsWith('recordings ')));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
