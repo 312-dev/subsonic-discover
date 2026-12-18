@@ -1,9 +1,11 @@
 /**
  * Fixed playlists: lists of exact tracks (see docs/PLAYLISTS.md, "Fixed playlists").
  *
- * Each listed track is looked up like any candidate, by its artist and title. The matcher takes
- * only a store track credited to the same artist, and never a karaoke, tribute, live or
- * re-recorded version, so another artist's cover is never served in the original's place. A
+ * Each listed track is looked up by its artist and title as a candidate that wants the
+ * original recording. The matcher takes only a store track credited to the same artist, never
+ * a karaoke, tribute, live or re-recorded version, and of those the one the store dates
+ * earliest, so neither another artist's cover nor the artist's own later remake is served in
+ * the original's place. A
  * hit is kept in `fixed_previews` for good and not looked up again, so the list serves the
  * same recording every week. A miss is reported and tried again at the next refresh (the
  * preview cache keeps a miss for SD_PREVIEW_MISS_DAYS, so that retry is usually free).
@@ -41,6 +43,7 @@ export function fixedCandidate(entry: FixedTrack, playlistId: string): Candidate
     urlRels: [],
     year: entry.year,
     firstReleaseYear: entry.year,
+    original: true,
     source: `fixed:${playlistId}`,
   };
 }

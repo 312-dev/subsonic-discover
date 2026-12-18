@@ -443,9 +443,12 @@ as 30 second previews. It is not generated: no taste, no lanes, no bank, no revi
 | `color`   | the template's palette                   | Cover colour, `#rrggbb`.                                                  |
 | `refresh` | the global schedule                      | When it is rebuilt, as for other playlists.                               |
 
-**The original recording.** Each song is looked up in the store by its artist and title. Only
-a store track credited to that artist is taken, never a karaoke, tribute, live, remix or
-re-recorded version, so another artist's cover never stands in for the original. A song with
+**The original recording.** Each song is looked up in the store by its artist and title (25
+results). Only a store track credited to that artist is taken, never a karaoke, tribute,
+live, remix or re-recorded version, and of those the one the store dates earliest, so
+another artist's cover never stands in for the original, and the artist's own later remake
+(a 1989 film soundtrack's "Great Balls of Fire") rarely does: only a remake the store
+dates as early as the original can still be taken. A song with
 no such preview is left out and logged (`fixed playlist track left out`, reason `no preview`);
 it is tried again at the next refresh. A song the store files as children's music is never
 served, as everywhere. `year`, when given, is the year the song shows, since

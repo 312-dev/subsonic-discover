@@ -164,3 +164,56 @@ test('a served track carries the first-release year, not the store album date', 
   const unknown = { ...candidate, firstReleaseYear: null, year: null };
   assert.equal((await resolver.resolve(unknown))?.year, 2009);
 });
+
+test('an original-wanted lookup takes the earliest dated match of a wider search, cached apart', async () => {
+  // As the store answered for Jerry Lee Lewis, 2026-12-17: the 1989 film soundtrack's remake
+  // first, a re-recording, and the Sun original from 1957.
+  const song = (
+    trackId: number,
+    trackName: string,
+    collectionName: string,
+    releaseDate: string,
+  ) => ({
+    wrapperType: 'track',
+    kind: 'song',
+    trackId,
+    artistName: 'Jerry Lee Lewis',
+    trackName,
+    collectionName,
+    releaseDate,
+    previewUrl: `https://x.test/${trackId}.m4a`,
+  });
+  const limits: Array<number | undefined> = [];
+  const itunes = {
+    lookup: async () => [],
+    search: async (_term: string, _country: string, limit?: number) => {
+      limits.push(limit);
+      return [
+        song(1, 'Great Balls of Fire', 'Great Balls of Fire! (Soundtrack)', '1989-01-01T08:00:00Z'),
+        song(2, 'Great Balls of Fire (Re-Record)', 'Good Golly Miss Molly', '1957-01-01T08:00:00Z'),
+        song(3, 'Great Balls Of Fire', "Jerry Lee's Greatest", '1957-01-01T08:00:00Z'),
+        song(4, 'Great Balls of Fire', 'Stand By Me (Soundtrack)', '1957-11-03T08:00:00Z'),
+      ];
+    },
+  } as unknown as ItunesClient;
+  const resolver = new PreviewResolver(openDb(':memory:'), itunes, null, {
+    country: 'us',
+    deezer: false,
+    hitTtlDays: 1,
+    missTtlDays: 1,
+  });
+  const candidate = {
+    artist: 'Jerry Lee Lewis',
+    title: 'Great Balls of Fire',
+    album: null,
+    recordingMbid: null,
+    isrcs: [],
+    urlRels: [],
+    year: 1957,
+    source: 'test',
+  };
+  // Any other playlist takes the store's best match, as before.
+  assert.equal((await resolver.resolve(candidate))?.id, 'tr-1');
+  assert.equal((await resolver.resolve({ ...candidate, original: true }))?.id, 'tr-3');
+  assert.deepEqual(limits, [undefined, 25]);
+});

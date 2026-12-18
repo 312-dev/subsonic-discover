@@ -9,8 +9,8 @@ All notable changes are listed here. The format follows
 ### Added
 
 - Fixed playlists: `{ "name": ..., "fixed": [{ "artist", "title", "year" }] }` serves exactly
-  those songs, in order, as previews of the original artist's recording, resolved once and
-  kept. They do not rotate; only owned and blocked songs leave. They build without
+  those songs, in order, as previews of the original artist's recording (the earliest dated
+  store match, from 25 results), resolved once and kept. They do not rotate; only owned and blocked songs leave. They build without
   `SD_LISTENBRAINZ_USER`, alone when it is unset.
 - Re-recorded store versions ("Re-Recorded", "New Recording") are rejected as previews, like
   live and karaoke versions.

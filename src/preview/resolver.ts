@@ -3,7 +3,8 @@
  *
  * Order: an exact iTunes lookup by the Apple Music id MusicBrainz knows (batched across many
  * candidates by `prefetch`), then iTunes search requiring an artist match, a close title match
- * and no version mismatch, then (only when enabled) Deezer by id and by search. With Deezer
+ * and no version mismatch (for a candidate that wants the original recording, the earliest
+ * dated such hit of a wider search), then (only when enabled) Deezer by id and by search. With Deezer
  * enabled, a candidate that has a Deezer link and no Apple one (the Deezer lanes' finds) is
  * looked up on Deezer by id first, which spares an iTunes search. A candidate
  * with no preview is dropped by the caller.
@@ -19,11 +20,14 @@ import { logger } from '../log.ts';
 import type { Track } from '../catalog/types.ts';
 import { parseDeezerTrackId, type DeezerClient, type DeezerTrack } from './deezer.ts';
 import { parseAppleMusicUrl, type ItunesClient, type ItunesTrack } from './itunes.ts';
-import { artistMatches, pickHit, versionMismatch, versionWords } from './match.ts';
+import { artistMatches, pickHit, pickOriginal, versionMismatch, versionWords } from './match.ts';
 
 const log = logger('preview');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Search results read when the original recording is wanted (`Candidate.original`). */
+const ORIGINAL_SEARCH_LIMIT = 25;
 
 /** Deadline for a lookup made while a client waits for playback to start. */
 const PLAYBACK_LOOKUP_MS = 4000;
@@ -115,12 +119,14 @@ export class PreviewResolver {
 
   /**
    * The match key, which leaves out a title's version; a candidate that wants one exact version
-   * adds its words, so the plain recording cached under the same name is not reused for it.
+   * adds its words, and one that wants the original recording adds that, so the recording
+   * cached under the same name for other lookups is not reused for it.
    */
   private cacheKey(candidate: Candidate): string {
     const version = candidate.exactVersion ? versionWords(candidate.title) : [];
     const exact = version.length > 0 ? `|version:${version.join(' ')}` : '';
-    return `v1:${matchKey(candidate.artist, candidate.title)}${exact}`;
+    const original = candidate.original ? '|original' : '';
+    return `v1:${matchKey(candidate.artist, candidate.title)}${exact}${original}`;
   }
 
   /** The release year of a candidate's cached preview, or null; never asks the store. */
@@ -263,8 +269,13 @@ export class PreviewResolver {
         ? candidate.title.replace(/[()[\]]/g, ' ')
         : candidate.title.replace(/\(.*?\)|\[.*?\]/g, '');
       const term = `${candidate.artist} ${title}`.replace(/\s+/g, ' ').trim();
-      const hits = await this.itunes.search(term, this.options.country);
-      const hit = pickHit(
+      // The original is looked for among more results: remakes and compilations crowd it.
+      const hits = await this.itunes.search(
+        term,
+        this.options.country,
+        candidate.original ? ORIGINAL_SEARCH_LIMIT : undefined,
+      );
+      const hit = (candidate.original ? pickOriginal : pickHit)(
         hits
           .filter((item) => item.previewUrl)
           .map((item) => ({
@@ -272,6 +283,7 @@ export class PreviewResolver {
             artist: item.artistName,
             title: item.trackName,
             album: item.collectionName ?? '',
+            released: item.releaseDate ?? null,
           })),
         wanted,
       );

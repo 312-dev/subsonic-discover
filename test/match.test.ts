@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { artistMatches, pickHit, titleMatches, versionMismatch } from '../src/preview/match.ts';
+import {
+  artistMatches,
+  pickHit,
+  pickOriginal,
+  titleMatches,
+  versionMismatch,
+} from '../src/preview/match.ts';
 import { parseAppleMusicUrl, artworkAtSize } from '../src/preview/itunes.ts';
 
 const hit = (artist: string, title: string, album = 'Album') => ({ artist, title, album });
@@ -38,6 +44,7 @@ test("an artist's re-recording of its own hit is not the original", () => {
     ['Rock Around the Clock (Re-Recorded)', 'Greatest Hits'],
     ['Rock Around the Clock (Rerecorded Version)', 'Hits'],
     ['Rock Around the Clock', 'Rock Around the Clock (New Recording)'],
+    ['Rock Around the Clock (Re-Record)', 'Good Golly Miss Molly'],
   ] as const) {
     assert.equal(
       versionMismatch(hit('Bill Haley & His Comets', title, album), wanted),
@@ -108,5 +115,32 @@ test('Apple Music links and artwork sizes', () => {
   assert.equal(
     artworkAtSize('https://is1-ssl.mzstatic.com/image/thumb/x/634904078164.png/100x100bb.jpg', 300),
     'https://is1-ssl.mzstatic.com/image/thumb/x/634904078164.png/300x300bb.jpg',
+  );
+});
+
+test('the original is the earliest dated match, the store order between equal dates', () => {
+  const wanted = { artist: 'Paul Anka', title: 'Diana' };
+  const dated = (title: string, album: string, released: string | null) => ({
+    ...hit('Paul Anka', title, album),
+    released,
+  });
+  const hits = [
+    dated('Diana', 'Paul Anka Sings His Big 10, Vol. 1', '1990-07-16T07:00:00Z'),
+    dated('Diana (Remastered)', 'The Very Best Of Paul Anka', '1957-07-02T07:00:00Z'),
+    dated('Diana (Re-Recorded)', '21 Golden Hits', '1957-01-01T07:00:00Z'),
+    dated('Diana', 'Sings His Favorites', '1957-07-02T07:00:00Z'),
+    dated('Diana', 'No Date', null),
+  ];
+  assert.equal(pickOriginal(hits, wanted)?.album, 'The Very Best Of Paul Anka');
+  assert.equal(
+    pickOriginal([hits[4]!, hits[0]!], wanted)?.album,
+    'Paul Anka Sings His Big 10, Vol. 1',
+  );
+  assert.equal(
+    pickOriginal(
+      [dated('Diana', 'Covers', null)].map((h) => ({ ...h, artist: 'Someone' })),
+      wanted,
+    ),
+    null,
   );
 });

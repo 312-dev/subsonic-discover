@@ -50,6 +50,11 @@ export interface Candidate {
    * so a store track without that version's words is not a stand-in for it.
    */
   exactVersion?: boolean;
+  /**
+   * The original recording is wanted (a fixed playlist's song): of the store tracks that
+   * match, the one the store dates earliest, from a wider search (see `pickOriginal`).
+   */
+  original?: boolean;
   /** The user's listen count for the artist, for the New Releases playlist. */
   artistListens?: number;
   /** The user's artist that led to it (the Deezer lanes' seed). */

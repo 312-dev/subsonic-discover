@@ -55,6 +55,8 @@ function store() {
   return {
     asked,
     resolve: async (candidate: Candidate) => {
+      // A listed song wants the original recording, never a remake (see `pickOriginal`).
+      assert.equal(candidate.original, true);
       asked.push(candidate.title);
       return candidate.title === 'Lost Song' ? null : track(candidate.artist, candidate.title);
     },

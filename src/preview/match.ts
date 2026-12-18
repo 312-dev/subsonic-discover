@@ -11,6 +11,8 @@ export interface StoreHit {
   artist: string;
   title: string;
   album: string;
+  /** The store's release date (ISO), when it gives one; read only by `pickOriginal`. */
+  released?: string | null;
 }
 
 export interface Wanted {
@@ -62,7 +64,7 @@ const VERSION_MARKERS: Array<[name: string, pattern: RegExp]> = [
   ['demo', /\(demo\b|- demo\b|demo version/i],
   ['sped up', /sped up|slowed|nightcore/i],
   // An artist's later remake of its own hit, sold beside the original under the same name.
-  ['re-recorded', /\bre-?record(ed|ing)\b|\bnew recording\b/i],
+  ['re-recorded', /\bre-?record(ed|ing)?\b|\bnew recording\b/i],
 ];
 
 /** Live recordings, recognised by how stores label them rather than any use of the word. */
@@ -126,10 +128,10 @@ export function titleMatches(hitTitle: string, wantedTitle: string): boolean {
   return shared / Math.max(a.size, b.size) >= 0.8;
 }
 
-/** The first acceptable hit, preferring an identical title, then one equal after suffixes are dropped. */
-export function pickHit<T extends StoreHit>(hits: T[], wanted: Wanted): T | null {
+/** The hits that are the song asked for: its artist, a close title, no other version. */
+function acceptableHits<T extends StoreHit>(hits: T[], wanted: Wanted): T[] {
   const version = wanted.exactVersion ? versionWords(wanted.title) : [];
-  const acceptable = hits.filter((hit) => {
+  return hits.filter((hit) => {
     const hitWords = new Set(words(hit.title));
     return (
       artistMatches(hit.artist, wanted.artist) &&
@@ -138,6 +140,28 @@ export function pickHit<T extends StoreHit>(hits: T[], wanted: Wanted): T | null
       version.every((word) => hitWords.has(word))
     );
   });
+}
+
+/**
+ * The acceptable hit the store dates earliest, the store's order between equal dates; a hit
+ * with no date comes last. An artist's later remake is often sold under the same title with
+ * no marker in its name (a 1989 film soundtrack's "Great Balls of Fire"), and the store dates
+ * it by that release, while compilations of the original keep the original's date.
+ */
+export function pickOriginal<T extends StoreHit>(hits: T[], wanted: Wanted): T | null {
+  const acceptable = acceptableHits(hits, wanted);
+  const dated = (hit: T) => hit.released?.slice(0, 10) || '9999';
+  return (
+    acceptable.reduce<T | null>(
+      (best, hit) => (best === null || dated(hit) < dated(best) ? hit : best),
+      null,
+    ) ?? null
+  );
+}
+
+/** The first acceptable hit, preferring an identical title, then one equal after suffixes are dropped. */
+export function pickHit<T extends StoreHit>(hits: T[], wanted: Wanted): T | null {
+  const acceptable = acceptableHits(hits, wanted);
   const exact = normalizeName(wanted.title);
   const wantedTitle = normalizeTitle(wanted.title);
   return (
