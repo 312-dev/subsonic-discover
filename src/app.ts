@@ -400,7 +400,8 @@ export function createApp(config: Config, options: AppOptions = {}): App {
     if (!config.refreshOnStart) {
       return `skipped because SD_REFRESH_ON_START is false (next scheduled refresh ${next})`;
     }
-    if (!config.listenbrainzUser) {
+    // Without a ListenBrainz user a refresh builds the fixed playlists alone (see refresh.ts).
+    if (!config.listenbrainzUser && !config.genrePlaylists.some((spec) => spec.kind === 'fixed')) {
       return 'skipped because SD_LISTENBRAINZ_USER is not set';
     }
     const scope: RefreshScope = catalog.cycle

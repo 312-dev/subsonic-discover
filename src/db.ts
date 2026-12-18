@@ -261,6 +261,15 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE taste_excluded ADD COLUMN playlist TEXT;
   `,
+  // The preview each fixed playlist track resolved to (see src/discovery/fixed.ts), kept for
+  // good so the list serves the same recording every week.
+  `
+  CREATE TABLE fixed_previews (
+    entry TEXT PRIMARY KEY,
+    track TEXT NOT NULL,
+    resolved_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 /**

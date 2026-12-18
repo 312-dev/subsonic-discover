@@ -1,7 +1,8 @@
 # Genre playlists
 
 Besides Discover Weekly, Weekly Exploration and Earlier picks, subsonic-discover builds genre
-playlists: "Discover: Classic Rock", "Discover: Folk", or anything you define. Two layers of
+playlists: "Discover: Classic Rock", "Discover: Folk", or anything you define, and
+[fixed playlists](#fixed-playlists) of songs you list. Two layers of
 plain data in `config.json` decide them:
 
 1. **Genre definitions**, the vocabulary: which MusicBrainz genres make up "Classic Rock". The
@@ -120,7 +121,8 @@ pattern that is not a valid regular expression, a `parent` or `before` that name
 ## Defining playlists
 
 `playlists` in `config.json` replaces the `genres` list and `SD_GENRE_MODE`. Each entry is a
-playlist of one or more genres, or your top genres:
+playlist of one or more genres, or your top genres (or [new releases](#new-releases), or a
+[fixed list](#fixed-playlists) of songs):
 
 | Key           | Default                                  | Meaning                                                                                              |
 | ------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -150,7 +152,7 @@ the artist's earliest recording, that year is stored for it whichever playlist s
 intros) are left out of genre playlists when MusicBrainz knows the length.
 
 `{ "auto": "topGenres", "count": 4 }` stands for your `count` most-listened genres, each its own
-playlist, skipping genres a fixed entry already covers; `size` and `minTracks` work as above.
+playlist, skipping genres a `genre` entry already covers; `size` and `minTracks` work as above.
 
 ### Eras
 
@@ -417,6 +419,56 @@ with no library song from `startedBy` or before, once ever: at most 40 on a firs
 20 library seeds, none after. MusicBrainz is asked only about an artist Deezer would leave
 out: one lookup when the song's recording names the artist, two (a search, then the lookup)
 for a library seed, once ever. Each lane step is remembered for 28 days, like the others.
+
+### Fixed playlists
+
+`{ "name": ..., "fixed": [...] }` is a playlist of exactly the songs listed, in that order,
+as 30 second previews. It is not generated: no taste, no lanes, no bank, no review.
+
+```json
+{
+  "name": "Discover: 40s & 50s",
+  "fixed": [
+    { "artist": "The Penguins", "title": "Earth Angel", "year": 1954 },
+    { "artist": "Elvis Presley", "title": "Hound Dog" }
+  ]
+}
+```
+
+| Key       | Default                                  | Meaning                                                                   |
+| --------- | ---------------------------------------- | ------------------------------------------------------------------------- |
+| `name`    | required                                 | The playlist name clients show.                                           |
+| `fixed`   | required                                 | The songs: `artist` and `title`, and the year it first came out (`year`). |
+| `id`      | `pl-` and the name in lower case, dashed | As for other playlists ("Discover: 40s & 50s" is `pl-discover-40s-50s`).  |
+| `color`   | the template's palette                   | Cover colour, `#rrggbb`.                                                  |
+| `refresh` | the global schedule                      | When it is rebuilt, as for other playlists.                               |
+
+**The original recording.** Each song is looked up in the store by its artist and title. Only
+a store track credited to that artist is taken, never a karaoke, tribute, live, remix or
+re-recorded version, so another artist's cover never stands in for the original. A song with
+no such preview is left out and logged (`fixed playlist track left out`, reason `no preview`);
+it is tried again at the next refresh. A song the store files as children's music is never
+served, as everywhere. `year`, when given, is the year the song shows, since
+a store dates an old song by the compilation it sells it on.
+
+**Resolved once.** A song's preview, once found, is kept (in `fixed_previews`) and never looked
+up again, so the list serves the same recording every week, and a refresh that rebuilds it
+costs no store requests.
+
+**The same every week.** The list does not rotate. Played, heard and earlier-offered songs
+stay, and holiday music stays too. Only two things leave a song out: you own it by that
+artist (on your library server, by artist and title, recording MBID or ISRC; a cover of it by
+someone else does not count), or you blocked it (rated it 1). The owned sweep drops a song you
+buy between refreshes, as for every playlist. A song the list serves counts as offered, so the
+discovery playlists built after it that week and in later weeks leave it out, and Earlier
+picks never takes it.
+
+**Without ListenBrainz.** A fixed playlist needs no ListenBrainz user. With
+`SD_LISTENBRAINZ_USER` unset, a refresh builds the fixed playlists alone and the discovery
+playlists are left out; with it set, they are built together.
+
+Problems are configuration errors at start-up: a missing `name`, an empty list, a song without
+an artist or title, the same artist and title twice, a key it does not know.
 
 ### Reset days
 

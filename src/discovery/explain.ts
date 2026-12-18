@@ -113,11 +113,11 @@ export function explainBucket(
   }
   lines.push(`bucket ${decision.bucket ?? 'none'}`);
   const bucket = decision.bucket;
-  const fixed = playlists.filter(
+  const named = playlists.filter(
     (spec): spec is Extract<GenrePlaylistSpec, { kind: 'genre' }> =>
       spec.kind === 'genre' && bucket !== null && spec.genres.includes(bucket),
   );
-  const fits = fixed.map((spec) => {
+  const fits = named.map((spec) => {
     const range = spec.years;
     const outside =
       range &&

@@ -125,10 +125,13 @@ catch-up compares each schedule's last run with its most recent scheduled time.
    any kind leaves the rules' placement. With `SD_AI_ENERGY_ORDER=on`, once every playlist is
    chosen, one more request rates the songs not rated before (cached in `ai_energy`) and each
    rebuilt playlist not opted out is ordered from the highest energy to the lowest; its tracks
-   do not change.
+   do not change. A fixed playlist (src/discovery/fixed.ts) takes its listed songs in order,
+   each resolved once and kept in `fixed_previews`, leaving out only owned and blocked ones;
+   it skips the filters of step 5, the review and the energy order. Without
+   `SD_LISTENBRAINZ_USER` a run builds the fixed playlists alone and skips steps 3, 4 and 6.
 9. **Song count.** If the total number of songs equals last week's, one track is removed from
    Earlier picks (or added, or removed from the first playlist that can spare one). Only
-   playlists this run rebuilt change, and none is emptied for it. See below.
+   playlists this run rebuilt change, never a fixed playlist, and none is emptied for it. See below.
 10. **Commit.** Tracks, playlists, entries, offered keys and cycle stats are written in one
     transaction. The API keeps serving the previous cycle until then, and reloads afterwards.
 
@@ -169,7 +172,7 @@ credit with the title.
 
 iTunes search results must pass `artistMatches` and `titleMatches` and must not be a different
 version (`versionMismatch`: karaoke, tribute, "made famous by", cover, live, remix, acoustic,
-demo, sped up and so on, unless the wanted title says the same).
+demo, sped up, re-recorded and so on, unless the wanted title says the same).
 
 ## Rate limits
 
@@ -258,6 +261,7 @@ failed rows. See
 | `playlists`, `playlist_entries`          | the playlists of each cycle, and when each was built                                                                                                                                                                       |
 | `offered`                                | match keys and when first offered (not repeated later)                                                                                                                                                                     |
 | `ai_verdicts`                            | AI review verdicts and fit scores by recording, playlist, rules described, model                                                                                                                                           |
+| `fixed_previews`                         | the preview each fixed playlist song resolved to, kept for good (src/discovery/fixed.ts)                                                                                                                                   |
 | `candidate_bank`                         | genre candidates kept between runs: tags, years, flags, preview found (src/bank/)                                                                                                                                          |
 | `ai_artist_scores`                       | AI scout scores by artist, model, prompt version                                                                                                                                                                           |
 | `ai_energy`                              | energy ratings by recording, model, prompt version                                                                                                                                                                         |

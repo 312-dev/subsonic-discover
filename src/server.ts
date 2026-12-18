@@ -42,7 +42,11 @@ log.info('starting', {
   hooks: config.hooks.length,
 });
 if (!config.listenbrainzUser) {
-  log.warn('SD_LISTENBRAINZ_USER is not set; the API will answer with an empty catalog');
+  log.warn(
+    config.genrePlaylists.some((spec) => spec.kind === 'fixed')
+      ? 'SD_LISTENBRAINZ_USER is not set; only the fixed playlists are built'
+      : 'SD_LISTENBRAINZ_USER is not set; the API will answer with an empty catalog',
+  );
 }
 
 const app = createApp(config);

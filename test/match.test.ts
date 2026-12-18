@@ -32,6 +32,24 @@ test('obvious wrong versions are rejected', () => {
   assert.equal(versionMismatch(hit('Radiohead', 'Karma Police'), wanted), null);
 });
 
+test("an artist's re-recording of its own hit is not the original", () => {
+  const wanted = { artist: 'Bill Haley & His Comets', title: 'Rock Around the Clock' };
+  for (const [title, album] of [
+    ['Rock Around the Clock (Re-Recorded)', 'Greatest Hits'],
+    ['Rock Around the Clock (Rerecorded Version)', 'Hits'],
+    ['Rock Around the Clock', 'Rock Around the Clock (New Recording)'],
+  ] as const) {
+    assert.equal(
+      versionMismatch(hit('Bill Haley & His Comets', title, album), wanted),
+      're-recorded',
+    );
+  }
+  assert.equal(
+    versionMismatch(hit('Bill Haley & His Comets', 'Rock Around the Clock', 'Decca Hits'), wanted),
+    null,
+  );
+});
+
 test('a version marker the request itself carries is allowed', () => {
   assert.equal(
     versionMismatch(hit('Nirvana', 'About a Girl (Live)', 'MTV Unplugged in New York'), {

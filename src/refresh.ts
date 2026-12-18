@@ -5,7 +5,7 @@
  *   2. heard index from ListenBrainz history (incremental)
  *   3. candidates from every source, hydrated and merged
  *   4. filters: blocked, owned, heard, offered in an earlier week (outside SD_OFFER_WINDOW_DAYS)
- *   5. playlists, resolving previews lazily
+ *   5. playlists, resolving previews lazily (a fixed list's tracks resolved once and kept)
  *   6. one transaction writes tracks, playlists and the never-repeat keys, and un-stars
  *      starred tracks that are now in the library
  *
@@ -50,6 +50,7 @@ import {
   type Candidate,
 } from './discovery/candidates.ts';
 import { artistVariants, normalizeName } from './discovery/normalize.ts';
+import { resolveFixed } from './discovery/fixed.ts';
 import { expandGenre, userGenres, type UserGenres } from './discovery/genres.ts';
 import {
   hasHolidayTag,
@@ -373,7 +374,7 @@ export function recentWindowDays(config: Config): number {
  * `"energyOrder": false` (for an "auto" entry, every top-genre playlist it makes).
  */
 export function energyOrderWanted(config: Config, playlistId: string): boolean {
-  const fixedIds = new Set(
+  const definedIds = new Set(
     config.genrePlaylists.flatMap((spec) => (spec.kind === 'auto' ? [] : [spec.id])),
   );
   for (const spec of config.genrePlaylists) {
@@ -387,7 +388,7 @@ export function energyOrderWanted(config: Config, playlistId: string): boolean {
       spec.kind === 'auto' &&
       playlistId.startsWith('pl-discover-') &&
       playlistId !== DISCOVER_WEEKLY.id &&
-      !fixedIds.has(playlistId)
+      !definedIds.has(playlistId)
     ) {
       return false;
     }
@@ -476,6 +477,19 @@ export function seededPlaylistIds(config: Config): Set<string> {
       spec.kind === 'genre' && spec.seeded ? [spec.id] : [],
     ),
   );
+}
+
+/**
+ * The playlists whose songs Earlier picks never draws from: itself; a seeded playlist, whose
+ * songs are kept out of the taste-driven lists; and a fixed list, which serves its songs
+ * every week anyway.
+ */
+export function notEarlierPicksSources(config: Config): Set<string> {
+  return new Set([
+    EARLIER_PICKS.id,
+    ...seededPlaylistIds(config),
+    ...config.genrePlaylists.flatMap((spec) => (spec.kind === 'fixed' ? [spec.id] : [])),
+  ]);
 }
 
 export function blockedKeys(db: Db): Set<string> {
@@ -919,22 +933,34 @@ export class RefreshJob {
   ): Promise<RefreshStats> {
     const { db, config, catalog, services } = this.deps;
     // Only what the due playlists need is gathered: a run for new releases alone skips the
-    // discovery lanes.
+    // discovery lanes, and a run for fixed lists alone reads no source at all.
     const rebuild = unitsInScope(scope, config);
+    const user = config.listenbrainzUser;
+    if (!user) {
+      // Without a ListenBrainz user there is nothing to discover from; only fixed lists build.
+      const fixed = new Set(
+        config.genrePlaylists.flatMap((spec) => (spec.kind === 'fixed' ? [spec.id] : [])),
+      );
+      for (const unit of rebuild) {
+        if (!fixed.has(unit)) {
+          rebuild.delete(unit);
+        }
+      }
+      if (rebuild.size === 0) {
+        throw new RefreshFinalError(
+          'SD_LISTENBRAINZ_USER is not set, so there is nothing to discover from',
+        );
+      }
+      log.info('SD_LISTENBRAINZ_USER is not set: only the fixed playlists are rebuilt');
+    }
     const rebuildsGenres = config.genrePlaylists.some(
-      (spec) => spec.kind !== 'newReleases' && rebuild.has(unitOf(spec)),
+      (spec) => (spec.kind === 'genre' || spec.kind === 'auto') && rebuild.has(unitOf(spec)),
     );
     const needsPool = rebuild.has(DISCOVER_WEEKLY.id) || rebuildsGenres;
     const needsGather = needsPool || rebuild.has(EXPLORATION.id);
     const needsNew = config.genrePlaylists.some(
       (spec) => spec.kind === 'newReleases' && rebuild.has(spec.id),
     );
-    const user = config.listenbrainzUser;
-    if (!user) {
-      throw new RefreshFinalError(
-        'SD_LISTENBRAINZ_USER is not set, so there is nothing to discover from',
-      );
-    }
     const warnings: string[] = [];
     catalog.reload();
     services.resolver.stats.resolved = 0;
@@ -980,7 +1006,7 @@ export class RefreshJob {
 
     // 2. Heard index.
     this.walkFailed = false;
-    if (config.historyWalk) {
+    if (config.historyWalk && user) {
       signal.throwIfAborted();
       this.phase = 'history';
       try {
@@ -1080,7 +1106,8 @@ export class RefreshJob {
       firstReleaseYears: (mbids) => firstReleaseYears(db, services.mb, mbids),
       lb: services.lb,
       mb: services.mb,
-      user,
+      // Read only by the lanes, which a run without a user never gathers (see above).
+      user: user ?? '',
       library,
       warnings,
       storeTopTracks: (artist, limit, source) =>
@@ -1232,10 +1259,9 @@ export class RefreshJob {
       )
       .map((playlist) => playlist.name.replace(/^Discover: /, ''))
       .filter((bucket) => genres.ranked.some((entry) => entry.bucket === bucket));
-    // A seeded playlist's songs are not offered again in Earlier picks, a taste-driven list.
-    const seededIds = seededPlaylistIds(config);
+    const notTail = notEarlierPicksSources(config);
     const previousTracks = (previous?.playlists ?? [])
-      .filter((playlist) => playlist.id !== 'pl-earlier-picks' && !seededIds.has(playlist.id))
+      .filter((playlist) => !notTail.has(playlist.id))
       .flatMap((playlist) => playlist.trackIds)
       .map((id) => getTrackById(db, id))
       .filter((track): track is Track => track !== null);
@@ -1360,6 +1386,37 @@ export class RefreshJob {
         return true;
       },
       cachedYear: (candidate) => services.resolver.cachedYear(candidate),
+      // A fixed list leaves out only what the library holds by its artist and what was
+      // blocked: heard and offered tracks stay, and the store genre does not matter.
+      fixed: async (spec) => {
+        const outcome = await resolveFixed(
+          db,
+          spec,
+          (candidate) => services.resolver.resolve(candidate),
+          (entry, track) =>
+            blocked.has(track.matchKey) || blocked.has(candidateKey(entry))
+              ? 'blocked'
+              : library &&
+                  (isOwned(library, { artist: entry.artist, title: entry.title }) ||
+                    isOwned(library, {
+                      artist: track.artist,
+                      title: track.title,
+                      recordingMbid: track.recordingMbid,
+                      isrcs: [track.isrc],
+                    }))
+                ? 'owned'
+                : null,
+        );
+        for (const skipped of outcome.skipped) {
+          log.info('fixed playlist track left out', { playlist: spec.name, ...skipped });
+        }
+        log.info('fixed playlist', {
+          playlist: spec.name,
+          tracks: `${outcome.tracks.length}/${spec.tracks.length}`,
+          lookedUp: outcome.lookedUp,
+        });
+        return outcome.tracks;
+      },
       ...(config.bank.enabled
         ? {
             bank: banked,

@@ -346,11 +346,11 @@ test('a genre playlist uses the configured vocabulary, user definitions included
   assert.equal(result.playlists.find((p) => p.id === 'pl-discover-shoegaze')?.trackIds.length, 3);
 });
 
-/** A fixed genre playlist definition, as the config builds one. */
+/** A genre playlist definition, as the config builds one. */
 const genrePlaylist = (
   genres: string[],
   extra: Partial<Extract<GenrePlaylistSpec, { kind: 'genre' }>> = {},
-): GenrePlaylistSpec => ({
+): Extract<GenrePlaylistSpec, { kind: 'genre' }> => ({
   kind: 'genre',
   id: `pl-discover-${genres[0]?.toLowerCase()}`,
   name: `Discover: ${genres[0]}`,
@@ -385,7 +385,7 @@ async function genreRun(
   );
 }
 
-test('fixed playlists and "my top genres" mix; auto skips genres a fixed playlist covers', async () => {
+test('genre playlists and "my top genres" mix; auto skips genres a genre entry covers', async () => {
   const candidates = [
     candidate('R1', '1', 'rock'),
     candidate('R2', '1', 'rock'),
@@ -442,4 +442,63 @@ test("a genre playlist's seeds and tag radio setting reach its expansion", async
     },
   });
   assert.deepEqual(asked, [['Rock', { seeds: 2, tagRadio: false }]]);
+});
+
+/** A fixed list as the config builds one, over the candidates' artists and titles. */
+const fixedList = (id: string, songs: Candidate[]): GenrePlaylistSpec => ({
+  kind: 'fixed',
+  id,
+  name: id,
+  tracks: songs.map((c) => ({ artist: c.artist, title: c.title, year: null })),
+  color: null,
+  energyOrder: false,
+});
+
+test('a fixed list is served as written, and later playlists do not repeat its tracks', async () => {
+  const songs = [candidate('Z', 'last'), candidate('A', 'first'), candidate('M', 'middle')];
+  const spec = fixedList('pl-oldies', songs);
+  const rock = genrePlaylist(['Rock'], { minTracks: 1 });
+  const result = await buildPlaylists(
+    input({
+      candidates: [candidate('A', 'first', 'rock'), candidate('B', 'other', 'rock')],
+      // Refused by the rules every other playlist follows (say, heard): the fixed list keeps it.
+      accept: (track) => track.artist !== 'M',
+      fixed: async (wanted) => wanted.tracks.map((t) => trackFor(candidate(t.artist, t.title))),
+      options: {
+        ...input().options,
+        playlistSize: 0,
+        genrePlaylists: [spec, rock],
+        earlierPicks: 0,
+      },
+    }),
+  );
+  const oldies = result.playlists.find((p) => p.id === 'pl-oldies');
+  assert.deepEqual(
+    oldies?.trackIds,
+    songs.map((c) => trackFor(c).id),
+  );
+  assert.equal(oldies?.comment, '30 second previews: a fixed list of songs you do not own');
+  assert.ok(result.rebuilt.has('pl-oldies'));
+  assert.deepEqual(result.playlists.find((p) => p.id === rock.id)?.trackIds, [
+    trackFor(candidate('B', 'other')).id,
+  ]);
+});
+
+test('the song-count rule never trims a fixed list', async () => {
+  const songs = [candidate('A', '1'), candidate('B', '2'), candidate('C', '3')];
+  const result = await buildPlaylists(
+    input({
+      // Same count as last time, with no other playlist to trim: the rule must leave it.
+      previousSongCount: 3,
+      fixed: async (wanted) => wanted.tracks.map((t) => trackFor(candidate(t.artist, t.title))),
+      options: {
+        ...input().options,
+        playlistSize: 0,
+        earlierPicks: 0,
+        genrePlaylists: [fixedList('pl-oldies', songs)],
+      },
+    }),
+  );
+  assert.equal(result.playlists.find((p) => p.id === 'pl-oldies')?.trackIds.length, 3);
+  assert.equal(result.songCount, 3);
 });

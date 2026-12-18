@@ -61,6 +61,8 @@ const VERSION_MARKERS: Array<[name: string, pattern: RegExp]> = [
   ['acoustic', /\(acoustic|acoustic version|- acoustic\b/i],
   ['demo', /\(demo\b|- demo\b|demo version/i],
   ['sped up', /sped up|slowed|nightcore/i],
+  // An artist's later remake of its own hit, sold beside the original under the same name.
+  ['re-recorded', /\bre-?record(ed|ing)\b|\bnew recording\b/i],
 ];
 
 /** Live recordings, recognised by how stores label them rather than any use of the word. */

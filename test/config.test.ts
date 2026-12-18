@@ -223,7 +223,7 @@ test('without a config file the genre playlists are the top four genres, as befo
   );
 });
 
-test('a "genres" list in the config file is one fixed playlist per name, with the old ids', () => {
+test('a "genres" list in the config file is one genre playlist per name, with the old ids', () => {
   const config = withFile({ genres: ['hip hop', 'shoegaze'] });
   assert.deepEqual(
     config.genrePlaylists.map((spec) =>
@@ -236,7 +236,7 @@ test('a "genres" list in the config file is one fixed playlist per name, with th
   );
 });
 
-test('"playlists" in the config file defines fixed and auto genre playlists', () => {
+test('"playlists" in the config file defines named and auto genre playlists', () => {
   const config = withFile({
     playlists: [
       { genre: 'Classic Rock' },
@@ -342,6 +342,45 @@ test('a newReleases entry takes its defaults, a custom name and id, and refuses 
     [{ recentListens: '5' }, /"newReleases.recentListens" must be a whole number/],
   ] as const) {
     writeFileSync(file, JSON.stringify({ playlists: [{ newReleases: settings }] }));
+    assert.match(error({ SD_CONFIG_FILE: file }), message);
+  }
+});
+
+test('a fixed entry keeps its tracks in order and refuses what it cannot serve', () => {
+  const [fifties] = withFile({
+    playlists: [
+      {
+        name: 'Discover: 40s & 50s',
+        fixed: [
+          { artist: 'The Penguins', title: 'Earth Angel', year: 1954 },
+          { artist: ' Elvis Presley ', title: 'Hound Dog' },
+        ],
+      },
+    ],
+  }).genrePlaylists;
+  assert.deepEqual(fifties, {
+    kind: 'fixed',
+    id: 'pl-discover-40s-50s',
+    name: 'Discover: 40s & 50s',
+    tracks: [
+      { artist: 'The Penguins', title: 'Earth Angel', year: 1954 },
+      { artist: 'Elvis Presley', title: 'Hound Dog', year: null },
+    ],
+    color: null,
+    energyOrder: false,
+  });
+  const file = path.join(dir, 'bad-fixed.json');
+  const track = { artist: 'The Chords', title: 'Sh-Boom' };
+  for (const [entry, message] of [
+    [{ fixed: [track] }, /a "fixed" playlist needs a "name"/],
+    [{ name: 'Oldies', fixed: [] }, /playlist "Oldies": "fixed" must list/],
+    [{ name: 'Oldies', fixed: [{ artist: 'The Chords' }] }, /fixed\[0\]: "title" must be text/],
+    [{ name: 'Oldies', fixed: [track, { ...track, title: 'sh boom' }] }, /is listed twice/],
+    [{ name: 'Oldies', fixed: [{ ...track, year: 'old' }] }, /fixed\[0\]: "year" must be a year/],
+    [{ name: 'Oldies', fixed: [{ ...track, album: 'x' }] }, /"album" is not a track setting/],
+    [{ name: 'Oldies', fixed: [track], size: 20 }, /"size" is not a setting of a "fixed" entry/],
+  ] as const) {
+    writeFileSync(file, JSON.stringify({ playlists: [entry] }));
     assert.match(error({ SD_CONFIG_FILE: file }), message);
   }
 });

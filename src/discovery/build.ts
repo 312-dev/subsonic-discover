@@ -9,6 +9,7 @@
  *   Discover: <Genre>   one per chosen genre bucket (auto: the user's top genres that fill);
  *                       a seeded one (such as Roots) only from the banked songs its
  *                       seeds' lanes found, shuffled by the week, one song per artist
+ *   <fixed list>        the exact tracks a `fixed` definition lists, in its order, every week
  *   Weekly Exploration  optional pass-through of the user's ListenBrainz playlist
  *   Earlier picks       a tail of last cycle's tracks; see `ensureCountChanges`
  */
@@ -94,6 +95,17 @@ export type GenrePlaylistSpec = (
       minTracks: number;
       color: string | null;
     }
+  | {
+      /**
+       * A list of exact tracks, in order, the same every refresh: no taste, no rotation.
+       * Only tracks the library holds are left out (see `BuildInput.fixed`).
+       */
+      kind: 'fixed';
+      id: string;
+      name: string;
+      tracks: FixedTrack[];
+      color: string | null;
+    }
 ) & {
   /**
    * When this playlist resets, if not on the global schedule (`SD_REFRESH_DAY`): a weekday or
@@ -103,6 +115,13 @@ export type GenrePlaylistSpec = (
   /** False: keep the built order when SD_AI_ENERGY_ORDER orders playlists by energy. */
   energyOrder?: boolean;
 };
+
+/** One track of a fixed playlist; `year` is the song's first release, when given. */
+export interface FixedTrack {
+  artist: string;
+  title: string;
+  year: number | null;
+}
 
 /**
  * A seeded playlist's settings ("seeded" in the config): its bank lanes start from `artists`
@@ -302,6 +321,12 @@ export interface BuildInput {
   accept: (track: Track, use: 'new' | 'earlier') => boolean;
   /** New releases, in playlist order, for a `newReleases` playlist (see new-releases.ts). */
   newReleases?: Candidate[];
+  /**
+   * A `fixed` playlist's tracks, in its order: resolved to previews, less those the library
+   * holds and those blocked, but never less heard or offered ones (see fixed.ts). Not given:
+   * fixed playlists are not built.
+   */
+  fixed?: (spec: Extract<GenrePlaylistSpec, { kind: 'fixed' }>) => Promise<Track[]>;
   /** Extra candidates for a genre bucket, personal lanes first, tag radio last if allowed. */
   expandGenre: (
     bucket: string,
@@ -1186,6 +1211,8 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
   };
   const rebuilds = (unit: string) => !input.rebuild || input.rebuild.has(unit);
   const rebuilt = new Set<string>();
+  /** The fixed playlists built this run, which keep every track (see `ensureCountChanges`). */
+  const fixedIds = new Set<string>();
   // Playlists not rebuilt stay as they are, and their tracks are taken: no other playlist
   // repeats a track that is still served.
   const carriedOf = (unit: string) =>
@@ -1244,8 +1271,8 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     }
   }
   // Genre playlists, in definition order. An "auto" entry becomes one playlist per top genre
-  // that no fixed entry covers, previous weeks' genres first so pinned rows survive.
-  const fixed = new Set(
+  // that no `genre` entry covers, previous weeks' genres first so pinned rows survive.
+  const covered = new Set(
     options.genrePlaylists.flatMap((spec) => (spec.kind === 'genre' ? spec.genres : [])),
   );
   /** The buckets of the genre playlists built, in order. */
@@ -1288,6 +1315,26 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
       }
       continue;
     }
+    if (spec.kind === 'fixed') {
+      // Taken whole, even a track an earlier playlist holds; later playlists do not repeat it.
+      const tracks = (await input.fixed?.(spec)) ?? [];
+      for (const track of tracks) {
+        picker.used.add(track.id);
+        picker.usedKeys.add(`track:${track.matchKey}`);
+        picker.tracks.set(track.id, track);
+      }
+      if (tracks.length > 0) {
+        playlists.push({
+          id: spec.id,
+          name: spec.name,
+          comment: '30 second previews: a fixed list of songs you do not own',
+          trackIds: tracks.map((track) => track.id),
+        });
+        rebuilt.add(spec.id);
+        fixedIds.add(spec.id);
+      }
+      continue;
+    }
     if (spec.kind === 'genre') {
       const playlist = await makeGenrePlaylist(spec, picker, input, seenBy);
       if (playlist) {
@@ -1303,7 +1350,7 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
       if (made >= spec.count) {
         break;
       }
-      if (fixed.has(bucket) || chosen.includes(bucket)) {
+      if (covered.has(bucket) || chosen.includes(bucket)) {
         continue;
       }
       const entry: GenreEntry = {
@@ -1428,7 +1475,8 @@ export async function buildPlaylists(input: BuildInput): Promise<BuildResult> {
     input.pinnedIds,
     input.previousSongCount,
     spare.slice(0, 1).map((track) => track.id),
-    (id) => rebuilt.has(id),
+    // A fixed list is the list as written: the count is never evened out with its tracks.
+    (id) => rebuilt.has(id) && !fixedIds.has(id),
   );
 
   return {

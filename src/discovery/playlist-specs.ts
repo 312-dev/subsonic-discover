@@ -8,7 +8,10 @@
  *   { "name": "Chill", "genres": ["Folk", "Jazz"], "years": { "from": 1960, "to": 1989 },
  *     "size": 25, "minTracks": 10, "id": "pl-chill", "color": "#3B6E8F", "shared": true }
  *
- * or the user's top genres, each its own playlist: { "auto": "topGenres", "count": 4 }.
+ * or the user's top genres, each its own playlist: { "auto": "topGenres", "count": 4 }, or
+ * new releases ({ "newReleases": {} }), or a fixed list of exact tracks:
+ *
+ *   { "name": "Fifties", "fixed": [{ "artist": "The Penguins", "title": "Earth Angel" }] }
  *
  * A genre entry may mix eras, by first-release year: "eras": [{ "from": 2020, "share": 0.75 },
  * { "to": 1999, "max": 0.1 }] (see `selectByEras` in build.ts), and describe the list for the
@@ -28,10 +31,12 @@ import {
   genrePlaylistId,
   genrePlaylistName,
   type Era,
+  type FixedTrack,
   type GenrePlaylistSpec,
   type SeededSettings,
 } from './build.ts';
 import { findBucket } from './genre.ts';
+import { matchKey } from './normalize.ts';
 import { parseScheduleDay } from '../scheduler.ts';
 import type { Vocabulary } from './vocabulary.ts';
 
@@ -182,6 +187,9 @@ function parseEntry(
   const record = entry as Record<string, unknown>;
   if (record.newReleases !== undefined) {
     return parseNewReleases(record, where, defaults);
+  }
+  if (record.fixed !== undefined) {
+    return parseFixed(record, where);
   }
   if (record.auto !== undefined) {
     if (record.auto !== 'topGenres') {
@@ -495,6 +503,78 @@ function parseNewReleases(
 }
 
 /**
+ * `{ "name": "Fifties", "fixed": [{ "artist": "The Penguins", "title": "Earth Angel",
+ * "year": 1954 }, ...] }` with an optional id, color and refresh: the exact tracks, in order.
+ * `year` (the song's first release) is optional. The same artist and title twice is an error.
+ */
+function parseFixed(record: Record<string, unknown>, where: string): GenrePlaylistSpec {
+  for (const key of Object.keys(record)) {
+    if (!['fixed', 'name', 'id', 'color', 'refresh'].includes(key)) {
+      throw new PlaylistSpecError(`${where}: "${key}" is not a setting of a "fixed" entry`);
+    }
+  }
+  if (typeof record.name !== 'string' || !record.name.trim()) {
+    throw new PlaylistSpecError(`${where}: a "fixed" playlist needs a "name"`);
+  }
+  const name = record.name.trim();
+  const label = `playlist "${name}"`;
+  if (!Array.isArray(record.fixed) || record.fixed.length === 0) {
+    throw new PlaylistSpecError(`${label}: "fixed" must list { "artist", "title" } tracks`);
+  }
+  const seen = new Set<string>();
+  const tracks = record.fixed.map((item, index): FixedTrack => {
+    const at = `${label}: fixed[${index}]`;
+    const entry = item as Record<string, unknown> | null;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new PlaylistSpecError(`${at} must be { "artist", "title", "year" }`);
+    }
+    for (const key of Object.keys(entry)) {
+      if (!['artist', 'title', 'year'].includes(key)) {
+        throw new PlaylistSpecError(`${at}: "${key}" is not a track setting`);
+      }
+    }
+    for (const key of ['artist', 'title'] as const) {
+      if (typeof entry[key] !== 'string' || !entry[key].trim()) {
+        throw new PlaylistSpecError(`${at}: "${key}" must be text`);
+      }
+    }
+    const track = {
+      artist: (entry.artist as string).trim(),
+      title: (entry.title as string).trim(),
+      year: year(entry.year, at, 'year', ''),
+    };
+    const key = matchKey(track.artist, track.title);
+    if (seen.has(key)) {
+      throw new PlaylistSpecError(`${at}: "${track.title}" by ${track.artist} is listed twice`);
+    }
+    seen.add(key);
+    return track;
+  });
+  if (
+    record.id !== undefined &&
+    (typeof record.id !== 'string' || !/^pl-[a-z0-9-]+$/.test(record.id))
+  ) {
+    throw new PlaylistSpecError(`${label}: "id" must look like "pl-my-playlist"`);
+  }
+  if (
+    record.color !== undefined &&
+    (typeof record.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(record.color))
+  ) {
+    throw new PlaylistSpecError(`${label}: "color" must be #rrggbb`);
+  }
+  return {
+    kind: 'fixed',
+    id: (record.id as string | undefined) ?? playlistIdFor(name),
+    name,
+    tracks,
+    color: (record.color as string | undefined) ?? null,
+    // The list's order is the one written; the energy order never moves it.
+    energyOrder: false,
+    ...withRefresh(parseRefresh(record.refresh, label)),
+  };
+}
+
+/**
  * The older settings as playlist definitions: `auto` is the user's top `count` genres; `list`
  * is one playlist per name in the `genres` list, published even when short, as before; `off`
  * is none. A name may be a bucket or any genre a bucket takes ("shoegaze" is Indie).
@@ -549,7 +629,9 @@ export function describePlaylists(specs: GenrePlaylistSpec[]): string {
           : spec.kind === 'newReleases'
             ? `${spec.name} (last ${spec.days} days, up to ${spec.size}, ${spec.perArtist} per artist, ` +
               `artists with ${spec.recentListens}+ listens in ${spec.recentDays} days)`
-            : `${spec.name} (${spec.genres.join(' + ')}${spec.seeded ? `; ${describeSeeded(spec.seeded)}` : ''})`,
+            : spec.kind === 'fixed'
+              ? `${spec.name} (fixed, ${spec.tracks.length} tracks)`
+              : `${spec.name} (${spec.genres.join(' + ')}${spec.seeded ? `; ${describeSeeded(spec.seeded)}` : ''})`,
       )
       .join(', ') || 'none'
   );

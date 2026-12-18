@@ -8,6 +8,12 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- Fixed playlists: `{ "name": ..., "fixed": [{ "artist", "title", "year" }] }` serves exactly
+  those songs, in order, as previews of the original artist's recording, resolved once and
+  kept. They do not rotate; only owned and blocked songs leave. They build without
+  `SD_LISTENBRAINZ_USER`, alone when it is unset.
+- Re-recorded store versions ("Re-Recorded", "New Recording") are rejected as previews, like
+  live and karaoke versions.
 - A candidate bank for genre playlists (`SD_BANK`, on): candidates kept between runs with their
   tags, first-release year and flags, re-checked against heard, owned, offered and blocked at
   each build, expiring after `SD_BANK_DAYS` (90).

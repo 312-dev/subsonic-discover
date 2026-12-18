@@ -40,11 +40,15 @@ starring one can add it to a wishlist through a webhook.
 - **Seeded playlists** steered by a list of seed artists instead of your taste (say, a "Roots"
   list of older rock and blues), kept apart from your taste both ways; see
   [docs/PLAYLISTS.md](docs/PLAYLISTS.md#seeded-playlists).
+- **Fixed playlists** of exact songs you list (artist and title), served as previews of the
+  original artist's recording, the same every week; see
+  [docs/PLAYLISTS.md](docs/PLAYLISTS.md#fixed-playlists).
 - **Weekly Exploration** mirrored from ListenBrainz, and **Earlier picks**: last week's tracks
   you did not play.
 - **Never repeats**: a track offered in an earlier week is never offered again (a second
   refresh within `SD_OFFER_WINDOW_DAYS`, 6, rebuilds the same week), and nothing you have
-  listened to (on ListenBrainz or here) or own (on your own Subsonic server) is offered.
+  listened to (on ListenBrainz or here) or own (on your own Subsonic server) is offered. A
+  fixed playlist is the exception: it keeps its songs, leaving out only those you own.
 - **Previews stream through the server** with Range support, so seeking works and the client
   never talks to Apple directly.
 - **Cover art** with a small white corner tab (a play triangle and "30s") so previews are easy
@@ -178,8 +182,8 @@ has more than one, and logs a warning when none has a track to spare.
   similar listeners are computed on its servers from all your listens and cannot be filtered.
 - **Preview lookup.** A track with an Apple Music link in MusicBrainz is looked up by its
   iTunes id. Otherwise the iTunes catalogue is searched; the result must have the same artist
-  and a close title, and karaoke, tribute, cover, live, remix and similar versions are
-  rejected. Results and misses are cached (`SD_PREVIEW_CACHE_DAYS`, `SD_PREVIEW_MISS_DAYS`),
+  and a close title, and karaoke, tribute, cover, live, remix, re-recorded and similar
+  versions are rejected. Results and misses are cached (`SD_PREVIEW_CACHE_DAYS`, `SD_PREVIEW_MISS_DAYS`),
   and requests are throttled to `SD_ITUNES_RATE` per minute. Deezer is an optional fallback.
 - **Expired preview links** are looked up again once when the upstream answers 403, 404 or 410.
   That lookup skips the refresh's iTunes queue and gives up after 4 seconds; an upstream that
@@ -401,7 +405,7 @@ with `node dist/cli.js check-config`. [`.env.example`](.env.example) lists every
 | -------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SD_USER`, `SD_PASSWORD`                                                                                                   |                        | Login for your client. Required unless `config.json` has `users`.                                                                                                                                                                                     |
 | `SD_API_KEY`                                                                                                               |                        | OpenSubsonic API key that logs in as `SD_USER`.                                                                                                                                                                                                       |
-| `SD_LISTENBRAINZ_USER`                                                                                                     |                        | Whose history drives the playlists. Required for refreshes.                                                                                                                                                                                           |
+| `SD_LISTENBRAINZ_USER`                                                                                                     |                        | Whose history drives the playlists. Required for refreshes; fixed playlists build without it.                                                                                                                                                         |
 | `SD_LISTENBRAINZ_TOKEN`                                                                                                    |                        | Optional user token; improves artist top tracks, needed for love-on-star.                                                                                                                                                                             |
 | `SD_LISTENBRAINZ_LOVE_ON_STAR`                                                                                             | `false`                | Send a ListenBrainz love on star.                                                                                                                                                                                                                     |
 | `SD_HISTORY_WALK`                                                                                                          | `true`                 | Index your whole listen history.                                                                                                                                                                                                                      |
@@ -508,7 +512,9 @@ World), and `playlists` says which playlists to build:
 
 `{ "newReleases": {} }` adds a playlist of the last week's releases from artists you listen to
 now (5 or more listens in the last year, up to 50 tracks, 2 per artist); a thin week is filled
-with this year's earlier releases you have not heard. A `genres` list of names (one playlist each, as with
+with this year's earlier releases you have not heard.
+`{ "name": "Oldies", "fixed": [{ "artist": "The Penguins", "title": "Earth Angel" }] }` is a
+fixed playlist of exactly those songs, in that order, and builds without a ListenBrainz user. A `genres` list of names (one playlist each, as with
 `SD_GENRE_MODE=list`) still works.
 [docs/PLAYLISTS.md](docs/PLAYLISTS.md) explains how a track finds its genre, lists the shipped
 genres and their tags, and shows how to check a definition with `node dist/cli.js classify`.
@@ -558,7 +564,7 @@ Deezer fallback is subject to Deezer's API terms.
 | Client cannot connect or log in                    | Each API call logs one line at `info`, for example `http: getPlaylists status=200 ms=3 code=40`; `code=40` is a wrong password.                                                                                                                                                                                  |
 | Container restarts with "not writable by uid 1000" | A host folder mounted at `/data` belongs to root. Run `sudo chown -R 1000:1000 <folder>` or use a named volume.                                                                                                                                                                                                  |
 | Empty library after setup                          | The `start-up refresh:` line in `docker logs subsonic-discover` says whether the first refresh started, when it is scheduled, or why it was skipped. The first run takes several minutes.                                                                                                                        |
-| `SD_LISTENBRAINZ_USER is not set`                  | Set it; refreshes need a ListenBrainz user.                                                                                                                                                                                                                                                                      |
+| `SD_LISTENBRAINZ_USER is not set`                  | Set it; refreshes need a ListenBrainz user, except for fixed playlists, which build without one.                                                                                                                                                                                                                 |
 | "returned an HTML page instead of JSON" in the log | ListenBrainz or MusicBrainz put a bot check or maintenance page in front of its API. Requests wait 15 s, 30 s, 60 s and 2 min and try again; nothing tries to get past the check. If the refresh still fails, it is retried after 5, 15, 30 and 60 minutes, then hourly (`/admin/status` shows `refresh.retry`). |
 | "start-up refresh: scheduled for ..." in the log   | A container stopped mid-refresh (for example `docker rm -f`) left its refresh lock on the volume. It expires within two minutes and the refresh starts then on its own.                                                                                                                                          |
 | "refresh will be retried at ..." in the log        | The sources failed (an outage); the previous playlists stay until a retry commits. `POST /admin/refresh` tries at once.                                                                                                                                                                                          |
